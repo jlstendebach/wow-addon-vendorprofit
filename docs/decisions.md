@@ -807,7 +807,8 @@ opens.
 - **Exact copper, at most one point a minute**: a point is saved when gold
   changes (the last value in a minute wins). TSM rounds to whole gold on
   Forever, which showed a 16s alt as 0. Points older than 90 days are thinned
-  to the last one in each hour, far finer than the graph can draw.
+  to the lowest, highest and last in each hour (only the last was kept
+  before 2026-11-28, so older peaks inside an hour are gone).
 - **Stored as a string** per character ("minute:copper;..."), read once when
   needed, written back on logout: much smaller and faster to load than a Lua
   table of thousands of points.
@@ -844,13 +845,22 @@ opens.
   then above the guide's top, exact to the copper. No tooltip (the first
   version had one, with each character: too busy). The time shows beside the
   page's title.
-- **Cost**: the graph is ~145 samples (about one per 3 pixels), drawn again
-  only when the logs, ticks, range, zoom or minute changed: the window
-  refreshes its open page on every bag and gold change. Measured in the test
-  harness with 7 characters and years of heavy play (56,000 points on the
-  played one): about 200 ms at login to read and thin it (during the
-  loading screen), 70 ms to save at logout, 600 KB saved, 2 ms per redraw.
-  Typical logs are a fraction of that.
+- **Peaks and dips** (2026-11-28): the line was the total read at ~145
+  evenly spaced moments, so whatever came and went between two of them
+  (over 30 days, five hours apart) never showed: the graph looked smoother
+  than the gold was. Now each ~3-pixel bucket gets the lowest and highest
+  the total reached in it, at the times they happened, with every
+  character's points merged in time order; a bucket with no change gets
+  one point, so changes show as steps where they happened. The hover goes
+  to the nearest point.
+- **Cost**: at most ~290 points, drawn again only when the logs, ticks,
+  range, zoom or minute changed: the window refreshes its open page on
+  every bag and gold change. Measured in the test harness with 7
+  characters and years of heavy play (58,000 points on the played one):
+  about 200 ms at login to read and thin it (during the loading screen),
+  70 ms to save at logout, 600 KB saved; a redraw is 1 ms for a day, 2 ms
+  for 30 days, 25 ms for all time (every point is walked). Typical logs are
+  a fraction of that.
 - **Totals line**: the selected characters' gold now, and the change over
   the last 7 days, like Profit History's line.
 - **TSM import, once, by hand**: Josh's TSM gold log (Josten from Nov 5,

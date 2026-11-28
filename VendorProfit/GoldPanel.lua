@@ -41,7 +41,7 @@ local PLOT_HEIGHT = 200
 local X_LABEL_WIDTH = 64
 local HELP_TOP = PLOT_TOP - PLOT_HEIGHT - 22
 local HEIGHT = -HELP_TOP + 10 + PADDING
--- About one sample per 3 pixels.
+-- The line is worked out in buckets of about 3 pixels each (see Line).
 local SAMPLES = math.floor(PLOT_WIDTH / 3)
 -- Drags shorter than this are clicks, not zooms.
 local DRAG_PIXELS = 4
@@ -360,8 +360,85 @@ local function HideHover()
     end
 end
 
--- Works out what to draw: the stretch of time, the samples and the gold
--- range, or nil with the reason when there's nothing to draw.
+-- The first of a character's points after a time.
+local function After(minutes, at)
+    local minute = math.floor(at / 60)
+    local low, high = 1, #minutes + 1
+    while low < high do
+        local middle = math.floor((low + high) / 2)
+        if minutes[middle] > minute then
+            high = middle
+        else
+            low = middle + 1
+        end
+    end
+    return low
+end
+
+-- The line's points from start to finish: for each bucket (SAMPLES across
+-- the plot), the lowest and the highest the total reached in it, in the
+-- order they came, with every character's changes taken in time order.
+-- Reading the total only at each bucket's start, as the first version did,
+-- missed whatever came and went in between: over a month each bucket is
+-- five hours, and a day's spending and selling didn't show. A bucket with
+-- no change gets one point, so a flat stretch stays flat and a change shows
+-- as a step, where it happened.
+local function Line(characters, start, finish)
+    local current, next, minutesOf, copperOf = {}, {}, {}, {}
+    local total = 0
+    for i, character in ipairs(characters) do
+        minutesOf[i], copperOf[i] = Gold.Points(character.key)
+        current[i] = Gold.ValueAt(character.key, start)
+        next[i] = After(minutesOf[i], start)
+        total = total + current[i]
+    end
+    local times, values = {}, {}
+    local function Add(at, value)
+        times[#times + 1], values[#values + 1] = at, value
+    end
+    local width = (finish - start) / SAMPLES
+    for bucket = 0, SAMPLES - 1 do
+        local from = start + width * bucket
+        local to = bucket == SAMPLES - 1 and finish or from + width
+        local lowAt, low, highAt, high = from, total, from, total
+        while true do
+            local who, at
+            for i = 1, #characters do
+                local minute = minutesOf[i][next[i]]
+                if minute and minute * 60 <= to and (at == nil or minute * 60 < at) then
+                    who, at = i, minute * 60
+                end
+            end
+            if who == nil then
+                break
+            end
+            local value = copperOf[who][next[who]]
+            total = total - current[who] + value
+            current[who] = value
+            next[who] = next[who] + 1
+            if total < low then
+                lowAt, low = at, total
+            end
+            if total > high then
+                highAt, high = at, total
+            end
+        end
+        if lowAt <= highAt then
+            Add(lowAt, low)
+            if highAt ~= lowAt then
+                Add(highAt, high)
+            end
+        else
+            Add(highAt, high)
+            Add(lowAt, low)
+        end
+    end
+    Add(finish, total)
+    return times, values
+end
+
+-- Works out what to draw: the stretch of time, the line's points and the
+-- gold range, or nil with the reason when there's nothing to draw.
 local function Compute()
     local characters = Gold.Shown()
     if #Gold.Characters() == 0 then
@@ -385,12 +462,9 @@ local function Compute()
         start = finish - MIN_SPAN
     end
 
-    local times, values = {}, {}
+    local times, values = Line(characters, start, finish)
     local low, high = math.huge, -math.huge
-    for index = 0, SAMPLES do
-        local at = start + (finish - start) * index / SAMPLES
-        local value = Gold.Total(characters, at)
-        times[index + 1], values[index + 1] = at, value
+    for _, value in ipairs(values) do
         low, high = math.min(low, value), math.max(high, value)
     end
     -- A flat line still gets some room above and below.
@@ -511,7 +585,21 @@ local function UpdateHover()
         return
     end
     local x = CursorX()
-    local index = math.floor(x / PLOT_WIDTH * SAMPLES + 0.5) + 1
+    -- The point nearest the cursor.
+    local at, times = TimeAt(x), graph.times
+    local low, high = 1, #times
+    while low < high do
+        local middle = math.floor((low + high) / 2)
+        if times[middle] < at then
+            low = middle + 1
+        else
+            high = middle
+        end
+    end
+    local index = low
+    if index > 1 and at - times[index - 1] < times[index] - at then
+        index = index - 1
+    end
     if index ~= hoverIndex then
         hoverIndex = index
         local sampleX = X(graph.times[index])

@@ -4050,9 +4050,14 @@ old = old - old % 60
 seeded = ";".join("%d:%d" % (old + 10 * i, 100 + i) for i in range(18)) + ";%d:5000;%d:6000" % (MIN0 - 30, MIN0 - 20)
 run('VendorProfitDB.gold["%s"].log = "%s"; %s.Reload(); __stub.money = 6000; __stub.Fire("PLAYER_LOGIN")' % (KEY, seeded, G))
 run('__stub.Fire("PLAYER_LOGOUT")')
-check("older than 90 days: thinned to each hour's last point; recent points kept",
-      ev('VendorProfitDB.gold["%s"].log' % KEY) == "%d:105;%d:111;%d:117;%d:5000;%d:6000"
-      % (old + 50, old + 110, old + 170, MIN0 - 30, MIN0 - 20))
+check("older than 90 days: thinned to each hour's lowest, highest and last; recent points kept",
+      ev('VendorProfitDB.gold["%s"].log' % KEY) == "%d:100;%d:105;%d:106;%d:111;%d:112;%d:117;%d:5000;%d:6000"
+      % (old, old + 50, old + 60, old + 110, old + 120, old + 170, MIN0 - 30, MIN0 - 20))
+dip = "%d:100;%d:900;%d:50;%d:300" % (old, old + 10, old + 20, old + 30)
+run('VendorProfitDB.gold["%s"].log = "%s;%d:6000"; %s.Reload(); __stub.Fire("PLAYER_LOGIN"); __stub.Fire("PLAYER_LOGOUT")'
+    % (KEY, dip, MIN0 - 20, G))
+check("...a peak and a dip inside one old hour are kept", ev('VendorProfitDB.gold["%s"].log' % KEY)
+      == "%d:900;%d:50;%d:300;%d:6000" % (old + 10, old + 20, old + 30, MIN0 - 20))
 
 # No realm name at login (the game reported "" once on Forever): the gold was
 # logged as a second "Josten-", counted at his first value all the way back,
@@ -4121,6 +4126,19 @@ check("gold labels down the side, round amounts", list(ev(GP + ".YLabels()").val
 check("dates along the bottom", len(ev(GP + ".XLabels()")) >= 2
       and all(re.match(r"^\d\d/\d\d$", t) for t in ev(GP + ".XLabels()").values()))
 check("the hint under the graph", "Drag across the graph" in ev(GF + ".help:GetText()"))
+
+# Peaks and dips between two buckets still show: a 2-minute spike to 90g and
+# a 3-minute dip to 2g, over 20 days.
+spiky = "%d:100000;%d:900000;%d:100000;%d:20000;%d:100000" % (MIN0 - 20 * 24 * 60, MIN0 - 5 * 24 * 60 + 7,
+    MIN0 - 5 * 24 * 60 + 9, MIN0 - 3 * 24 * 60 + 11, MIN0 - 3 * 24 * 60 + 14)
+run5, ev5 = client(CLOCK + '''
+__stub.money = 100000
+VendorProfitDB = { gold = { ["Josten-Blackwolf"] = { name = "Josten", realm = "Blackwolf", log = "%s" } } }''' % spiky)
+run5('SlashCmdList.VENDORPROFIT("gold")')
+spiky_values = list(ev5("#" + graph + ".values") and ev5(graph + ".values").values())
+check("a short spike and a short dip both show on the line", max(spiky_values) == 900000 and min(spiky_values) == 20000)
+check("...at the times they happened", (MIN0 - 5 * 24 * 60 + 7) * 60 in list(ev5(graph + ".times").values()))
+check("...and the gold axis reaches them", ev5(graph + ".high") >= 900000 and ev5(graph + ".low") <= 20000)
 
 # Range.
 run('VendorProfit.Panel.Refresh(); ' + GF + '.range:Click()')

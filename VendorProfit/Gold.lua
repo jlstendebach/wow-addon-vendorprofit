@@ -13,8 +13,9 @@
 --   goldHidden[key] = true for characters left out of the graph and totals.
 --
 -- A point is saved when gold changes, at most one a minute (the last value
--- in a minute wins). Points older than THIN_AFTER are thinned to the last one
--- in each hour: far finer than the graph can draw.
+-- in a minute wins). Points older than THIN_AFTER are thinned to the lowest,
+-- highest and last in each hour: far finer than the graph can draw, and its
+-- peaks and dips are kept.
 --
 -- Before a character's first point it counts at that first value: an alt
 -- that sat untouched had that gold all along, so it doesn't show as a sudden
@@ -89,8 +90,9 @@ local function Log(key)
     return log
 end
 
--- Keeps the last point of each hour among points older than cutoff (a
--- minute), and drops points that don't change the gold.
+-- Keeps the lowest, highest and last point of each hour among points older
+-- than cutoff (a minute), in order, and drops points that don't change the
+-- gold. (Only the last was kept before: a peak within an hour vanished.)
 local function Thin(log, cutoff)
     local minutes, copper = log.minutes, log.copper
     local keptMinutes, keptCopper = {}, {}
@@ -110,6 +112,18 @@ local function Thin(log, cutoff)
             while last < count and minutes[last + 1] < cutoff and math.floor(minutes[last + 1] / 60) == hour do
                 last = last + 1
             end
+            local lowest, highest = index, index
+            for at = index, last do
+                if copper[at] < copper[lowest] then
+                    lowest = at
+                end
+                if copper[at] > copper[highest] then
+                    highest = at
+                end
+            end
+            local first, second = math.min(lowest, highest), math.max(lowest, highest)
+            Keep(minutes[first], copper[first])
+            Keep(minutes[second], copper[second])
             Keep(minutes[last], copper[last])
             index = last + 1
         else
@@ -271,6 +285,13 @@ function Gold.Characters()
         return a.realm < b.realm
     end)
     return list
+end
+
+-- A character's points, oldest first: the minute each starts (minutes
+-- since 1970) and the copper from then. The log's own lists: read only.
+function Gold.Points(key)
+    local log = Log(key)
+    return log.minutes, log.copper
 end
 
 -- A character's gold at a time; before its first point, its first value.
