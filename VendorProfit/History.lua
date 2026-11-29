@@ -661,21 +661,16 @@ Events.Listen("AuctionBought", function(itemID, n, total) History.Bought(itemID,
 Events.Listen("VendorSold", function(itemID, n, sold) History.Sold(itemID, n, sold, "vendor") end)
 Events.Listen("VendorBought", function(itemID, n, total) History.Bought(itemID, n, total, "vendor") end)
 Events.Listen("BoughtBack", History.BoughtBack)
+-- Crafts and turn-ins (Recipes.lua, TurnIns.lua).
+Events.Listen("Crafted", History.Crafted)
 
 -- Events ----------------------------------------------------------------------------
 
 local reconcileWaiting, lastBagUpdate = false, 0
 local events = CreateFrame("Frame")
 events:RegisterEvent("BAG_UPDATE_DELAYED")
--- Only the player's casts: registered for every unit, it ran for each cast
--- in a group, a raid or a crowded city.
-events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
-events:SetScript("OnEvent", function(_, event, unit, _, spellID)
-    if event == "UNIT_SPELLCAST_SUCCEEDED" then
-        if unit == "player" and spellID then
-            History.Crafted(spellID)
-        end
-    elseif event == "BAG_UPDATE_DELAYED" then
+events:SetScript("OnEvent", function(_, event)
+    if event == "BAG_UPDATE_DELAYED" then
         Reconcile()
         -- Check again once things have settled, SETTLE after the last bag
         -- update: one timer, put off while updates keep coming (bags update

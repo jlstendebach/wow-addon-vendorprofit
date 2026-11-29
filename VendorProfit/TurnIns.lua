@@ -9,7 +9,7 @@
 -- can't hand in a quest for you). Handing it in is noticed by the quest's
 -- ID (QUEST_TURNED_IN): the order counts down, the items go into the Post
 -- Queue, and what was handed in passes its cost on to them, as a craft
--- does (History.lua). The recipe ID is the output's item ID made negative,
+-- does: handing in sends Crafted, as a craft's cast does (Recipes.lua). The recipe ID is the output's item ID made negative,
 -- so it can't clash with a real recipe (a spell ID) and still sorts as a
 -- number.
 --
@@ -81,15 +81,11 @@ function TurnIns.Get(recipeID)
     end
 end
 
--- A turn-in handed in: its cost passed on (as a craft's), and the order
--- counted down (which queues the items to post). Not queued, the items
--- handed in that were waiting to be posted are swapped for what came back.
+-- A turn-in handed in counts as a craft of its recipe: the Ledger passes its
+-- cost on, and Production counts the order down (or, not queued, swaps the
+-- items handed in that were waiting to be posted for what came back).
 function TurnIns.TurnedIn(turnIn)
-    local recipeID = -turnIn.get
-    VendorProfit.History.Crafted(recipeID)
-    if not VendorProfit.Order.Crafted(recipeID) then
-        VendorProfit.Poster.Swap(turnIn.give, turnIn.get, turnIn.count)
-    end
+    VendorProfit.Events.Send("Crafted", -turnIn.get)
 end
 
 local events = CreateFrame("Frame")

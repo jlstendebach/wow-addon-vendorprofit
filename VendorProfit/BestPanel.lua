@@ -1728,6 +1728,8 @@ function BestPanel.Tab()
 end
 
 BestCrafts.OnChange(BestPanel.Refresh)
+-- Best Crafts lists every saved recipe: redrawn when they change (Recipes.lua).
+VendorProfit.Events.Listen("RecipesChanged", BestPanel.Refresh)
 -- Auctionator's prices changing (its scans, or saving browse results).
 if Auctionator.API.v1.RegisterForDBUpdate then
     Auctionator.API.v1.RegisterForDBUpdate(ADDON_NAME, BestPanel.Refresh)

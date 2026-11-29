@@ -85,7 +85,7 @@ Production's API. Want to know what sold? The Ledger's API.
 | **Ledger** | History (minus mail and vendor capture), HistoryPanel, PurchasePanel | `history`, `historyRange`, `historySalesSort`, `bestSellersSort`, `purchasesSort` | `UnitCost(item)`, `SoldSince(item, time)`, `Heat(item)`, `SalesTooltip(tooltip, item)` | `AuctionSold`, `AuctionBought`, `VendorSold`, `VendorBought`, `BoughtBack`, `Crafted` |
 | **Gold** | Gold, GoldPanel | `gold`, `goldHidden` (account); `goldRange` | none needed yet | its own game watcher (`PLAYER_MONEY`) |
 | **Crafting Screen** | VendorLine, RouteSection, QueueButton, SearchButton | none | none needed yet | `RecipesChanged` |
-| **Crafting** | Recipes, Route, TurnIns | `professions` | `Recipes.Get/ForItem/ForProfession`, `Route.ForRecipe/UnitCost/TreeItems`, `TurnIns.Get` | none; sends `RecipesChanged`, `Crafted` (for turn-ins) |
+| **Crafting** | Recipes, Route, TurnIns | `professions` | `Recipes.Get/ForItem/ForProfession`, `Route.ForRecipe/UnitCost/TreeItems`, `TurnIns.Get` | none; sends `RecipesChanged`, `Crafted` |
 | **Core** | Core, Events, AuctionHouse, MailWatcher, VendorWatcher, VendorPrices, Inventory, Auctions | `vendorPrices`, `auctions` | `L`, `FormatMoney`, prices, `Inventory.Count/Total`, `Auctions.Count/Owned`, `AuctionHouse.LookUp/CanLookUp/IsLookingUp/OnChange`, `AuctionHouse.SearchWait/LastSearched`, `AuctionHouse.AddHold/IsHeld`, `Events.Send/Listen` | none; sends the game events below |
 | **UI kit** | Panel, ScrollBox, Columns, MinimapButton, OpenButton | `panel`; `minimap` (account) | `Panel.AddPage`, `Panel.AddCommand`, `ScrollBox`, `Columns`, buttons | none |
 
@@ -109,8 +109,8 @@ plain values (item IDs, counts, copper), never a module's internal tables.
 | `VendorSold` | Core (vendor watcher) | item, n, copper | sold to a vendor |
 | `VendorBought` | Core (vendor watcher) | item, n, copper | bought from a vendor |
 | `BoughtBack` | Core (vendor watcher) | item, n | bought back from a vendor |
-| `Crafted` | Core (cast watcher), Crafting (turn-ins) | recipe, item, n | a craft or turn-in finished |
-| `RecipesChanged` | Crafting | profession | a profession's recipes were read again |
+| `Crafted` | Crafting (Recipes: a cast of a recipe; TurnIns: a hand-in) | recipe ID (a turn-in's is negative) | a craft or turn-in finished |
+| `RecipesChanged` | Crafting (Recipes) | none | a profession's recipes were saved again, or the character's professions changed |
 | `AuctionsChanged` | Core (Auctions) | none | your auction counts changed |
 | `VendorPricesChanged` | Core (VendorPrices) | none | a vendor price was recorded |
 
@@ -160,9 +160,13 @@ as it lands, and take its calls off the test's allow-list.
    know which items the Ledger tracks, so it now waits for every sale's gold,
    not only tracked items': gold for an untracked sale arriving with a
    tracked one's no longer hides both. Cleared 2.
-5. **Crafts and recipes as events.** The cast watcher and turn-ins send
-   `Crafted`; the Ledger (costs) and Production (order, post queue) listen.
-   Recipes sends `RecipesChanged`; Best Crafts listens. Clears 4.
+5. **Done (2026-11-29).** Crafts and recipes as events. Recipes.lua watches
+   the player's casts and sends `Crafted` for a recipe (one it has saved, or
+   one the open profession window knows); a hand-in sends it from TurnIns.
+   The Ledger passes costs on, and Production counts the order down, queues
+   what was made to post, or (a hand-in that wasn't queued) swaps what was
+   waiting to be posted. Recipes sends `RecipesChanged`; Best Crafts
+   redraws. Cleared 4.
 6. **Vendor prices owned by Core's VendorPrices.** Recording moves out of
    Merchant, and `VendorPricesChanged` replaces Best Crafts listening to
    Merchant. Ends the only saved data two modules share. Clears 2.
@@ -202,6 +206,11 @@ commits finds the one that broke it.
   (including several in one mail), selling to a vendor (right-click, drag,
   and 13 or more of one stack), buying back, and buying from a vendor; then
   Profit History, Purchase History and the Post Queue all show them once.
+- **Step 5, crafts:** crafting from the queue (the order counts down, what's
+  made goes on the Post Queue, Profit History has its cost), a craft not in
+  the queue (cost only), a turn-in queued and not queued (the shells swapped
+  for arrows on the Post Queue), and Best Crafts updating after opening a
+  profession or learning a recipe.
 
 ## Choices made along the way
 

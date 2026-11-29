@@ -284,17 +284,25 @@ end
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("BAG_UPDATE_DELAYED")
--- Only the player's casts (see History.lua).
-events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 pcall(events.RegisterEvent, events, "MAIL_INBOX_UPDATE")
-events:SetScript("OnEvent", function(_, event, unit, _, spellID)
+events:SetScript("OnEvent", function(_, event)
     if event == "MAIL_INBOX_UPDATE" then
         Order.CheckInbox()
     elseif event == "BAG_UPDATE_DELAYED" then
         if Reconcile() then
             Changed()
         end
-    elseif unit == "player" and spellID then
-        Order.Crafted(spellID)
+    end
+end)
+
+-- Crafts and turn-ins (Recipes.lua, TurnIns.lua). A turn-in that wasn't
+-- queued swaps the items handed in that were waiting to be posted for what
+-- came back.
+VendorProfit.Events.Listen("Crafted", function(recipeID)
+    if not Order.Crafted(recipeID) and recipeID < 0 then
+        local turnIn = VendorProfit.TurnIns.Get(recipeID)
+        if turnIn and turnIn.turnIn then
+            VendorProfit.Poster.Swap(turnIn.turnIn.give, turnIn.item, turnIn.turnIn.count)
+        end
     end
 end)

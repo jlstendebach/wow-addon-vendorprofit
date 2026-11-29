@@ -1303,8 +1303,24 @@ for _ in range(3):
     craft(run, 2657, {COPPER_ORE: 1}, {COPPER_BAR: 1})
 craft(run, 2670, {BRONZE_BAR: 7}, {CUIRASS_ID: 1})
 check("crafting the last one finishes the order", ev("VendorProfit.Order.IsEmpty()") and ev("VendorProfitCharDB.order.spent") == 0)
-run('__stub.Fire("UNIT_SPELLCAST_SUCCEEDED", "party1", "cast", 2670)')
-check("other people's casts ignored", ev("#__stub.errors") == 0)
+run('''
+    __crafted = {}
+    VendorProfit.Events.Listen("Crafted", function(recipeID) table.insert(__crafted, recipeID) end)
+    __stub.Fire("UNIT_SPELLCAST_SUCCEEDED", "party1", "cast", 2670)
+''')
+check("other people's casts ignored", ev("#__stub.errors") == 0 and ev("#__crafted") == 0)
+run('''
+    __stub.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 2670)
+    __stub.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 12345)
+''')
+check("a cast of a recipe sends Crafted with its recipe ID; another spell sends nothing",
+      list(ev("__crafted").values()) == [2670])
+run('''
+    __changed = 0
+    VendorProfit.Events.Listen("RecipesChanged", function() __changed = __changed + 1 end)
+    VendorProfit.Recipes.Scan()
+''')
+check("saving a profession's recipes sends RecipesChanged", ev("__changed") >= 1)
 
 # Saved data from 1.2.x is tidied.
 run6, ev6 = route_client("VendorProfitCharDB = { order = { entries = {}, snapshot = { [1] = 2 }, bought = { [1] = 3 }, spent = 5 } }")
@@ -4388,8 +4404,7 @@ LAYER = {"Core": 0, "UI kit": 1, "Crafting": 2, "Crafting Screen": 3, "Productio
 ALLOWED_ACROSS = {"BestPanel.lua>Order.lua", "BestPanel.lua>History.lua", "Poster.lua>History.lua",
                   "QueueButton.lua>Order.lua"}
 ALLOWED_BREAKS = {
-    "Recipes.lua>BestPanel.lua", "TurnIns.lua>History.lua", "TurnIns.lua>Order.lua",
-    "TurnIns.lua>Poster.lua", "BestCrafts.lua>Merchant.lua", "BestPanel.lua>HistoryPanel.lua",
+    "BestCrafts.lua>Merchant.lua", "BestPanel.lua>HistoryPanel.lua",
     "BestPanel.lua>Merchant.lua",
 }
 
