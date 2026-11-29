@@ -20,9 +20,12 @@
 
 local ADDON_NAME, ns = ...
 
+-- The addon's table, private to its files (each gets it from ns): no global,
+-- so no other addon or macro can reach into it (docs/architecture.md, rule
+-- 5). The only globals are what the game needs by name: the saved
+-- variables, the slash command and named frames.
 local VendorProfit = {}
 ns.VendorProfit = VendorProfit
-_G.VendorProfit = VendorProfit
 
 VendorProfit.VERSION = C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version")
 

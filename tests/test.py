@@ -67,6 +67,8 @@ def sorted_headings_fit(headings):
 
 
 
+ADDED_GLOBALS = set()   # every global the addon's files define as they load
+
 def client(before_load=""):
     """A fresh client with VendorProfit loaded. before_load runs after the
     stub and before the addon, to change what the addon sees at load."""
@@ -76,8 +78,14 @@ def client(before_load=""):
     lua.execute(before_load)
     ns = lua.eval("{}")
     loader = lua.execute("return function(src, name) return assert(loadstring(src, name)) end")
+    names = "(function() local t = {} for k in pairs(_G) do t[#t + 1] = tostring(k) end return t end)()"
+    before = set(lua.eval(names).values())
     for name in FILES:
         loader((ADDON / name).read_text(), "@" + name)("VendorProfit", ns)
+    ADDED_GLOBALS.update(set(lua.eval(names).values()) - before)
+    # The tests' handle on the addon. The game has no such global: the addon
+    # keeps its table private (ns).
+    lua.globals().VendorProfit = ns.VendorProfit
     # Coins as letters, so money reads "5s 07c" in the checks.
     lua.execute('VendorProfit.COINS = { gold = "g", silver = "s", copper = "c" }')
     lua.execute('__stub.Fire("ADDON_LOADED", "VendorProfit")')
@@ -4465,6 +4473,14 @@ if not unplaced:
                                  sources[module], re.M)))
     check("every name on the public API lists is defined by its module" + (" (%s)" % ", ".join(stale) if stale else ""),
           not stale)
+
+# No global table: the addon's own is private (rule 5). Its globals are only
+# what the game needs by name: saved variables, the slash command, frames.
+check("the addon defines no global VendorProfit", "VendorProfit" not in ADDED_GLOBALS)
+stray = sorted(g for g in ADDED_GLOBALS if g not in ("VendorProfitDB", "VendorProfitCharDB")
+               and not re.match(r"^SLASH_VENDORPROFIT\d$", g) and not re.match(r"^VendorProfit\w+(Button|Frame|Panel)$", g))
+check("its only globals are saved variables, the slash command and named frames" + (" (%s)" % ", ".join(stray) if stray else ""),
+      not stray)
 
 # The events bus.
 run, ev = client()

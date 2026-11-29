@@ -61,8 +61,12 @@ Production's API. Want to know what sold? The Ledger's API.
    writes its keys of `VendorProfitCharDB` and `VendorProfitDB` (see the
    table below). Others ask through its API.
 5. **Insides are sealed.** A module keeps its internals as file-local
-   `local`s and exports one table: its public API. Module tables live in the
-   addon's private namespace (`ns`), not in the global `VendorProfit`.
+   `local`s and exports one table: its public API. Module tables hang off
+   the addon's own table, which is private: each file gets it from the
+   addon's namespace (`local VendorProfit = ns.VendorProfit`), and there's no
+   global `VendorProfit`. The addon's only globals are what the game needs
+   by name: the saved variables, the slash command and named frames (a test
+   checks).
 6. **Pages belong to their feature.** The window shell only hosts tabs; each
    feature registers its own page and draws it from its own module and the
    APIs it may use.
@@ -204,8 +208,13 @@ as it lands, and take its calls off the test's allow-list.
    between modules against; feature-to-feature links are allowed by module
    again (rule 2), since the list keeps calls out of internals. The unused
    `AuctionsChanged` event dropped (Best Crafts uses `Auctions.OnChange`).
-9. **Module tables into `ns`.** The global `VendorProfit` goes, except
-   where the game needs a global (slash commands, saved variables).
+9. **Done (2026-11-29).** No global `VendorProfit`. Every file already took
+   the addon's table from `ns`, so the module tables were already private
+   but for that one global; it's gone, and the names stay (`VendorProfit.Order`
+   and so on, now private: renaming every module to `ns.Order` would only
+   churn). The tests' loader hands them the table instead, and checks the
+   addon defines no other globals than saved variables, the slash command
+   and named frames.
 10. **Tests onto the APIs.** The 171 direct reads of saved data and the
     reaches into private tables become API calls or `_test` hooks; the test
     forbids reading another module's saved data.
@@ -245,6 +254,9 @@ commits finds the one that broke it.
 - **Step 7, sales tooltips:** Best Crafts' tooltip (the hot line, "sold in
   the last 7 days", the all-time sales lines or "no sales yet"), and Profit
   History's Best Sellers tooltip.
+- **Step 9, no global:** the addon loads with no Lua errors (any file that
+  still used the global would fail at once), and `/vprofit` and the minimap
+  button work.
 
 ## Choices made along the way
 
@@ -260,7 +272,7 @@ Defaults chosen while planning, recorded so they can be changed on purpose:
   have to share that across a boundary on every step.
 - **Recipes and routes are shared (Crafting)**, not owned by Best Crafts:
   Production plans orders with them too.
-- **The global `VendorProfit`** stays only while tests still need it during
-  the move (step 7).
+- **No global `VendorProfit`** (step 9): the addon's table is private. A
+  `/run VendorProfit...` macro or another addon can't reach it.
 - **Folders per module come last**, so the refactors aren't mixed up with
   file moves.
