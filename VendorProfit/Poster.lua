@@ -158,10 +158,12 @@ function Poster.Crafted(itemID, made)
     Poster.Add(itemID, made or 1)
 end
 
--- An auction that came back by mail, expired or cancelled: n of the item.
+-- An auction that came back by mail, expired or cancelled: n of the item
+-- (from the mail watcher's AuctionReturned, once they're in your bags).
 function Poster.Returned(itemID, n)
     Poster.Add(itemID, n or 1)
 end
+VendorProfit.Events.Listen("AuctionReturned", Poster.Returned)
 
 -- Durations --------------------------------------------------------------------
 

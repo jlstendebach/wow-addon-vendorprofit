@@ -95,7 +95,7 @@ run, ev = client()
 LINE = "AuctionatorCraftingInfoProfessionsFrame.VendorProfitLine"
 
 # --- Loading and attaching ---------------------------------------------------
-check("files loaded in toc order", FILES == ["Core.lua", "Events.lua", "AuctionHouse.lua", "ScrollBox.lua", "VendorPrices.lua", "VendorLine.lua", "Recipes.lua", "Route.lua", "RouteSection.lua", "Inventory.lua", "Plan.lua", "Order.lua", "QueueButton.lua", "SearchButton.lua", "Shopper.lua", "Poster.lua", "Crafter.lua", "OpenButton.lua", "Banker.lua", "Merchant.lua", "Auctions.lua", "History.lua", "Gold.lua", "Panel.lua", "ProductionPage.lua", "MinimapButton.lua", "Columns.lua", "TurnIns.lua", "BestCrafts.lua", "ProfessionCycle.lua", "BestPanel.lua", "HistoryPanel.lua", "PurchasePanel.lua", "GoldPanel.lua"])
+check("files loaded in toc order", FILES == ["Core.lua", "Events.lua", "AuctionHouse.lua", "MailWatcher.lua", "VendorWatcher.lua", "ScrollBox.lua", "VendorPrices.lua", "VendorLine.lua", "Recipes.lua", "Route.lua", "RouteSection.lua", "Inventory.lua", "Plan.lua", "Order.lua", "QueueButton.lua", "SearchButton.lua", "Shopper.lua", "Poster.lua", "Crafter.lua", "OpenButton.lua", "Banker.lua", "Merchant.lua", "Auctions.lua", "History.lua", "Gold.lua", "Panel.lua", "ProductionPage.lua", "MinimapButton.lua", "Columns.lua", "TurnIns.lua", "BestCrafts.lua", "ProfessionCycle.lua", "BestPanel.lua", "HistoryPanel.lua", "PurchasePanel.lua", "GoldPanel.lua"])
 check("version read from the .toc", ev("VendorProfit.VERSION") == TOC_VERSION)
 check("the .toc keeps the placeholder; releases and deploys stamp the real version", TOC_VERSION == "@project-version@")
 check("not attached before the professions window opens", not ev("VendorProfit.IsAttached()"))
@@ -2254,6 +2254,34 @@ check("a take the game refuses (bags full): nothing recorded", ev("VendorProfit.
 run('TakeInboxItem(1); __stub.Advance(1.5)')
 check("...taken later: recorded then, once", ev("VendorProfit.History.PurchaseCount()") == count + 1)
 check("no errors recording mail from what arrives", ev("#__stub.errors") == 0)
+# A sale of something with no recorded cost, its gold arriving with one that
+# has: the mail watcher waits for both (it can't tell which the Ledger
+# tracks), so the gold adds up and the tracked one is recorded.
+run('''
+    __stub.invoiceMails = {
+        { money = 900, subject = "Auction successful: Mystery Box",
+          invoice = { type = "seller", itemName = "Mystery Box", bid = 900, consignment = 0, count = 1 } },
+        { money = 4000, subject = "Auction successful: Solid Stone",
+          invoice = { type = "seller", itemName = "Solid Stone", bid = 4000, consignment = 0, count = 1 } },
+    }
+    __stub.Fire("MAIL_INBOX_UPDATE")
+    __stub.mailMoneyQuiet = true
+''')
+before = len(sales())
+run('TakeInboxMoney(1); TakeInboxMoney(2); __stub.Advance(0.5); __stub.mailMoneyQuiet = false; __stub.Fire("PLAYER_MONEY")')
+check("an untracked sale's gold arriving with a tracked one's: the tracked one recorded, the other left out",
+      len(sales()) == before + 1 and sales()[0]["sold"] == 4000)
+# The watchers report; they record nothing themselves.
+heard = run('''
+    __heard = {}
+    for _, name in ipairs({ "AuctionSold", "AuctionBought", "AuctionReturned" }) do
+        VendorProfit.Events.Listen(name, function(...) table.insert(__heard, name .. ":" .. table.concat({ ... }, ",")) end)
+    end
+    __stub.invoiceMails = { { itemID = 7912, n = 5, subject = "Auction expired: Solid Stone" } }
+    __stub.Fire("MAIL_INBOX_UPDATE")
+    TakeInboxItem(1); __stub.Advance(1.5)
+''')
+check("the mail watcher sends AuctionReturned with the item and how many", list(ev("__heard").values()) == ["AuctionReturned:7912,5"])
 
 # Vendor sales the buyback list can't show: it holds 12, and once it's full
 # of one stack, selling another just like it reads the same as before.
@@ -4338,7 +4366,8 @@ check("no errors from Gold", ev("#__stub.errors") == 0)
 # written are on ALLOWED_BREAKS; it may only shrink. A file that's added must
 # be given its module here (and in the architecture document).
 MODULE_OF = {
-    "Core.lua": "Core", "Events.lua": "Core", "AuctionHouse.lua": "Core", "VendorPrices.lua": "Core", "Inventory.lua": "Core",
+    "Core.lua": "Core", "Events.lua": "Core", "AuctionHouse.lua": "Core", "MailWatcher.lua": "Core",
+    "VendorWatcher.lua": "Core", "VendorPrices.lua": "Core", "Inventory.lua": "Core",
     "Auctions.lua": "Core",
     "Panel.lua": "UI kit", "ScrollBox.lua": "UI kit", "Columns.lua": "UI kit", "MinimapButton.lua": "UI kit",
     "OpenButton.lua": "UI kit",
@@ -4361,7 +4390,7 @@ ALLOWED_ACROSS = {"BestPanel.lua>Order.lua", "BestPanel.lua>History.lua", "Poste
 ALLOWED_BREAKS = {
     "Recipes.lua>BestPanel.lua", "TurnIns.lua>History.lua", "TurnIns.lua>Order.lua",
     "TurnIns.lua>Poster.lua", "BestCrafts.lua>Merchant.lua", "BestPanel.lua>HistoryPanel.lua",
-    "BestPanel.lua>Merchant.lua", "History.lua>Merchant.lua", "History.lua>Poster.lua",
+    "BestPanel.lua>Merchant.lua",
 }
 
 def module_calls():

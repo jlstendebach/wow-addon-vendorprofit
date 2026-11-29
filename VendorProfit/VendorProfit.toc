@@ -11,6 +11,8 @@
 Core.lua
 Events.lua
 AuctionHouse.lua
+MailWatcher.lua
+VendorWatcher.lua
 ScrollBox.lua
 VendorPrices.lua
 VendorLine.lua

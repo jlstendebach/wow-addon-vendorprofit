@@ -324,6 +324,8 @@ Files:
 | `Core.lua` | Prices, working out the shown recipe, attaching to Auctionator's frame |
 | `Events.lua` | The events bus: how modules tell each other news without calling each other (`docs/architecture.md`) |
 | `AuctionHouse.lua` | What several features share at the auction house: the search limit, holds, and the batch price lookup |
+| `MailWatcher.lua` | Auction sales, purchases and returned auctions from the mail, reported once they arrive |
+| `VendorWatcher.lua` | Selling to, buying from and buying back from vendors, reported as they happen |
 | `ScrollBox.lua` | The scroll boxes every list uses: shaded, padded, the scroll bar only when there's more than fits (`docs/ui-design.md`) |
 | `VendorPrices.lua` | Usual vendor prices, for items Auctionator hasn't seen a vendor sell yet; updated with `/vprofit prices` |
 | `VendorLine.lua` | The Vendor Profit line |
@@ -350,7 +352,7 @@ Files:
 | `BestCrafts.lua` | Ranking a profession's recipes, and Best Crafts' Scan |
 | `ProfessionCycle.lua` | Best Crafts' Professions button: opening each profession in turn |
 | `BestPanel.lua` | The Best Crafts tab, and the button in the professions window's title bar |
-| `History.lua` | Profit history: what items cost you as they come in, and their sales |
+| `History.lua` | Profit history: what items cost you as they come in, and their sales (recorded from the watchers' reports) |
 | `HistoryPanel.lua` | The Profit History tab |
 | `PurchasePanel.lua` | The Purchase History tab |
 | `Gold.lua` | Each character's gold over time, saved for the account |

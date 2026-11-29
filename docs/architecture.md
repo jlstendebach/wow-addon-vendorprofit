@@ -80,13 +80,13 @@ Production's API. Want to know what sold? The Ledger's API.
 
 | Module | Files (today) | Owns saved data | Public API (sketch) | Listens to |
 |---|---|---|---|---|
-| **Production** | Order, Plan, Shopper, Poster, Crafter, Banker, Merchant, ProductionPage (the Shopping List page) | `order`, `postQueue`, `postDurations`, `collapsed` (its folded sections) | `Queued(recipe)`, `Queue(recipe, n, exact)`, `Unqueue(recipe, n)`, `QueuedToPost(item)` | `Crafted`, `AuctionBought`, `AuctionReturned`, `VendorBought` |
+| **Production** | Order, Plan, Shopper, Poster, Crafter, Banker, Merchant, ProductionPage (the Shopping List page) | `order`, `postQueue`, `postDurations`, `collapsed` (its folded sections) | `Queued(recipe)`, `Queue(recipe, n, exact)`, `Unqueue(recipe, n)`, `QueuedToPost(item)` | `AuctionReturned`, `Crafted` |
 | **Best Crafts** | BestCrafts, BestPanel, ProfessionCycle | `bestFilters`, `bestMinimums`, `bestMinimumsAny`, `bestSort`, `bestFavorites`, `bestExact`, `bestRows` | none needed yet | `RecipesChanged`, `AuctionsChanged`, `VendorPricesChanged` |
-| **Ledger** | History (minus mail and vendor capture), HistoryPanel, PurchasePanel | `history`, `historyRange`, `historySalesSort`, `bestSellersSort`, `purchasesSort` | `UnitCost(item)`, `SoldSince(item, time)`, `Heat(item)`, `SalesTooltip(tooltip, item)` | `AuctionSold`, `AuctionBought`, `Crafted`, `VendorSold`, `VendorBought`, `BoughtBack` |
+| **Ledger** | History (minus mail and vendor capture), HistoryPanel, PurchasePanel | `history`, `historyRange`, `historySalesSort`, `bestSellersSort`, `purchasesSort` | `UnitCost(item)`, `SoldSince(item, time)`, `Heat(item)`, `SalesTooltip(tooltip, item)` | `AuctionSold`, `AuctionBought`, `VendorSold`, `VendorBought`, `BoughtBack`, `Crafted` |
 | **Gold** | Gold, GoldPanel | `gold`, `goldHidden` (account); `goldRange` | none needed yet | its own game watcher (`PLAYER_MONEY`) |
 | **Crafting Screen** | VendorLine, RouteSection, QueueButton, SearchButton | none | none needed yet | `RecipesChanged` |
 | **Crafting** | Recipes, Route, TurnIns | `professions` | `Recipes.Get/ForItem/ForProfession`, `Route.ForRecipe/UnitCost/TreeItems`, `TurnIns.Get` | none; sends `RecipesChanged`, `Crafted` (for turn-ins) |
-| **Core** | Core, Events, AuctionHouse, VendorPrices, Inventory, Auctions; new: game watchers | `vendorPrices`, `auctions` | `L`, `FormatMoney`, prices, `Inventory.Count/Total`, `Auctions.Count/Owned`, `AuctionHouse.LookUp/CanLookUp/IsLookingUp/OnChange`, `AuctionHouse.SearchWait/LastSearched`, `AuctionHouse.AddHold/IsHeld`, `Events.Send/Listen` | none; sends the game events below |
+| **Core** | Core, Events, AuctionHouse, MailWatcher, VendorWatcher, VendorPrices, Inventory, Auctions | `vendorPrices`, `auctions` | `L`, `FormatMoney`, prices, `Inventory.Count/Total`, `Auctions.Count/Owned`, `AuctionHouse.LookUp/CanLookUp/IsLookingUp/OnChange`, `AuctionHouse.SearchWait/LastSearched`, `AuctionHouse.AddHold/IsHeld`, `Events.Send/Listen` | none; sends the game events below |
 | **UI kit** | Panel, ScrollBox, Columns, MinimapButton, OpenButton | `panel`; `minimap` (account) | `Panel.AddPage`, `Panel.AddCommand`, `ScrollBox`, `Columns`, buttons | none |
 
 The API names are a first sketch: settle each one when its module is
@@ -103,7 +103,7 @@ plain values (item IDs, counts, copper), never a module's internal tables.
 
 | Event | Sent by | Arguments | Means |
 |---|---|---|---|
-| `AuctionSold` | Core (mail watcher) | item, n, copper | a sale's gold arrived from the mail |
+| `AuctionSold` | Core (mail watcher) | item name, n, copper | a sale's gold arrived from the mail (the invoice names the item; it has no ID) |
 | `AuctionBought` | Core (mail watcher) | item, n, copper | a purchase's items arrived from the mail |
 | `AuctionReturned` | Core (mail watcher) | item, n | an expired or cancelled auction's items arrived |
 | `VendorSold` | Core (vendor watcher) | item, n, copper | sold to a vendor |
@@ -152,11 +152,14 @@ as it lands, and take its calls off the test's allow-list.
    and the latest search (from Shopper; Poster uses it too), and holds:
    Poster says when it's posting with `AddHold(fn)`, and Auctions waits
    while `IsHeld()`. Cleared 3.
-4. **Game watchers into Core.** The mail, vendor and merchant capture leaves
-   History and becomes watchers that send `AuctionSold`, `AuctionBought`,
-   `AuctionReturned`, `VendorSold`, `VendorBought` and `BoughtBack`; the
-   Ledger and Production listen. The riskiest step: it moves the code behind
-   the recent mail and vendor fixes. Clears 2.
+4. **Done (2026-11-29).** Game watchers into Core: the mail capture is
+   `MailWatcher.lua` (`AuctionSold`, `AuctionBought`, `AuctionReturned`), the
+   vendor capture `VendorWatcher.lua` (`VendorSold`, `VendorBought`,
+   `BoughtBack`), with the merchant's open state its own; the Ledger records
+   from them and the Post Queue takes `AuctionReturned`. The watcher can't
+   know which items the Ledger tracks, so it now waits for every sale's gold,
+   not only tracked items': gold for an untracked sale arriving with a
+   tracked one's no longer hides both. Cleared 2.
 5. **Crafts and recipes as events.** The cast watcher and turn-ins send
    `Crafted`; the Ledger (costs) and Production (order, post queue) listen.
    Recipes sends `RecipesChanged`; Best Crafts listens. Clears 4.
@@ -194,6 +197,11 @@ commits finds the one that broke it.
   Shopping List's Scan (its first batch lookup, then each item; the "waiting
   for the search limit" note on a big order), posting a multisell and your
   auction counts updating after it, and closing the auction house mid-scan.
+- **Step 4, mail and vendors:** collecting sales (one at a time and with Open
+  All), auction purchases, expired auctions going back on the Post Queue
+  (including several in one mail), selling to a vendor (right-click, drag,
+  and 13 or more of one stack), buying back, and buying from a vendor; then
+  Profit History, Purchase History and the Post Queue all show them once.
 
 ## Choices made along the way
 
