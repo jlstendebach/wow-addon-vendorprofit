@@ -288,7 +288,7 @@ Vendor purchases show up straight away, from any vendor. Auction house purchases
 
 ## Gold
 
-The **Gold** tab (or `/vprofit gold`) graphs your gold over time, added up over your characters, like TradeSkillMaster's Player Gold graph. Only your characters' own gold counts: no guild bank. The line is green when the stretch shown ends at least as high as it starts, red when it ends lower. The line is drawn as TradeSkillMaster draws its: your gold at evenly spaced moments, joined up. A faint band behind it shows how low and how high your gold went between each two of them, so the peaks and dips the line steps over still show. The line at the top gives the gold of the characters shown now, and how much it changed over the last 7 days.
+The **Gold** tab (or `/vprofit gold`) graphs your gold over time, added up over your characters, like TradeSkillMaster's Player Gold graph. Only your characters' own gold counts: no guild bank. The line is green when the stretch shown ends at least as high as it starts, red when it ends lower. The line is drawn as TradeSkillMaster draws its: your gold at 100 evenly spaced moments, joined up. A faint band behind it shows how low and how high your gold went between each two of them, so the peaks and dips the line steps over still show. The line at the top gives the gold of the characters shown now, and how much it changed over the last 7 days.
 
 ```
 Gold

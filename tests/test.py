@@ -4116,16 +4116,12 @@ graph = GP + ".Graph()"
 check("all time: from the first point to now", ev(graph + ".start") == (MIN0 - 20 * 24 * 60) * 60
       and ev(graph + ".finish") == 1800000000)
 check("drawn as one line through the samples", len(ev(GP + ".Segments()")) == ev("#" + graph + ".values") - 1
-      and ev("#" + graph + ".values") > 60)
-# Spaced as TradeSkillMaster spaces its points: a step of the span over a
-# third of the plot's width, rounded up to whole minutes; kept two steps
-# apart, the first and last always.
-span = 20 * 24 * 3600
-plot_width = ev(GP + ".PlotWidth()")
-tsm_step = -(-span // min(plot_width / 3, 300) // 60) * 60
-gaps = [b - a for a, b in zip(list(ev(graph + ".times").values()), list(ev(graph + ".times").values())[1:])]
-check("points spaced as TradeSkillMaster's: two of its steps apart, the last at now",
-      all(g == 2 * tsm_step for g in gaps[:-1]) and 0 < gaps[-1] <= 3 * tsm_step)
+      and ev("#" + graph + ".values") == 100)
+# 100 points, evenly spaced from the start to now.
+point_times = list(ev(graph + ".times").values())
+gaps = [b - a for a, b in zip(point_times, point_times[1:])]
+check("100 points, evenly spaced, the last at now", len(point_times) == 100
+      and max(gaps) - min(gaps) < 1e-6 and point_times[-1] == 1800000000)
 check("green: ends higher than it starts", ev(GP + ".Segments()[1].__vertexColor[2]") == 1)
 check("a soft, thin line, our own texture, not snapped to pixels", ev(GP + ".Segments()[1].__thickness") == 2.5
       and ev(GP + ".Segments()[1].__snap") == False and ev(GP + ".Segments()[1].__snapBias") == 0

@@ -389,26 +389,15 @@ local function After(minutes, at)
     return low
 end
 
--- TradeSkillMaster's spacing of the line's points (its Graph component): a
--- step of the span over a third of the plot's width (at most 300), rounded
--- up to whole minutes. Its loop keeps a point only once it's more than a
--- step past the last one kept and more than a step from the end, so the
--- points come out two steps apart; the first and the last are always kept.
-local MAX_PLOT_POINTS = 300
+-- The line's points: POINTS of them, evenly spaced from start to finish.
+-- TradeSkillMaster's spacing (a step of the span over a third of the
+-- plot's width, rounded up to whole minutes, points kept two steps apart)
+-- came to about 72 across our plot; 100 shows a little more.
+local POINTS = 100
 local function SampleTimes(start, finish)
-    local step = math.ceil((finish - start) / math.min(PLOT_WIDTH / 3, MAX_PLOT_POINTS) / 60) * 60
-    step = math.max(step, 60)
     local times = {}
-    local at = start
-    while true do
-        local previous = times[#times]
-        if previous == nil or at == finish or (at - previous > step and finish - at > step) then
-            times[#times + 1] = at
-        end
-        if at == finish then
-            break
-        end
-        at = math.min(at + step, finish)
+    for index = 0, POINTS - 1 do
+        times[index + 1] = start + (finish - start) * index / (POINTS - 1)
     end
     return times
 end
@@ -891,10 +880,6 @@ end
 
 function GoldPanel.Zoom()
     return zoom
-end
-
-function GoldPanel.PlotWidth()
-    return PLOT_WIDTH
 end
 
 -- The band's pieces shown.
