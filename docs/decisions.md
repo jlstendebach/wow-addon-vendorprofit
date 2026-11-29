@@ -800,6 +800,15 @@ opens.
   the realm that name was last seen on is used if there's only one, and
   otherwise nothing is recorded. A log already saved under an empty realm
   is folded into the character's own at its next login.
+- **...but a new player still gets recorded** (2026-11-29): a friend of
+  Josh's had no gold recorded at all after days of use. Unconfirmed, but
+  the one path that records nothing for good was that one: no realm after
+  the retries and no log for that name yet, so nothing, every login. Now
+  the realm is also read from UnitFullName and GetNormalizedRealmName, the
+  name is retried like the realm, and a name never seen before is recorded
+  with no realm ("Name-"): no second character exists to inflate the graph,
+  and it's folded into "Name-Realm" once a realm comes. Only a name seen on
+  several realms still records nothing.
 
 - **Why it's here**: a graph of your gold over time, like TradeSkillMaster's
   Player Gold, so TSM doesn't have to stay installed just for that. The

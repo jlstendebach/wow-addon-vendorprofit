@@ -219,37 +219,64 @@ local function MergeInto(key)
     DB().gold[key] = nil
 end
 
+-- The realm's name, from whichever of the game's three ways gives one, or
+-- nil.
+local function RealmName()
+    local realm = GetRealmName and GetRealmName()
+    if realm == nil or realm == "" then
+        realm = UnitFullName and select(2, UnitFullName("player"))
+    end
+    if realm == nil or realm == "" then
+        realm = GetNormalizedRealmName and GetNormalizedRealmName()
+    end
+    return realm ~= "" and realm or nil
+end
+
 -- The game can report no realm name at login ("", seen on Forever): the
 -- gold was then logged under "Josten-", a second Josten, who counted at
 -- his first value all the way back (before its first point a character
 -- counts at that value), inflating the graph by his whole balance. So a
--- missing realm is asked again every second, and after LOGIN_RETRIES the
--- realm this name was last seen on is used, if there's just one; with
--- none, nothing is recorded rather than a second character.
+-- missing name or realm is asked again every second, and after
+-- LOGIN_RETRIES the realm this name was last seen on is used, if there's
+-- just one. A name never seen before is recorded with no realm: there's no
+-- second character to make, and it's folded into the character's own log
+-- once a realm comes. (Before 2026-11-29 nothing was recorded then, so a
+-- new player whose client never gave a realm got nothing at all.) Only a
+-- name seen on several realms records nothing: which one is unknown.
 -- Logs already saved under an empty realm are folded into the character's.
 local function Login(tries)
     tries = tries or 0
-    local name, realm = UnitName("player"), GetRealmName()
-    if name == nil then
+    local name, realm = UnitName("player"), RealmName()
+    if (name == nil or name == "" or realm == nil) and tries < Gold.LOGIN_RETRIES then
+        C_Timer.After(1, function() Login(tries + 1) end)
         return
     end
-    if realm == nil or realm == "" then
-        if tries < Gold.LOGIN_RETRIES then
-            C_Timer.After(1, function() Login(tries + 1) end)
-            return
-        end
-        realm = nil
+    if name == nil or name == "" then
+        return
+    end
+    if realm == nil then
+        local seen = 0
         for _, entry in pairs(DB().gold) do
             if entry.name == name and entry.realm and entry.realm ~= "" then
-                if realm ~= nil and realm ~= entry.realm then
-                    return
+                if realm ~= entry.realm then
+                    seen = seen + 1
                 end
                 realm = entry.realm
             end
         end
-        if realm == nil then
+        if seen > 1 then
             return
         end
+    end
+    if realm == nil then
+        -- New, and no realm to be had: recorded with none (see above).
+        playerKey = name .. "-"
+        local gold = DB().gold
+        gold[playerKey] = gold[playerKey] or {}
+        gold[playerKey].name, gold[playerKey].realm = name, ""
+        Thin(Log(playerKey), math.floor(time() / MINUTE) - THIN_AFTER)
+        RecordAtLogin(0)
+        return
     end
     playerKey = name .. "-" .. realm
     local gold = DB().gold

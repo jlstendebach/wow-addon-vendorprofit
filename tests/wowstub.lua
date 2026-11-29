@@ -388,6 +388,9 @@ function UnitName(unit) if unit == "player" then return stub.playerName end end
 function UnitLevel(unit) if unit == "player" then return stub.level or 1 end end
 function UnitFactionGroup(unit) if unit == "player" then return stub.faction or "Alliance" end end
 function GetRealmName() return stub.realm end
+-- The other two ways to the realm; nil unless a test says (stub.fullRealm).
+function UnitFullName(unit) if unit == "player" then return stub.playerName, stub.fullRealm end end
+function GetNormalizedRealmName() return stub.fullRealm end
 function GetTime() return stub.now end
 function time() return 1700000000 end
 date = os.date

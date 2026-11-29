@@ -4099,6 +4099,22 @@ run6, ev6 = client(CLOCK + '__stub.realm = ""; VendorProfitDB = { gold = { ["Jos
 run6('__stub.Advance(31)')
 check("...never: the realm this name was last seen on", [c.key for c in ev6('%s.Characters()' % G).values()] == [KEY]
       and ev6('%s.ValueAt("%s", __stub.clock)' % (G, KEY)) == 1000000)
+# A new player whose client never gives a realm: recorded with none after the
+# retries (nothing at all was recorded before), and folded into the
+# character's own log once a realm comes.
+run8, ev8 = client(CLOCK + '__stub.realm = ""')
+run8('__stub.Advance(31)')
+check("new, and the realm never comes: recorded anyway, with no realm",
+      [c.key for c in ev8('%s.Characters()' % G).values()] == ["Josten-"]
+      and ev8('%s.ValueAt("Josten-", __stub.clock)' % G) == 1000000)
+run8('__stub.money = 1500000; __stub.Fire("PLAYER_MONEY")')
+check("...and every change after", ev8('%s.ValueAt("Josten-", __stub.clock)' % G) == 1500000)
+run8('__stub.Fire("PLAYER_LOGOUT"); %s.Reload(); __stub.realm = "Blackwolf"; __stub.Fire("PLAYER_LOGIN")' % G)
+check("...folded into the character's own once the realm comes", [c.key for c in ev8('%s.Characters()' % G).values()] == [KEY]
+      and ev8('%s.ValueAt("%s", __stub.clock)' % (G, KEY)) == 1500000)
+# The realm from the game's other ways when GetRealmName has none.
+run9, ev9 = client(CLOCK + '__stub.realm = ""; __stub.fullRealm = "Blackwolf"')
+check("no realm from GetRealmName: taken from UnitFullName", [c.key for c in ev9('%s.Characters()' % G).values()] == [KEY])
 # Gold already logged as "Josten-" is folded into Josten-Blackwolf at login.
 run7, ev7 = client(CLOCK + 'VendorProfitDB = { gold = { ["Josten-Blackwolf"] = { name = "Josten", realm = "Blackwolf", log = "%d:500;%d:900" }, ["Josten-"] = { name = "Josten", realm = "", log = "%d:900;%d:2000" } } }'
                    % (MIN0 - 60, MIN0 - 50, MIN0 - 40, MIN0 - 30))
