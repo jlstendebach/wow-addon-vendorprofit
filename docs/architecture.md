@@ -131,24 +131,47 @@ Some code is shared by features but lived inside one of them. It moves to Core:
 
 ## Order of work
 
-Each step is its own `refactor` branch with no change in behaviour, all tests
-passing after it. Moving or adding files means restarting WoW, not `/reload`.
+Each step is its own `refactor` commit with no change in behaviour, all tests
+passing after it, and what it moved checked in game before the next. Adding
+or moving files means restarting WoW, not `/reload`. Mark each step done here
+as it lands, and take its calls off the test's allow-list.
 
 1. **Done (2026-11-29).** The events bus (`Events.lua`), and the
    rule-checking test with today's 20 calls that break the rules on its
    allow-list (`ALLOWED_BREAKS` in `tests/test.py`).
-2. Split `Panel.lua`: the window shell into the UI kit, the Shopping List page
-   into Production. Clears 8.
-3. Auction house services into Core. Clears 3.
-4. Game watchers into Core, sending events; Ledger and Production listen.
-   Clears 2.
-5. Turn-ins and recipe changes as events. Clears 4.
-6. The Ledger API for Best Crafts, and vendor-price changes as an event.
-   Clears the last 3.
-7. Module tables into `ns`; tests moved onto APIs and `_test` hooks (171
-   direct reads of saved data today); then one folder per module.
-
-Mark each step done here as it lands.
+2. **Split `Panel.lua`.** The window shell (frame, tabs, position, folding)
+   becomes the UI kit's `Window`; the Shopping List page moves into
+   Production as its own file and registers itself like the other tabs.
+   Clears 8.
+3. **Auction house services into Core.** The batch price lookup (from
+   BestCrafts; used by the Shopping List scan and Search), the search limit
+   (from Shopper; used by Poster) and holds (Auctions asking Poster whether
+   it's posting). Clears 3.
+4. **Game watchers into Core.** The mail, vendor and merchant capture leaves
+   History and becomes watchers that send `AuctionSold`, `AuctionBought`,
+   `AuctionReturned`, `VendorSold`, `VendorBought` and `BoughtBack`; the
+   Ledger and Production listen. The riskiest step: it moves the code behind
+   the recent mail and vendor fixes. Clears 2.
+5. **Crafts and recipes as events.** The cast watcher and turn-ins send
+   `Crafted`; the Ledger (costs) and Production (order, post queue) listen.
+   Recipes sends `RecipesChanged`; Best Crafts listens. Clears 4.
+6. **Vendor prices owned by Core's VendorPrices.** Recording moves out of
+   Merchant, and `VendorPricesChanged` replaces Best Crafts listening to
+   Merchant. Ends the only saved data two modules share. Clears 2.
+7. **The Ledger's API for Best Crafts.** `SalesTooltip` and `SoldSince`
+   replace Best Crafts borrowing the Profit History page's code. Clears the
+   last one: the allow-list is empty.
+8. **Settle every module's public API.** Each module lists its API; the
+   test checks calls between modules against those lists instead of
+   `ALLOWED_ACROSS`, and this document's module table is brought up to date.
+9. **Module tables into `ns`.** The global `VendorProfit` goes, except
+   where the game needs a global (slash commands, saved variables).
+10. **Tests onto the APIs.** The 171 direct reads of saved data and the
+    reaches into private tables become API calls or `_test` hooks; the test
+    forbids reading another module's saved data.
+11. **One folder per module** inside `VendorProfit/` (`Core/`, `UI/`,
+    `Crafting/`, `CraftingScreen/`, `Production/`, `BestCrafts/`, `Ledger/`,
+    `Gold/`), and the README's file list grouped the same way.
 
 ## Choices made along the way
 
