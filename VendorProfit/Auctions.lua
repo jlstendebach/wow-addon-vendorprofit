@@ -12,6 +12,8 @@ local VendorProfit = ns.VendorProfit
 
 local Auctions = {}
 VendorProfit.Auctions = Auctions
+-- For the tests only (docs/architecture.md, rule 7): never used by the addon.
+Auctions._test = {}
 
 Auctions.QUERY_DELAY = 0.5 -- seconds: lets a post or cancel land first
 
@@ -54,7 +56,7 @@ function Auctions.Owned(itemID)
 end
 
 -- When the counts were last taken, or nil if never.
-function Auctions.Time()
+function Auctions._test.Time()
     return DB().time
 end
 

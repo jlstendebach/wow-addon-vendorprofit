@@ -20,6 +20,8 @@ local L = VendorProfit.L
 
 local ProductionPage = {}
 VendorProfit.ProductionPage = ProductionPage
+-- For the tests only (docs/architecture.md, rule 7): never used by the addon.
+ProductionPage._test = {}
 
 local WIDTH = Panel.WIDTH
 local PADDING = 16
@@ -760,7 +762,7 @@ end
 local todoScroll, todoList
 local todoRows = {}
 local todoUsed = 0
-local todoAfter          -- the row the box follows, for ProductionPage.Lines
+local todoAfter          -- the row the box follows, for ProductionPage._test.Lines
 local todoPlaced = false
 
 local function TodoRow(index)
@@ -1210,7 +1212,7 @@ end
 
 -- The rows shown, as "left | right" text, and the buttons. For tests and
 -- debugging.
-function ProductionPage.Lines()
+function ProductionPage._test.Lines()
     local lines = {}
     local function Add(row)
         local text = row.left:IsShown() and row.left:GetText() or ""
@@ -1234,12 +1236,12 @@ function ProductionPage.Lines()
 end
 
 -- To do's scroll box (for tests).
-function ProductionPage.TodoScroll()
+function ProductionPage._test.TodoScroll()
     return todoScroll
 end
 
 -- The first shown row button labeled text.
-function ProductionPage.FindButton(text)
+function ProductionPage._test.FindButton(text)
     for index = 1, usedRows do
         local button = rows[index].button
         if button:IsShown() and button:GetText() == text then
@@ -1251,7 +1253,7 @@ end
 -- The first shown row whose left text contains text (and right text right,
 -- if given): its regions (left, right, button, icons, hit: the text's hover
 -- and click area). For tests and debugging.
-function ProductionPage.FindRow(text, right)
+function ProductionPage._test.FindRow(text, right)
     for index = 1, usedRows do
         local row = rows[index]
         if row.left:IsShown() and (row.left:GetText() or ""):find(text, 1, true)
@@ -1263,7 +1265,7 @@ end
 
 -- The button on the row whose left text is text (or a numbered step called
 -- text), if it has one.
-function ProductionPage.RowButton(text)
+function ProductionPage._test.RowButton(text)
     for index = 1, usedRows do
         local row = rows[index]
         local label = row.left:GetText() or ""

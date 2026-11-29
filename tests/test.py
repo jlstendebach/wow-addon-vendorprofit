@@ -487,7 +487,7 @@ def shop_client(sell=600, before_load=""):
 def lines(ev):
     # A collapsible divider's +/- icon isn't part of its title.
     return [re.sub(r"^\|TInterface\\Buttons\\UI-(Plus|Minus)Button-Up:12:12\|t ", "", l)
-            for l in ev("VendorProfit.ProductionPage.Lines()").values()]
+            for l in ev("VendorProfit.ProductionPage._test.Lines()").values()]
 
 
 DIVIDERS = {"Crafting Queue", "Post Queue", "Profit", "To do", "Already in your bags"}
@@ -527,9 +527,9 @@ def has_line(ev, *parts):
     return any(all(p in l for p in parts) for l in lines(ev))
 
 
-BUY = 'VendorProfit.ProductionPage.RowButton("Buy")'
-SCAN = 'VendorProfit.ProductionPage.RowButton("Shopping List")'
-CRAFT = 'VendorProfit.ProductionPage.RowButton("Craft")'
+BUY = 'VendorProfit.ProductionPage._test.RowButton("Buy")'
+SCAN = 'VendorProfit.ProductionPage._test.RowButton("Shopping List")'
+CRAFT = 'VendorProfit.ProductionPage._test.RowButton("Craft")'
 
 
 def click(run, name):
@@ -539,7 +539,7 @@ def click(run, name):
     elif name == "scan":
         run(SCAN + ":Click()")
     elif name == "cancel":
-        run('VendorProfit.ProductionPage.FindButton("Cancel"):Click()')
+        run('VendorProfit.ProductionPage._test.FindButton("Cancel"):Click()')
     else:
         raise ValueError(name)
 
@@ -589,27 +589,27 @@ run('__stub.castTimes = { [2670] = 1500 }; VendorProfit.Panel.Refresh()')
 check("...never less than a minute, only counting the casts it knows (10 x 1.5s)", "3. Craft (1 min) | |cff8080803 recipes|r" in headings(ev))
 run('__stub.castTimes = {}; VendorProfit.Panel.Refresh()')
 check("To do: the steps with their counts and buttons stay at the top; their items scroll in a box below",
-      ev("VendorProfit.ProductionPage.TodoScroll():IsShown()") and ev(BUY) is not None and ev(CRAFT) is not None
+      ev("VendorProfit.ProductionPage._test.TodoScroll():IsShown()") and ev(BUY) is not None and ev(CRAFT) is not None
       and section(ev, "Buy") == ["|Ticon2770:0|t Copper Ore x24 | auction  |cffffffff12s|r", "|Ticon3576:0|t Tin Bar x29 | auction  |cffffffff21s 75c|r"])
 run('VendorProfit.ProductionPage.TODO_ROWS = 7; VendorProfit.Panel.Refresh()')
 check("a long To do list scrolls: the box stays at its most rows tall, the list inside as long as it needs",
-      ev("VendorProfit.ProductionPage.TodoScroll():GetHeight()") == 7 * 15 and ev("VendorProfit.ProductionPage.TodoScroll():GetScrollChild():GetHeight()") > 7 * 15)
+      ev("VendorProfit.ProductionPage._test.TodoScroll():GetHeight()") == 7 * 15 and ev("VendorProfit.ProductionPage._test.TodoScroll():GetScrollChild():GetHeight()") > 7 * 15)
 check("...with its scroll bar, even after the game's template shows or hides it on a range change",
-      ev("VendorProfit.ProductionPage.TodoScroll().ScrollBar:IsShown()")
-      and ev("(function() local s = VendorProfit.ProductionPage.TodoScroll(); s.ScrollBar:Hide(); s:GetScript('OnScrollRangeChanged')(s, 0, 30); return s.ScrollBar:IsShown() end)()"))
+      ev("VendorProfit.ProductionPage._test.TodoScroll().ScrollBar:IsShown()")
+      and ev("(function() local s = VendorProfit.ProductionPage._test.TodoScroll(); s.ScrollBar:Hide(); s:GetScript('OnScrollRangeChanged')(s, 0, 30); return s.ScrollBar:IsShown() end)()"))
 run('VendorProfit.ProductionPage.TODO_ROWS = 12; VendorProfit.Panel.Refresh()')
 check("...a short one is as tall as its rows (9 here), no scroll bar with nothing to scroll",
-      ev("VendorProfit.ProductionPage.TodoScroll():GetHeight()") == 9 * 15
-      and ev("VendorProfit.ProductionPage.TodoScroll():GetScrollChild():GetHeight()") == 9 * 15
-      and not ev("VendorProfit.ProductionPage.TodoScroll().ScrollBar:IsShown()")
-      and not ev("(function() local s = VendorProfit.ProductionPage.TodoScroll(); s.ScrollBar:Show(); s:GetScript('OnScrollRangeChanged')(s, 0, 0); return s.ScrollBar:IsShown() end)()"))
+      ev("VendorProfit.ProductionPage._test.TodoScroll():GetHeight()") == 9 * 15
+      and ev("VendorProfit.ProductionPage._test.TodoScroll():GetScrollChild():GetHeight()") == 9 * 15
+      and not ev("VendorProfit.ProductionPage._test.TodoScroll().ScrollBar:IsShown()")
+      and not ev("(function() local s = VendorProfit.ProductionPage._test.TodoScroll(); s.ScrollBar:Show(); s:GetScript('OnScrollRangeChanged')(s, 0, 0); return s.ScrollBar:IsShown() end)()"))
 check("the box is darker than the window, a little bigger than its items all round",
-      ev("VendorProfit.ProductionPage.TodoScroll().back.__color[4]") > 0 and ev("VendorProfit.ProductionPage.TodoScroll().back:IsShown()")
-      and ev("VendorProfit.ProductionPage.TodoScroll().back:GetHeight()") == ev("VendorProfit.ProductionPage.TodoScroll():GetHeight()") + 12
-      and ev("VendorProfit.ProductionPage.TodoScroll().__point[4]") - ev("VendorProfit.ProductionPage.TodoScroll().back.__point[4]") == 6)
+      ev("VendorProfit.ProductionPage._test.TodoScroll().back.__color[4]") > 0 and ev("VendorProfit.ProductionPage._test.TodoScroll().back:IsShown()")
+      and ev("VendorProfit.ProductionPage._test.TodoScroll().back:GetHeight()") == ev("VendorProfit.ProductionPage._test.TodoScroll():GetHeight()") + 12
+      and ev("VendorProfit.ProductionPage._test.TodoScroll().__point[4]") - ev("VendorProfit.ProductionPage._test.TodoScroll().back.__point[4]") == 6)
 check("...its scroll bar the same 6 in from the box's right edge as the items are from its left",
-      ev("VendorProfit.ProductionPage.TodoScroll().ScrollBar.__points.TOPRIGHT[2] == VendorProfit.ProductionPage.TodoScroll().back")
-      and ev("VendorProfit.ProductionPage.TodoScroll().ScrollBar.__points.TOPRIGHT[4]") == -6)
+      ev("VendorProfit.ProductionPage._test.TodoScroll().ScrollBar.__points.TOPRIGHT[2] == VendorProfit.ProductionPage._test.TodoScroll().back")
+      and ev("VendorProfit.ProductionPage._test.TodoScroll().ScrollBar.__points.TOPRIGHT[4]") == -6)
 check("profit rows: sell prices (auction after the AH cut), expenses (spent so far always shown, under what's left to buy), profits",
       section(ev, "Profit")[:7] == [
     "Vendor price | |cffffffff60s|r", "Auction price | |cffffffff1g 23s 50c|r",
@@ -663,10 +663,10 @@ check("quote within budget: confirm offered",
 ls_ = lines(ev)
 check("the price to confirm shows under the Buy step, above the scroll box",
       ls_[[i for i, l in enumerate(ls_) if l.startswith("1. Buy")][0] + 1] == "|cffffd100Confirm: 24 Copper Ore for |cffffffff12s 70c|r|r")
-check("cancel beside the price to confirm", ev('VendorProfit.ProductionPage.FindButton("Cancel")') is not None)
+check("cancel beside the price to confirm", ev('VendorProfit.ProductionPage._test.FindButton("Cancel")') is not None)
 click(run, "buy")
 run('__stub.Advance(0.5)')
-check("bought: what it cost is recorded", ev("VendorProfitCharDB.order.spent") == 1270)
+check("bought: what it cost is recorded", ev("VendorProfit.Order.Spent()") == 1270)
 check("went straight to the bags, so nothing counted as in the mail", ev("VendorProfit.Order.InMail(2770)") == 0)
 check("ore in bags", ev("__stub.bags[2770]") == 24)
 check("message says what was bought", has_line(ev, "Bought 24 Copper Ore for"))
@@ -683,7 +683,7 @@ run('__stub.Advance(2)')
 check("rescanned at the new price", ev("VendorProfit.Shopper.Status()") == "ready"
       and ev(BUY + ".tooltip") == "Buy 29 Tin Bar for |cffffffff22s 62c|r")
 click(run, "buy"); run('__stub.Advance(0.5)'); click(run, "buy"); run('__stub.Advance(0.5)')
-check("tin bars bought", ev("__stub.bags[3576]") == 29 and ev("VendorProfitCharDB.order.spent") == 1270 + 2262)
+check("tin bars bought", ev("__stub.bags[3576]") == 29 and ev("VendorProfit.Order.Spent()") == 1270 + 2262)
 check("spent is shown but not taken off the profit", has_line(ev, "Spent on this order so far")
       and ev("VendorProfit.Shopper.Summary().profit") == ev("VendorProfit.Shopper.Summary().revenue") - ev("VendorProfit.Shopper.Summary().ownedValue"))
 check("nothing left to buy: the Buy step is gone", ev(BUY) is None and section(ev, "Buy") is None
@@ -739,30 +739,30 @@ check("...and it still stays open when the auction house closes", ev("VendorProf
 run('VendorProfit.Panel.Hide(); VendorProfit.Panel.Show()')
 check("reopened: in the same place", ev("VendorProfitPanel.__point[1]") == "TOPLEFT" and ev("VendorProfitPanel.__point[2] == UIParent") and ev("VendorProfitPanel.__point[3]") == "TOP")
 run("VendorProfit.Order.Clear()")
-check("clear empties the order and its record", ev("VendorProfit.Order.IsEmpty()") and ev("VendorProfitCharDB.order.spent") == 0)
+check("clear empties the order and its record", ev("VendorProfit.Order.IsEmpty()") and ev("VendorProfit.Order.Spent()") == 0)
 
 # --- Queued rows: -, +, show, remove; red when nothing makes money; hover -------------
 run, ev = shop_client()
 run('__stub.createCount = 2'); run(QUEUE + ':Click()')
-Q = 'VendorProfit.ProductionPage.FindRow("Rough Bronze Cuirass x2")'
+Q = 'VendorProfit.ProductionPage._test.FindRow("Rough Bronze Cuirass x2")'
 check("queued row: cancel, +, - from the right; no Remove button",
       ev(Q + ".icons[1].icon.__texture") == "Interface\\RaidFrame\\ReadyCheck-NotReady"
       and ev(Q + ".icons[2].__text") == "+" and ev(Q + ".icons[3].__text") == "-"
-      and not ev(Q + ".icons[4]") and not ev(Q + ".button:IsShown()") and ev('VendorProfit.ProductionPage.FindButton("Remove")') is None)
+      and not ev(Q + ".icons[4]") and not ev(Q + ".button:IsShown()") and ev('VendorProfit.ProductionPage._test.FindButton("Remove")') is None)
 run(Q + '.icons[2]:Click()')
 check("+ crafts one more", ev("VendorProfit.Order.Entries()[1].crafts") == 3 and has_line(ev, "Rough Bronze Cuirass x3"))
-Q3 = 'VendorProfit.ProductionPage.FindRow("Rough Bronze Cuirass x3")'
-run(Q3 + '.icons[3]:Click(); ' + 'VendorProfit.ProductionPage.FindRow("Rough Bronze Cuirass x2").icons[3]:Click()')
+Q3 = 'VendorProfit.ProductionPage._test.FindRow("Rough Bronze Cuirass x3")'
+run(Q3 + '.icons[3]:Click(); ' + 'VendorProfit.ProductionPage._test.FindRow("Rough Bronze Cuirass x2").icons[3]:Click()')
 check("- crafts one fewer, down to one", ev("VendorProfit.Order.Entries()[1].crafts") == 1)
-Q1 = 'VendorProfit.ProductionPage.FindRow("Rough Bronze Cuirass x1")'
+Q1 = 'VendorProfit.ProductionPage._test.FindRow("Rough Bronze Cuirass x1")'
 check("...then - is off", not ev(Q1 + ".icons[3]:IsEnabled()"))
 run('VendorProfit.Order.SetCrafts(1, 0)')
 check("never below one", ev("VendorProfit.Order.Entries()[1].crafts") == 1)
 run('__stub.shift = true; ' + Q1 + '.icons[2]:Click()')
 check("shift-click +: five more", ev("VendorProfit.Order.Entries()[1].crafts") == 6)
-run('VendorProfit.ProductionPage.FindRow("Rough Bronze Cuirass x6").icons[3]:Click()')
+run('VendorProfit.ProductionPage._test.FindRow("Rough Bronze Cuirass x6").icons[3]:Click()')
 check("shift-click -: five fewer", ev("VendorProfit.Order.Entries()[1].crafts") == 1)
-run('VendorProfit.Order.SetCrafts(1, 3); VendorProfit.ProductionPage.FindRow("Rough Bronze Cuirass x3").icons[3]:Click()')
+run('VendorProfit.Order.SetCrafts(1, 3); VendorProfit.ProductionPage._test.FindRow("Rough Bronze Cuirass x3").icons[3]:Click()')
 check("...never below one", ev("VendorProfit.Order.Entries()[1].crafts") == 1)
 run('__stub.shift = false')
 run('__stub.openedRecipe = nil; __stub.selectedRecipe = nil; ' + Q1 + '.hit:GetScript("OnMouseUp")(' + Q1 + '.hit, "LeftButton")')
@@ -778,15 +778,15 @@ check("...above the row, just past the end of the name",
       and point[4] < ev(Q1 + ".left:GetRight() - " + Q1 + ".hit:GetLeft()"))
 check("makes money: name not red", not ev(Q1 + ".left:GetText()").startswith("|cffff2020"))
 run('__stub.items["item:2866"].sellPrice = 1; __stub.auctionPrices[2866] = 1; VendorProfit.Order.Changed()')
-check("neither vendor nor auction makes money: name in red", ev('VendorProfit.ProductionPage.FindRow("Rough Bronze Cuirass x1").left:GetText()').startswith("|cffff2020"))
-run('VendorProfit.ProductionPage.FindRow("Rough Bronze Cuirass x1").icons[1]:Click()')
+check("neither vendor nor auction makes money: name in red", ev('VendorProfit.ProductionPage._test.FindRow("Rough Bronze Cuirass x1").left:GetText()').startswith("|cffff2020"))
+run('VendorProfit.ProductionPage._test.FindRow("Rough Bronze Cuirass x1").icons[1]:Click()')
 check("cancel removes it", ev("VendorProfit.Order.IsEmpty()"))
 check("no errors", ev("#__stub.errors") == 0)
 
 # --- Already in your bags: collapsible -------------------------------------------------
 run, ev = shop_client()
 run('__stub.createCount = 10'); run(QUEUE + ':Click()')
-BAGS = 'VendorProfit.ProductionPage.FindRow("Already in your bags")'
+BAGS = 'VendorProfit.ProductionPage._test.FindRow("Already in your bags")'
 check("expanded to start, with a minus sign", section(ev, "Already in your bags") == ["|Ticon2840:0|t Copper Bar x3", "|Ticon2841:0|t Bronze Bar x12"]
       and "UI-MinusButton-Up" in ev(BAGS + ".left:GetText()"))
 run(BAGS + '.hit:GetScript("OnMouseUp")(' + BAGS + '.hit, "LeftButton")')
@@ -798,18 +798,18 @@ check("click again: back open", has_line(ev, "Bronze Bar x12") and ev("VendorPro
 
 # Divider lines one screen pixel tall (PixelUtil), set again when the UI scale
 # or screen size changes: a line 1 high could round to no pixels and vanish.
-LINES = 'VendorProfit.ProductionPage.FindRow("To do").lines'
+LINES = 'VendorProfit.ProductionPage._test.FindRow("To do").lines'
 check("divider lines sized in whole pixels, at least one, and never rounded away to none",
       ev("(function() local l = %s; return l[1].__pixelHeight[2] == 1 and l[2].__pixelHeight[2] == 1 end)()" % LINES)
       and ev("(function() local l = %s; return l[1].__snap == false and l[2].__snap == false and l[1].__texelBias == 0 end)()" % LINES))
 run("(function() local l = %s; l[1].__pixelHeight, l[2].__pixelHeight = nil, nil end)()" % LINES)
 run('__stub.Fire("UI_SCALE_CHANGED")')
 check("...sized again when the UI scale changes",
-      ev("(function() local l = VendorProfit.ProductionPage.FindRow('To do').lines; return l[1].__pixelHeight ~= nil and l[2].__pixelHeight ~= nil end)()"))
+      ev("(function() local l = VendorProfit.ProductionPage._test.FindRow('To do').lines; return l[1].__pixelHeight ~= nil and l[2].__pixelHeight ~= nil end)()"))
 
 check("...both ends of both lines on the page at one height, either side of the title (not on the title itself)",
       ev("""(function()
-          local row = VendorProfit.ProductionPage.FindRow('To do')
+          local row = VendorProfit.ProductionPage._test.FindRow('To do')
           local l, r = row.lines[1].__points, row.lines[2].__points
           local page = l.LEFT[2]
           local half = row.left:GetStringWidth() / 2 + 6
@@ -820,7 +820,7 @@ check("...both ends of both lines on the page at one height, either side of the 
 
 # Every section folds the same way.
 def fold(name):
-    row = 'VendorProfit.ProductionPage.FindRow("%s")' % name
+    row = 'VendorProfit.ProductionPage._test.FindRow("%s")' % name
     run(row + '.hit:GetScript("OnMouseUp")(' + row + '.hit, "LeftButton")')
 fold("Crafting Queue")
 check("Crafting Queue folds away, saying how many are queued", section(ev, "Crafting Queue (1)") == []
@@ -830,7 +830,7 @@ check("Profit folds away", not has_line(ev, "Vendor profit") and "Profit" in hea
 fold("To do")
 check("To do folds just its scroll box: the steps and their buttons stay",
       section(ev, "Buy") is None and ev(BUY) is not None and ev(CRAFT) is not None
-      and not ev("VendorProfit.ProductionPage.TodoScroll():IsShown()")
+      and not ev("VendorProfit.ProductionPage._test.TodoScroll():IsShown()")
       and headings(ev) == ["Shopping List", "Profit", "Crafting Queue (1)", "Post Queue", "To do", "1. Buy | |cff8080802 items|r",
                            "2. Take from bank | |cff8080801 item|r", "3. Craft | |cff8080803 recipes|r", "Already in your bags"])
 check("Scan stays on the title line with everything folded", ev(SCAN + ".__text") == "Scan")
@@ -927,14 +927,14 @@ run('__stub.ah.ready = true; __stub.ah.dropSearches = 1'); run('__stub.Advance(2
 check("a search with no reply...", ev("#__stub.ah.searches") == 1 and ev("VendorProfit.Shopper.Status()") == "scanning")
 run('__stub.Advance(10)')
 check("...is sent again after the timeout", ev("#__stub.ah.searches") >= 3 and ev("VendorProfit.Shopper.Status()") == "ready")
-r = ev("VendorProfit.Shopper.Listing(2770)")
+r = ev("VendorProfit.Shopper._test.Listing(2770)")
 check("your own listings left out", r.rows[1].unitPrice == 52 and r.rows[1].quantity == 8)
 check("priced without them: 8 x 52 + 16 x 60", ev("VendorProfit.Shopper.Summary().plan.buy[2770].total") == 8 * 52 + 16 * 60)
 
 run('__stub.ah.failNext = true')
 searches = ev("#__stub.ah.searches")
 click(run, "buy"); run('__stub.Advance(0.5)'); click(run, "buy"); run('__stub.Advance(0.15)')
-check("failed purchase: nothing recorded", ev("VendorProfit.Order.InMail(2770)") == 0 and ev("VendorProfitCharDB.order.spent") == 0)
+check("failed purchase: nothing recorded", ev("VendorProfit.Order.InMail(2770)") == 0 and ev("VendorProfit.Order.Spent()") == 0)
 check("failed purchase: says so and rescans", any("failed" in l for l in lines(ev)) and ev("VendorProfit.Shopper.Status()") == "scanning")
 run('__stub.Advance(2)')
 check("...then ready again", ev("VendorProfit.Shopper.Status()") == "ready" and ev("#__stub.ah.searches") == searches + 1)
@@ -942,11 +942,11 @@ check("...then ready again", ev("VendorProfit.Shopper.Status()") == "ready" and 
 run('__stub.ah.noPurchaseReply = true')
 click(run, "buy"); run('__stub.Advance(0.5)'); click(run, "buy"); run('__stub.Advance(16)')
 check("no reply to a purchase: not recorded, rescanned",
-      ev("VendorProfitCharDB.order.spent") == 0 and any("No reply buying" in l for l in lines(ev)))
+      ev("VendorProfit.Order.Spent()") == 0 and any("No reply buying" in l for l in lines(ev)))
 run('__stub.ah.noPurchaseReply = false; __stub.Advance(3)')
 run('__stub.Fire("COMMODITY_PURCHASE_SUCCEEDED")')  # the timed-out purchase went through after all
-check("a late success is still recorded", ev("VendorProfitCharDB.order.spent") == 8 * 52 + 16 * 60 and ev("VendorProfit.Order.InMail(2770)") == 24)
-run('VendorProfitCharDB.order.inMail = {}; VendorProfitCharDB.order.lastSeen = {}; VendorProfitCharDB.order.spent = 0; VendorProfit.Order.Changed()')
+check("a late success is still recorded", ev("VendorProfit.Order.Spent()") == 8 * 52 + 16 * 60 and ev("VendorProfit.Order.InMail(2770)") == 24)
+run('VendorProfit.Order._test.ForgetPurchases()')
 
 run('__stub.money = 10')
 click(run, "buy")
@@ -1023,7 +1023,7 @@ cheapest = [70, 75, 80, 90, 95, 99, 99, 99][:n]
 check("scanned as single auctions: priced at the cheapest buyouts (%d needed)" % n, n >= 2
       and tin.total == sum(cheapest) and tin.listed == n
       and has_line(ev, "Tin Bar x%d" % n, "auction") and not has_line(ev, "buy yourself"))
-check("bid-only and your own auctions left out", [r.auctionID for r in ev("VendorProfit.Shopper.Listing(3576).rows").values()]
+check("bid-only and your own auctions left out", [r.auctionID for r in ev("VendorProfit.Shopper._test.Listing(3576).rows").values()]
       == [101, 102, 103, 104, 105, 106, 107, 108])
 check("Buy offers the cheapest auction", ev(BUY + ".__text") == "Buy"
       and ev(BUY + ".tooltip") == "Buy 1 Tin Bar for |cffffffff70c|r")
@@ -1045,7 +1045,7 @@ check("one click buys it outright at its buyout: no quote, no Confirm", list(ev(
       and ev("#__stub.ah.starts") == 0 and ev("VendorProfit.Shopper.Status()") == "buying")
 run('__stub.Advance(0.5)')
 check("won: recorded, and Buy moves to the next", ev("VendorProfit.Shopper.Status()") == "ready"
-      and ev("VendorProfitCharDB.order.spent") == 70 and ev("__stub.money") == money - 70 and ev("__stub.bags[3576]") == 1
+      and ev("VendorProfit.Order.Spent()") == 70 and ev("__stub.money") == money - 70 and ev("__stub.bags[3576]") == 1
       and ev("(VendorProfit.Shopper.Message())") == "Bought 1 Tin Bar for |cffffffff70c|r."
       and ev(BUY + ".tooltip") == "Buy 1 Tin Bar for |cffffffff75c|r")
 check("one fewer to buy", ev("VendorProfit.Shopper.Summary().plan.buy[3576].quantity") == n - 1)
@@ -1054,19 +1054,19 @@ run('__stub.ah.goneNext = true'); click(run, "buy"); run('__stub.Advance(0.5)')
 check("bought by someone else first: says so, and Buy goes on to the next cheapest without a new scan",
       "bought by someone else first" in ev("(VendorProfit.Shopper.Message())")
       and ev("VendorProfit.Shopper.Status()") == "ready" and ev("#__stub.ah.searches") == searches
-      and ev(BUY + ".tooltip") == "Buy 1 Tin Bar for |cffffffff80c|r" and ev("VendorProfitCharDB.order.spent") == 70)
+      and ev(BUY + ".tooltip") == "Buy 1 Tin Bar for |cffffffff80c|r" and ev("VendorProfit.Order.Spent()") == 70)
 run('__stub.ah.bidError = ERR_NOT_ENOUGH_MONEY'); click(run, "buy"); run('__stub.Advance(2)')
 check("any other error: nothing recorded, and it scans the item again",
-      ev("VendorProfitCharDB.order.spent") == 70 and ev("#__stub.ah.searches") == searches + 1
+      ev("VendorProfit.Order.Spent()") == 70 and ev("#__stub.ah.searches") == searches + 1
       and ev("VendorProfit.Shopper.Status()") == "ready")
 run('__stub.ah.noBidReply = true'); click(run, "buy"); run('__stub.Advance(16)')
-check("no reply: not recorded, and says so", ev("VendorProfitCharDB.order.spent") == 70
+check("no reply: not recorded, and says so", ev("VendorProfit.Order.Spent()") == 70
       and "No reply buying Tin Bar" in ev("(VendorProfit.Shopper.Message())"))
 run('__stub.Advance(3); __stub.Fire("AUCTION_HOUSE_SHOW_NOTIFICATION", Enum.AuctionHouseNotification.AuctionWon)')
-check("...a late win is still recorded", ev("VendorProfitCharDB.order.spent") == 70 + 80)
+check("...a late win is still recorded", ev("VendorProfit.Order.Spent()") == 70 + 80)
 run('__stub.Fire("AUCTION_HOUSE_SHOW_NOTIFICATION", Enum.AuctionHouseNotification.AuctionWon)')
-check("...once", ev("VendorProfitCharDB.order.spent") == 70 + 80)
-run('__stub.ah.noBidReply = false; VendorProfitCharDB.order.spent = 0; VendorProfit.Order.Changed()')
+check("...once", ev("VendorProfit.Order.Spent()") == 70 + 80)
+run('__stub.ah.noBidReply = false; VendorProfit.Order._test.ForgetPurchases()')
 run('__stub.Fire("UI_ERROR_MESSAGE", 0, ERR_ITEM_NOT_FOUND)')
 check("an error while not buying is left alone", ev("VendorProfit.Shopper.Status()") == "ready")
 check("no errors buying single auctions", ev("#__stub.errors") == 0)
@@ -1087,7 +1087,7 @@ check("a row of 3 auctions at 70c: 70c each, not 70c for all 3 (%d needed)" % n,
 check("Buy offers one of them at 70c", ev(BUY + ".tooltip") == "Buy 1 Tin Bar for |cffffffff70c|r")
 click(run, "buy"); run('__stub.Advance(0.5)')
 check("won: one bought for 70c, two left in the row, still 70c next", ev("__stub.ah.bids[1][2]") == 70
-      and ev("__stub.bags[3576]") == 1 and ev("VendorProfit.Shopper.Listing(3576).rows[1].quantity") == 2
+      and ev("__stub.bags[3576]") == 1 and ev("VendorProfit.Shopper._test.Listing(3576).rows[1].quantity") == 2
       and ev(BUY + ".tooltip") == "Buy 1 Tin Bar for |cffffffff70c|r")
 searches = ev("#__stub.ah.searches")
 run('__stub.ah.goneNext = true'); click(run, "buy"); run('__stub.Advance(2)')
@@ -1104,7 +1104,7 @@ run('''
 ''')
 run('__stub.OpenAH()'); click(run, "scan"); run('__stub.Advance(3)')
 bought = lambda: ev("__stub.bags[3576] or 0")
-spent = lambda: ev("VendorProfitCharDB.order.spent")
+spent = lambda: ev("VendorProfit.Order.Spent()")
 for by in ["formatted", "completed", "bids", "chat", "accepted"]:
     before_b, before_s = bought(), spent()
     run('__stub.ah.wonBy = "%s"' % by); click(run, "buy"); run('__stub.Advance(0.5)')
@@ -1151,7 +1151,7 @@ click(run, "buy"); run('__stub.Advance(0.5)')
 check("bought, said only by the auction going: recorded once, no 'No reply'", bought() == before_b + 1
       and spent() == before_s + 70 and ev("VendorProfit.Shopper.Status()") == "ready"
       and ev("(VendorProfit.Shopper.Message())") == "Bought 1 Tin Bar for |cffffffff70c|r.")
-check("...the row's new ID followed", ev("VendorProfit.Shopper.Listing(3576).rows[1].auctionID") == ev("__stub.ah.bids[%d][1]" % (bids + 1)) + 1000)
+check("...the row's new ID followed", ev("VendorProfit.Shopper._test.Listing(3576).rows[1].auctionID") == ev("__stub.ah.bids[%d][1]" % (bids + 1)) + 1000)
 click(run, "buy"); run('__stub.Advance(0.5)')
 check("...and the next buy uses it: bought too", bought() == before_b + 2 and spent() == before_s + 140
       and ev("__stub.ah.bids[%d][1]" % (bids + 2)) == ev("__stub.ah.bids[%d][1]" % (bids + 1)) + 1000)
@@ -1217,7 +1217,7 @@ check("queuing the exact recipe again adds to its own entry", ev("#VendorProfit.
       and ev("VendorProfit.Order.Entries()[1].crafts") == 8)
 check("the exact one is marked in the Queued list", has_line(ev, "Rough Bronze Cuirass x8", "(exact)")
       and has_line(ev, "Rough Bronze Cuirass x4") and not has_line(ev, "Rough Bronze Cuirass x4", "(exact)"))
-run('VendorProfit.ProductionPage.FindRow("Rough Bronze Cuirass x8").hit:GetScript("OnEnter")(VendorProfit.ProductionPage.FindRow("Rough Bronze Cuirass x8").hit)')
+run('VendorProfit.ProductionPage._test.FindRow("Rough Bronze Cuirass x8").hit:GetScript("OnEnter")(VendorProfit.ProductionPage._test.FindRow("Rough Bronze Cuirass x8").hit)')
 check("...its tooltip prices the exact recipe", any(l.left == "Cost (exact recipe)" for l in ev("GameTooltip.lines").values()))
 run("GameTooltip:Hide(); VendorProfit.Order.Clear()")
 run('__stub.items["item:2866"].sellPrice = 0; AuctionatorCraftingInfoProfessionsFrame:UpdateTotal()')
@@ -1310,7 +1310,7 @@ check("same shopping list as queuing again", {l.itemID: l.quantity for l in fres
 for _ in range(3):
     craft(run, 2657, {COPPER_ORE: 1}, {COPPER_BAR: 1})
 craft(run, 2670, {BRONZE_BAR: 7}, {CUIRASS_ID: 1})
-check("crafting the last one finishes the order", ev("VendorProfit.Order.IsEmpty()") and ev("VendorProfitCharDB.order.spent") == 0)
+check("crafting the last one finishes the order", ev("VendorProfit.Order.IsEmpty()") and ev("VendorProfit.Order.Spent()") == 0)
 run('''
     __crafted = {}
     VendorProfit.Events.Listen("Crafted", function(recipeID) table.insert(__crafted, recipeID) end)
@@ -1791,28 +1791,28 @@ H = "VendorProfit.History"
 run, ev = history_client()
 run('VendorProfit.Panel.Show("history")')
 check("history tab: empty to start, saying what it tracks", ev("VendorProfit.Panel.ActiveTab()") == "history"
-      and ev("VendorProfit.HistoryPanel.Frame().empty:IsShown()") and ev("VendorProfitPanel.tabs.history.label") == "Profit History")
+      and ev("VendorProfit.HistoryPanel._test.Frame().empty:IsShown()") and ev("VendorProfitPanel.tabs.history.label") == "Profit History")
 
 # Day 1: buy a Copper Bar at auction for 1s (taken from its mail), craft, sell to a vendor for 2s.
 run('__stub.invoiceMails = { { itemID = 2840, n = 1, subject = "Auction won: Copper Bar", invoice = { type = "buyer", itemName = "Copper Bar", bid = 100, count = 1 } } }')
 run('__stub.Fire("MAIL_INBOX_UPDATE"); TakeInboxItem(1); __stub.Advance(0.2)')
-check("auction purchase recorded at what you paid, from its mail", ev(H + ".Recorded(2840)") == 1
-      and ev("VendorProfitCharDB.history.stock[2840][1].cost") == 100)
+check("auction purchase recorded at what you paid, from its mail", ev(H + "._test.Recorded(2840)") == 1
+      and ev("VendorProfit.History._test.Stock(2840)[1].cost") == 100)
 run('TakeInboxItem(1); __stub.Advance(0.2)')
-check("taking the same mail twice records it once", ev(H + ".Recorded(2840)") == 1)
+check("taking the same mail twice records it once", ev(H + "._test.Recorded(2840)") == 1)
 craft(run)
-check("craft: the bar's cost goes into the ring", ev(H + ".Recorded(2840)") == 0 and ev(H + ".Recorded(2903)") == 1
-      and ev("VendorProfitCharDB.history.stock[2903][1].cost") == 100)
+check("craft: the bar's cost goes into the ring", ev(H + "._test.Recorded(2840)") == 0 and ev(H + "._test.Recorded(2903)") == 1
+      and ev("VendorProfit.History._test.Stock(2903)[1].cost") == 100)
 run('__stub.bags[2903] = 1; __stub.OpenMerchant({})')
 run('__stub.SellItem(2903, 1)')
-sales = lambda: [dict(sale.items()) for sale in ev(H + ".Sales()").values()]
+sales = lambda: [dict(sale.items()) for sale in ev(H + "._test.Sales()").values()]
 check("vendor sale recorded from the buyback list: cost 1s, sold 2s", [(x["n"], x["how"], x["cost"], x["sold"], x["bought"]) for x in sales()]
       == [(1, "vendor", 100, 200, 100)])
 
 # Day 2: the bar costs 1s 50c from a vendor; the ring sells at auction for 1s 90c less a 10c cut.
 run('__stub.CloseMerchant(); __stub.OpenMerchant({ { itemID = 2840, price = 150 } })')
 run('BuyMerchantItem(1, 1)')
-check("vendor purchase recorded at what you paid", ev(H + ".Recorded(2840)") == 1 and ev("VendorProfitCharDB.history.stock[2840][1].cost") == 150)
+check("vendor purchase recorded at what you paid", ev(H + "._test.Recorded(2840)") == 1 and ev("VendorProfit.History._test.Stock(2840)[1].cost") == 150)
 run('__stub.CloseMerchant()')
 craft(run)
 run('__stub.invoiceMails = { { money = 180, subject = "Auction successful: Test Ring", invoice = { type = "seller", itemName = "Test Ring", bid = 190, consignment = 10, count = 1 } } }')
@@ -1825,14 +1825,14 @@ run('__stub.auctionPrices[2840] = 120')
 craft(run)
 market = ev("VendorProfit.Route.UnitCost(2840)")
 check("own reagents at market value (the cheapest way to get one now)", market > 0
-      and ev("VendorProfitCharDB.history.stock[2903][1].cost") == market and ev("VendorProfitCharDB.history.stock[2903][1].bought") == 0)
+      and ev("VendorProfit.History._test.Stock(2903)[1].cost") == market and ev("VendorProfit.History._test.Stock(2903)[1].bought") == 0)
 
 # Selling and buying back: undone.
 run('__stub.bags[2903] = 1; __stub.OpenMerchant({})')
 run('__stub.SellItem(2903, 1)')
 check("sold again", len(sales()) == 3)
 run('BuybackItem(#__stub.buyback); __stub.Advance(0.1)')
-check("bought back: that sale is gone, its cost back on the ring", len(sales()) == 2 and ev(H + ".Recorded(2903)") == 1)
+check("bought back: that sale is gone, its cost back on the ring", len(sales()) == 2 and ev(H + "._test.Recorded(2903)") == 1)
 check("...and gone from the item's totals", ev(H + ".ItemTotals()[2903].sales") == 2 and ev(H + ".ItemTotals()[2903].n") == 2)
 run('__stub.SellItem(2903, 1)')
 check("sold once more after the buyback: one new sale", len(sales()) == 3 and sales()[0]["cost"] == round(market))
@@ -1842,48 +1842,48 @@ run('__stub.CloseMerchant()')
 
 # The tab: newest first, totals, a breakdown on hover.
 run('VendorProfit.Panel.Show("history")')
-check("opens on Sales, its button lit", ev("VendorProfit.HistoryPanel.View()") == "sales"
-      and ev("VendorProfit.HistoryPanel.Frame().views.sales.__lit")
-      and ev("VendorProfit.HistoryPanel.Frame().views.items.__text") == "Best Sellers")
-rows = list(ev("VendorProfit.HistoryPanel.Lines()").values())
+check("opens on Sales, its button lit", ev("VendorProfit.HistoryPanel._test.View()") == "sales"
+      and ev("VendorProfit.HistoryPanel._test.Frame().views.sales.__lit")
+      and ev("VendorProfit.HistoryPanel._test.Frame().views.items.__text") == "Best Sellers")
+rows = list(ev("VendorProfit.HistoryPanel._test.Lines()").values())
 check("listed newest first: date (mm/dd), item, cost, sold for, profit; no Sold to column", len(rows) == 3
       and rows[1].endswith("|cffffffff1s 50c|r | |cffffffff1s 80c|r | |cffffffff30c|r")
       and rows[2].endswith("|cffffffff1s|r | |cffffffff2s|r | |cffffffff1s|r")
       and rows[0].split(" | ")[0] == ev('date("%m/%d", time())') and len(rows[0].split(" | ")) == 5)
 total = ev('VendorProfit.FormatMoney(%d)' % (100 + 30 + 200 - round(market)))
-check("totals: all of it and the last 7 days", ev("VendorProfit.HistoryPanel.Frame().total:GetText()")
+check("totals: all of it and the last 7 days", ev("VendorProfit.HistoryPanel._test.Frame().total:GetText()")
       == "Profit: %s from 3 sales. Last 7 days: %s." % (total, total))
-run('local r = VendorProfit.HistoryPanel.Row(2); r.hit.__left = 10; r.date.__left = 10; r.item.__left = 50; '
+run('local r = VendorProfit.HistoryPanel._test.Row(2); r.hit.__left = 10; r.date.__left = 10; r.item.__left = 50; '
     'r.cost.__left = 340; r.sold.__left = 400; r.profit.__left = 460; __stub.cursorX = 350')
-run('VendorProfit.HistoryPanel.Row(2).hit:GetScript("OnEnter")()')
+run('VendorProfit.HistoryPanel._test.Row(2).hit:GetScript("OnEnter")()')
 tip = [(l.left, l.right) for l in ev("GameTooltip.lines").values()]
 check("hover: how it sold, now in the tooltip", ("Sold at auction for (after the cut)", "|cffffffff1s 80c|r") in tip)
-check("...above the row, from the top right of the column under the cursor", tooltip_at("VendorProfit.HistoryPanel.Row(2).hit", "VendorProfit.HistoryPanel.Row(2).cost"))
-run('VendorProfit.HistoryPanel.Row(1).hit:GetScript("OnEnter")()')
+check("...above the row, from the top right of the column under the cursor", tooltip_at("VendorProfit.HistoryPanel._test.Row(2).hit", "VendorProfit.HistoryPanel._test.Row(2).cost"))
+run('VendorProfit.HistoryPanel._test.Row(1).hit:GetScript("OnEnter")()')
 tip = [(l.left, l.right) for l in ev("GameTooltip.lines").values()]
 check("hover: what was bought and what was your own items at market value", ("Bought", "|cffffffff0c|r") in tip
       and ("Your own items, at market value", ev('VendorProfit.FormatMoney(%d)' % round(market))) in tip)
-run('local r = VendorProfit.HistoryPanel.Row(1); r.hit.__left = 10; r.date.__left = 10; r.item.__left = 50; '
+run('local r = VendorProfit.HistoryPanel._test.Row(1); r.hit.__left = 10; r.date.__left = 10; r.item.__left = 50; '
     'r.cost.__left = 340; r.sold.__left = 400; r.profit.__left = 460; __stub.cursorX = 90; r.hit:GetScript("OnUpdate")(r.hit)')
-check("...moving along as the cursor crosses into another column", tooltip_at("VendorProfit.HistoryPanel.Row(1).hit", "VendorProfit.HistoryPanel.Row(1).item"))
-run('GameTooltip:Hide(); VendorProfit.HistoryPanel.Row(1).hit:GetScript("OnUpdate")(VendorProfit.HistoryPanel.Row(1).hit)')
-check("...and stops following once the tooltip's gone", ev('VendorProfit.HistoryPanel.Row(1).hit:GetScript("OnUpdate")') is None)
+check("...moving along as the cursor crosses into another column", tooltip_at("VendorProfit.HistoryPanel._test.Row(1).hit", "VendorProfit.HistoryPanel._test.Row(1).item"))
+run('GameTooltip:Hide(); VendorProfit.HistoryPanel._test.Row(1).hit:GetScript("OnUpdate")(VendorProfit.HistoryPanel._test.Row(1).hit)')
+check("...and stops following once the tooltip's gone", ev('VendorProfit.HistoryPanel._test.Row(1).hit:GetScript("OnUpdate")') is None)
 check("the sales in a scroll box filling the page (15 rows, as tall as Best Crafts'), no scroll bar with so few",
-      ev("VendorProfit.HistoryPanel.Frame().scroll.back:IsShown()")
-      and ev("VendorProfit.HistoryPanel.Frame().scroll.back.__color[4]") == 0.35
-      and ev("VendorProfit.HistoryPanel.Frame().scroll:GetHeight()") == 15 * 22
-      and ev("VendorProfit.HistoryPanel.Frame().list:GetHeight()") < 15 * 22
-      and not ev("VendorProfit.HistoryPanel.Frame().scroll.ScrollBar:IsShown()"))
+      ev("VendorProfit.HistoryPanel._test.Frame().scroll.back:IsShown()")
+      and ev("VendorProfit.HistoryPanel._test.Frame().scroll.back.__color[4]") == 0.35
+      and ev("VendorProfit.HistoryPanel._test.Frame().scroll:GetHeight()") == 15 * 22
+      and ev("VendorProfit.HistoryPanel._test.Frame().list:GetHeight()") < 15 * 22
+      and not ev("VendorProfit.HistoryPanel._test.Frame().scroll.ScrollBar:IsShown()"))
 check("Sales columns never touch: values and headings a gap apart, inside the list",
-      columns_apart("VendorProfit.HistoryPanel.Frame()", ["VendorProfit.HistoryPanel.Row(1)." + k for k in ["date", "item", "cost", "sold", "profit"]])
-      and columns_apart("VendorProfit.HistoryPanel.Frame()", ["VendorProfit.HistoryPanel.Frame().headings[%d]" % i for i in range(1, 6)]))
+      columns_apart("VendorProfit.HistoryPanel._test.Frame()", ["VendorProfit.HistoryPanel._test.Row(1)." + k for k in ["date", "item", "cost", "sold", "profit"]])
+      and columns_apart("VendorProfit.HistoryPanel._test.Frame()", ["VendorProfit.HistoryPanel._test.Frame().headings[%d]" % i for i in range(1, 6)]))
 # Every table follows Best Crafts': sortable headings, its row height, rows
 # lit under the mouse.
-SH = "VendorProfit.HistoryPanel.Frame().headings"
+SH = "VendorProfit.HistoryPanel._test.Frame().headings"
 def sales_rows():
-    return [ev("VendorProfit.HistoryPanel.Row(%d).sale" % i) for i in range(1, 9) if ev("VendorProfit.HistoryPanel.Row(%d) and VendorProfit.HistoryPanel.Row(%d).sale ~= nil" % (i, i))]
+    return [ev("VendorProfit.HistoryPanel._test.Row(%d).sale" % i) for i in range(1, 9) if ev("VendorProfit.HistoryPanel._test.Row(%d) and VendorProfit.HistoryPanel._test.Row(%d).sale ~= nil" % (i, i))]
 check("Sales sorted newest first to start, its Date heading in white with the arrow",
-      ev("VendorProfit.HistoryPanel.SalesSort().key") == "date" and "Arrow-Down" in ev(SH + "[1].text:GetText()")
+      ev("VendorProfit.HistoryPanel._test.SalesSort().key") == "date" and "Arrow-Down" in ev(SH + "[1].text:GetText()")
       and [r.time for r in sales_rows()] == sorted([r.time for r in sales_rows()], reverse=True))
 run(SH + "[5]:Click()")
 profits = [r.sold - r.cost for r in sales_rows()]
@@ -1893,68 +1893,68 @@ check("click Profit: the most profit first, saved per character", len(profits) >
 run(SH + "[5]:Click()")
 check("...again: the least first", [r.sold - r.cost for r in sales_rows()] == sorted(profits))
 run(SH + "[1]:Click()")
-check("...Date: newest first again", ev("VendorProfit.HistoryPanel.SalesSort().ascending") is False
+check("...Date: newest first again", ev("VendorProfit.HistoryPanel._test.SalesSort().ascending") is False
       and [r.time for r in sales_rows()] == sorted([r.time for r in sales_rows()], reverse=True))
-run("VendorProfit.HistoryPanel.Row(1).hit:GetScript('OnLeave')()")
+run("VendorProfit.HistoryPanel._test.Row(1).hit:GetScript('OnLeave')()")
 check("rows as tall as Best Crafts' (22), not lit with the mouse off, the quest log's highlight",
-      ev("VendorProfit.HistoryPanel.Row(1).hit:GetHeight()") == 22
-      and not ev("VendorProfit.HistoryPanel.Row(1).highlight:IsShown()")
-      and "QuestTitleHighlight" in ev("VendorProfit.HistoryPanel.Row(1).highlight.__texture"))
-run("VendorProfit.HistoryPanel.Row(1).hit:GetScript('OnEnter')()")
-check("...lit", ev("VendorProfit.HistoryPanel.Row(1).highlight:IsShown()"))
-run("VendorProfit.HistoryPanel.Row(1).hit:GetScript('OnLeave')()")
-check("...and not once the mouse leaves", not ev("VendorProfit.HistoryPanel.Row(1).highlight:IsShown()"))
+      ev("VendorProfit.HistoryPanel._test.Row(1).hit:GetHeight()") == 22
+      and not ev("VendorProfit.HistoryPanel._test.Row(1).highlight:IsShown()")
+      and "QuestTitleHighlight" in ev("VendorProfit.HistoryPanel._test.Row(1).highlight.__texture"))
+run("VendorProfit.HistoryPanel._test.Row(1).hit:GetScript('OnEnter')()")
+check("...lit", ev("VendorProfit.HistoryPanel._test.Row(1).highlight:IsShown()"))
+run("VendorProfit.HistoryPanel._test.Row(1).hit:GetScript('OnLeave')()")
+check("...and not once the mouse leaves", not ev("VendorProfit.HistoryPanel._test.Row(1).highlight:IsShown()"))
 # Columns fit what's listed: a big sale widens them, and they narrow again
 # when it's gone.
-R1 = "VendorProfit.HistoryPanel.Row(1)"
+R1 = "VendorProfit.HistoryPanel._test.Row(1)"
 narrow = ev(R1 + ".profit:GetWidth()"), ev("VendorProfitPanel:GetWidth()")
-run('table.insert(VendorProfitCharDB.history.sales, { item = 2903, n = 1, cost = 100, sold = 123456789, time = time(), how = "auction" }); '
+run('table.insert(VendorProfit.History._test.SalesList(), { item = 2903, n = 1, cost = 100, sold = 123456789, time = time(), how = "auction" }); '
     'VendorProfit.Panel.Refresh()')
 check("a big sale widens its columns to fit, taking room from the item names",
       ev(R1 + ".profit:GetWidth()") > narrow[0] and ev("VendorProfitPanel:GetWidth()") == narrow[1]
       and "12345g" in ev(R1 + ".profit:GetText()")
-      and columns_apart("VendorProfit.HistoryPanel.Frame()", [R1 + "." + k for k in ["date", "item", "cost", "sold", "profit"]])
-      and columns_apart("VendorProfit.HistoryPanel.Frame()", ["VendorProfit.HistoryPanel.Frame().headings[%d]" % i for i in range(1, 6)]))
+      and columns_apart("VendorProfit.HistoryPanel._test.Frame()", [R1 + "." + k for k in ["date", "item", "cost", "sold", "profit"]])
+      and columns_apart("VendorProfit.HistoryPanel._test.Frame()", ["VendorProfit.HistoryPanel._test.Frame().headings[%d]" % i for i in range(1, 6)]))
 check("...sized as the same coins and digits, all nines, so it doesn't change at every new number",
       ev(R1 + ".profit:GetWidth()") == ev("__stub.TextWidth(VendorProfit.FormatMoney(999999999))"))
-run('table.remove(VendorProfitCharDB.history.sales); VendorProfit.Panel.Refresh()')
+run('table.remove(VendorProfit.History._test.SalesList()); VendorProfit.Panel.Refresh()')
 check("...and narrow again once it's gone", (ev(R1 + ".profit:GetWidth()"), ev("VendorProfitPanel:GetWidth()")) == narrow)
-run('table.insert(VendorProfitCharDB.history.sales, { item = 2903, n = 1, cost = 10000000000000, sold = 5000000000000, time = time(), how = "auction" }); '
+run('table.insert(VendorProfit.History._test.SalesList(), { item = 2903, n = 1, cost = 10000000000000, sold = 5000000000000, time = time(), how = "auction" }); '
     'VendorProfit.Panel.Refresh()')
 check("no room left for the item names' minimum: the window widens instead",
       ev("VendorProfitPanel:GetWidth()") > narrow[1] and ev(R1 + ".item:GetWidth()") == ev("VendorProfit.Columns.FILL_MIN")
-      and ev("VendorProfitPanel:GetWidth()") == ev("VendorProfit.HistoryPanel.Frame().list:GetWidth()") + 2 * 16 + 34
-      and columns_apart("VendorProfit.HistoryPanel.Frame()", [R1 + "." + k for k in ["date", "item", "cost", "sold", "profit"]]))
-run('table.remove(VendorProfitCharDB.history.sales); VendorProfit.Panel.Refresh()')
+      and ev("VendorProfitPanel:GetWidth()") == ev("VendorProfit.HistoryPanel._test.Frame().list:GetWidth()") + 2 * 16 + 34
+      and columns_apart("VendorProfit.HistoryPanel._test.Frame()", [R1 + "." + k for k in ["date", "item", "cost", "sold", "profit"]]))
+run('table.remove(VendorProfit.History._test.SalesList()); VendorProfit.Panel.Refresh()')
 check("...and back once it's gone", ev("VendorProfitPanel:GetWidth()") == narrow[1])
 
 # Best Sellers: the three ring sales in one row.
-HF = "VendorProfit.HistoryPanel.Frame()"
+HF = "VendorProfit.HistoryPanel._test.Frame()"
 run(HF + ".views.items:Click()")
-sellers = list(ev("VendorProfit.HistoryPanel.Lines()").values())
+sellers = list(ev("VendorProfit.HistoryPanel._test.Lines()").values())
 ring_profit = 100 + 30 + 200 - round(market)
 # ROI: each sale's own return on its cost, averaged per unit (Avg ROI), and
 # all the profit over all the cost (ROI).
-ring_sales = [(s.n, s.cost, s.sold) for s in ev("VendorProfit.History.Sales()").values()]
+ring_sales = [(s.n, s.cost, s.sold) for s in ev("VendorProfit.History._test.Sales()").values()]
 avg_roi = sum((sold - cost) / cost * n for n, cost, sold in ring_sales) / sum(n for n, _, _ in ring_sales)
 all_roi = sum(sold - cost for _, cost, sold in ring_sales) / sum(cost for _, cost, _ in ring_sales)
 pct = lambda r: "%d%%" % int(r * 100 + 0.5)
 check("Best Sellers: one row per item: units sold, average profit each, total, average ROI, ROI",
-      ev("VendorProfit.HistoryPanel.View()") == "items" and len(sellers) == 1
+      ev("VendorProfit.HistoryPanel._test.View()") == "items" and len(sellers) == 1
       and sellers[0] == "|Ticon2903:0|t Test Ring | 3 | %s | %s | %s | %s" % (ev('VendorProfit.FormatMoney(%s)' % (ring_profit / 3)),
           ev('VendorProfit.FormatMoney(%d)' % ring_profit), pct(avg_roi), pct(all_roi))
       and avg_roi != all_roi
       and ev(HF + ".views.items.__lit") and not ev(HF + ".views.sales.__lit"))
-check("...sorted by total profit by default, its heading marked", ev("VendorProfit.HistoryPanel.Sort().key") == "profit"
+check("...sorted by total profit by default, its heading marked", ev("VendorProfit.HistoryPanel._test.Sort().key") == "profit"
       and "Arrow-Down" in ev(HF + ".sellerHeadings.profit.text:GetText()") and not ev(HF + ".headings[1]:IsShown()"))
 seller_keys = ["name", "n", "average", "profit", "averageRoi", "roi"]
 check("Best Sellers columns never touch: values and headings a gap apart, inside the list",
-      columns_apart(HF, ["VendorProfit.HistoryPanel.SellerRow(1)." + k for k in ["item"] + seller_keys[1:]])
+      columns_apart(HF, ["VendorProfit.HistoryPanel._test.SellerRow(1)." + k for k in ["item"] + seller_keys[1:]])
       and columns_apart(HF, [HF + ".sellerHeadings." + k for k in seller_keys]))
 check("...headings fit with their sort arrows", sorted_headings_fit([HF + ".sellerHeadings." + k for k in seller_keys]))
 check("...the window fits the view's columns",
       ev(HF + ".list:GetWidth()") + 2 * 16 + 34 == ev("VendorProfitPanel:GetWidth()"))
-run('VendorProfit.HistoryPanel.SellerRow(1).hit:GetScript("OnEnter")()')
+run('VendorProfit.HistoryPanel._test.SellerRow(1).hit:GetScript("OnEnter")()')
 tip = [(l.left, l.right) for l in ev("GameTooltip.lines").values()]
 check("hover: how many in how many sales, the averages, vendor and auction counts, when it last sold",
       tip[1][0] == "3 sold in 3 sales" and ("Sold to vendors", "2") in tip and ("Sold at auction", "1") in tip
@@ -1962,8 +1962,8 @@ check("hover: how many in how many sales, the averages, vendor and auction count
 run("GameTooltip:Hide()")
 check("ROI headings, sortable", ev(HF + ".sellerHeadings.averageRoi.label") == "Avg ROI" and ev(HF + ".sellerHeadings.roi.label") == "ROI")
 run(HF + ".sellerHeadings.averageRoi:Click()")
-check("...by Avg ROI, highest first", ev("VendorProfit.HistoryPanel.Sort().key") == "averageRoi"
-      and not ev("VendorProfit.HistoryPanel.Sort().ascending") and "Arrow-Down" in ev(HF + ".sellerHeadings.averageRoi.text:GetText()"))
+check("...by Avg ROI, highest first", ev("VendorProfit.HistoryPanel._test.Sort().key") == "averageRoi"
+      and not ev("VendorProfit.HistoryPanel._test.Sort().ascending") and "Arrow-Down" in ev(HF + ".sellerHeadings.averageRoi.text:GetText()"))
 run("VendorProfitCharDB.bestSellersSort = nil")
 # Saved before the average ROI was kept: worked out from the sales list.
 run('VendorProfitCharDB.history.roiTotals = nil; for _, i in pairs(VendorProfitCharDB.history.items) do i.roiSum, i.roiUnits = nil, nil end')
@@ -1971,14 +1971,14 @@ check("average ROI missing from the save: worked out from the sales list",
       abs(ev("VendorProfit.History.ItemTotals()[2903].roiSum") - avg_roi * 3) < 1e-9
       and ev("VendorProfit.History.ItemTotals()[2903].roiUnits") == 3 and ev("VendorProfitCharDB.history.roiTotals"))
 run("VendorProfit.HistoryPanel.Refresh()")
-check("...and Best Sellers shows it", list(ev("VendorProfit.HistoryPanel.Lines()").values())[0].endswith("| %s | %s" % (pct(avg_roi), pct(all_roi))))
+check("...and Best Sellers shows it", list(ev("VendorProfit.HistoryPanel._test.Lines()").values())[0].endswith("| %s | %s" % (pct(avg_roi), pct(all_roi))))
 # A second item, to sort and search.
 run('local list = VendorProfitCharDB.history.sales; '
     'list[#list + 1] = { item = 2840, n = 5, cost = 500, sold = 1000, bought = 500, how = "auction", time = time() }; '
     'VendorProfitCharDB.history.items = nil; VendorProfit.HistoryPanel.Refresh()')
 check("totals missing (saved before they were kept): rebuilt from the sales list",
       ev("VendorProfit.History.ItemTotals()[2840].n") == 5 and ev("VendorProfit.History.ItemTotals()[2903].n") == 3)
-names = lambda: [l.split(" | ")[0].split("|t ")[-1] for l in ev("VendorProfit.HistoryPanel.Lines()").values()]
+names = lambda: [l.split(" | ")[0].split("|t ")[-1] for l in ev("VendorProfit.HistoryPanel._test.Lines()").values()]
 check("two items: most profit first", names() == ["Copper Bar", "Test Ring"])
 run(HF + ".sellerHeadings.n:Click()")
 check("sort by Sold: most first", names() == ["Copper Bar", "Test Ring"] and "Arrow-Down" in ev(HF + ".sellerHeadings.n.text:GetText()"))
@@ -1990,17 +1990,17 @@ run('VendorProfitCharDB.bestSellersSort = nil')
 run(HF + '.search:Type("ring")')
 check("search filters Best Sellers by name as you type", names() == ["Test Ring"])
 run(HF + ".views.sales:Click()")
-check("...and Sales too, any case", len(list(ev("VendorProfit.HistoryPanel.Lines()").values())) == 3
-      and all("Test Ring" in l for l in ev("VendorProfit.HistoryPanel.Lines()").values()))
+check("...and Sales too, any case", len(list(ev("VendorProfit.HistoryPanel._test.Lines()").values())) == 3
+      and all("Test Ring" in l for l in ev("VendorProfit.HistoryPanel._test.Lines()").values()))
 run(HF + '.search:Type("zzz")')
 check("nothing matching: says so", ev(HF + ".empty:IsShown()") and ev(HF + ".empty:GetText()") == "No sales match your search.")
 run(HF + '.search:Type("")')
-check("cleared: everything again", len(list(ev("VendorProfit.HistoryPanel.Lines()").values())) == 4)
+check("cleared: everything again", len(list(ev("VendorProfit.HistoryPanel._test.Lines()").values())) == 4)
 
 # Range: narrows both views to recent sales. All time on Best Sellers is every sale ever.
 run('VendorProfitCharDB.bestSellersSort = nil')
 run(HF + ".views.items:Click()")
-check("Range starts on All time", ev("VendorProfit.HistoryPanel.Range()") == "all" and ev(HF + ".range.__text") == "All time")
+check("Range starts on All time", ev("VendorProfit.HistoryPanel._test.Range()") == "all" and ev(HF + ".range.__text") == "All time")
 run(HF + ".range:Click()")
 menu = list(ev("__stub.Menu()").values())
 check("Range menu: all time, days, then sales, under the button", [m.text for m in menu] == ["All time", "Last 7 days", "Last 30 days",
@@ -2009,72 +2009,71 @@ check("Range menu: all time, days, then sales, under the button", [m.text for m 
 run('local items = __stub.Menu(); for _, m in ipairs(items) do if m.text == "Last 50 sales" then m.toggle() end end')
 check("picked: saved, and the button says so", ev("VendorProfitCharDB.historyRange") == "s50" and ev(HF + ".range.__text") == "Last 50 sales")
 # Old sales: ten days ago, outside 7 days.
-run('for _, sale in ipairs(VendorProfitCharDB.history.sales) do if sale.item == 2903 then sale.time = time() - 10 * 24 * 60 * 60 end end')
+run('for _, sale in ipairs(VendorProfit.History._test.SalesList()) do if sale.item == 2903 then sale.time = time() - 10 * 24 * 60 * 60 end end')
 run('VendorProfit.HistoryPanel.SetRange("d7")')
 check("last 7 days: only what sold in them", names() == ["Copper Bar"])
 run(HF + ".views.sales:Click()")
-check("...in Sales too", len(list(ev("VendorProfit.HistoryPanel.Lines()").values())) == 1)
+check("...in Sales too", len(list(ev("VendorProfit.HistoryPanel._test.Lines()").values())) == 1)
 run('VendorProfit.HistoryPanel.SetRange("d30")')
-check("last 30 days: both again", len(list(ev("VendorProfit.HistoryPanel.Lines()").values())) == 4)
+check("last 30 days: both again", len(list(ev("VendorProfit.HistoryPanel._test.Lines()").values())) == 4)
 run('VendorProfit.HistoryPanel.SetRange("s50"); ' + HF + '.search:Type("zzz")')
 check("nothing found by search: says it's the search", ev(HF + ".empty:GetText()") == "No sales match your search.")
-run(HF + '.search:Type(""); for _, sale in ipairs(VendorProfitCharDB.history.sales) do sale.time = time() - 100 * 24 * 60 * 60 end; VendorProfit.HistoryPanel.SetRange("d90")')
+run(HF + '.search:Type(""); for _, sale in ipairs(VendorProfit.History._test.SalesList()) do sale.time = time() - 100 * 24 * 60 * 60 end; VendorProfit.HistoryPanel.SetRange("d90")')
 check("nothing in the range: says so", ev(HF + ".empty:IsShown()") and ev(HF + ".empty:GetText()") == "No sales in this range.")
 run('VendorProfit.HistoryPanel.SetRange("all")')
 
 # The list keeps the newest sales; the totals keep every one.
 run('VendorProfit.History.MAX_SALES = 3; VendorProfit.History.Bought(2840, 4, 400, "vendor")')
 run('for i = 1, 4 do VendorProfit.History.Sold(2840, 1, 300, "auction") end')
-check("over the cap: the oldest sales drop off the list", len(list(ev("VendorProfit.History.Sales()").values())) == 3)
+check("over the cap: the oldest sales drop off the list", len(list(ev("VendorProfit.History._test.Sales()").values())) == 3)
 check("...but every one stays in the item's totals", ev("VendorProfit.History.ItemTotals()[2840].n") == 9
       and ev("VendorProfit.History.ItemTotals()[2840].sales") == 5)
 total_profit, total_count = ev("VendorProfit.History.Total()")
 check("...and in the total at the top", total_count == 8)
 run(HF + ".views.items:Click()")
-check("Best Sellers over All time: every copper bar sold", any(l.split(" | ")[1] == "9" for l in ev("VendorProfit.HistoryPanel.Lines()").values()))
+check("Best Sellers over All time: every copper bar sold", any(l.split(" | ")[1] == "9" for l in ev("VendorProfit.HistoryPanel._test.Lines()").values()))
 run('VendorProfit.HistoryPanel.SetRange("s50")')
-check("...over a range: only the list's", [l.split(" | ")[1] for l in ev("VendorProfit.HistoryPanel.Lines()").values()] == ["3"])
+check("...over a range: only the list's", [l.split(" | ")[1] for l in ev("VendorProfit.HistoryPanel._test.Lines()").values()] == ["3"])
 run('VendorProfit.HistoryPanel.SetRange("all"); VendorProfit.History.MAX_SALES = 10000')
-run('table.remove(VendorProfitCharDB.history.purchases)')  # the copper bars bought for this
+run('table.remove(VendorProfit.History._test.PurchaseList())')  # the copper bars bought for this
 
 # Thousands of sales: only the rows that fit are built, refilled as the list scrolls.
 run('''
-    __stub.savedSales, __stub.savedItems = VendorProfitCharDB.history.sales, VendorProfitCharDB.history.items
+    __stub.savedSales = VendorProfit.History._test.SalesList()
     local list = {}
     for i = 1, 10000 do
         list[i] = { item = 2840, n = 1, cost = 100, sold = 100 + i, bought = 100, how = "vendor", time = time() - (10000 - i) }
     end
-    VendorProfitCharDB.history.sales = list
-    VendorProfitCharDB.history.items = nil
+    VendorProfit.History._test.SetSales(list)
     VendorProfit.HistoryPanel.SetRange("all")
 ''')
 run(HF + ".views.sales:Click()")
-check("10,000 sales: only the rows that fit on screen are built", ev("VendorProfit.HistoryPanel.Row(16) ~= nil")
-      and ev("VendorProfit.HistoryPanel.Row(17) == nil") and len(list(ev("VendorProfit.HistoryPanel.Lines()").values())) == 16)
-check("...newest first", ev("VendorProfit.HistoryPanel.Row(1).sale.sold") == 100 + 10000)
+check("10,000 sales: only the rows that fit on screen are built", ev("VendorProfit.HistoryPanel._test.Row(16) ~= nil")
+      and ev("VendorProfit.HistoryPanel._test.Row(17) == nil") and len(list(ev("VendorProfit.HistoryPanel._test.Lines()").values())) == 16)
+check("...newest first", ev("VendorProfit.HistoryPanel._test.Row(1).sale.sold") == 100 + 10000)
 check("...the box at its 15 rows, with its scroll bar", ev(HF + ".scroll:GetHeight()") == 15 * 22
       and ev(HF + ".scroll.ScrollBar:IsShown()"))
 run('local scroll = ' + HF + '.scroll; scroll:SetVerticalScroll(5000 * 22); scroll:GetScript("OnVerticalScroll")(scroll, 5000 * 22)')
-check("scrolled half way: the rows show the 5,001st newest sale on", ev("VendorProfit.HistoryPanel.Row(1).sale.sold") == 100 + 5000
-      and ev("VendorProfit.HistoryPanel.Row(17) == nil"))
+check("scrolled half way: the rows show the 5,001st newest sale on", ev("VendorProfit.HistoryPanel._test.Row(1).sale.sold") == 100 + 5000
+      and ev("VendorProfit.HistoryPanel._test.Row(17) == nil"))
 run(HF + '.search:Type("zzz")')
 check("searching back to the top, nothing matching: the box kept, empty, saying why inside it",
       ev(HF + ".scroll:GetVerticalScroll()") == 0 and ev(HF + ".empty:IsShown()") and ev(HF + ".scroll.back:IsShown()")
       and ev(HF + ".empty.__point[4]") == 16 + 6)
 run(HF + '.search:Type("")')
-run('VendorProfitCharDB.history.sales, VendorProfitCharDB.history.items = __stub.savedSales, __stub.savedItems; VendorProfit.HistoryPanel.Refresh()')
+run('VendorProfit.History._test.SetSales(__stub.savedSales); VendorProfit.HistoryPanel.Refresh()')
 
 # Sales past the cap are added up per item per day: date ranges still reach them.
 run('VendorProfit.History.MAX_SALES = 5; VendorProfit.History.Bought(2840, 8, 800, "vendor")')
 run('for i = 1, 8 do VendorProfit.History.Sold(2840, 1, 300, "auction") end')
-check("past the cap: the oldest sales added up by day", len(list(ev("VendorProfit.History.Sales()").values())) == 5
-      and ev("(function() local n = 0; for _, items in pairs(VendorProfitCharDB.history.daily) do if items[2840] then n = n + items[2840].n end end; return n end)()") >= 3)
+check("past the cap: the oldest sales added up by day", len(list(ev("VendorProfit.History._test.Sales()").values())) == 5
+      and ev("(function() local n = 0; for _, items in pairs(VendorProfit.History._test.Daily()) do if items[2840] then n = n + items[2840].n end end; return n end)()") >= 3)
 run('VendorProfit.HistoryPanel.SetRange("d7"); ' + HF + '.views.items:Click()')
-bars = [l for l in ev("VendorProfit.HistoryPanel.Lines()").values() if "Copper Bar" in l]
+bars = [l for l in ev("VendorProfit.HistoryPanel._test.Lines()").values() if "Copper Bar" in l]
 recent = ev('''(function()
     local since, n = time() - 7 * 24 * 60 * 60, 0
-    for _, sale in ipairs(VendorProfitCharDB.history.sales) do if sale.item == 2840 and sale.time >= since then n = n + sale.n end end
-    for day, items in pairs(VendorProfitCharDB.history.daily) do
+    for _, sale in ipairs(VendorProfit.History._test.SalesList()) do if sale.item == 2840 and sale.time >= since then n = n + sale.n end end
+    for day, items in pairs(VendorProfit.History._test.Daily()) do
         if day >= math.floor(since / VendorProfit.History.DAY) and items[2840] then n = n + items[2840].n end
     end
     return n end)()''')
@@ -2082,9 +2081,9 @@ check("Best Sellers over the last 7 days counts the added-up sales too", len(bar
 week_profit, week_count = ev("VendorProfit.History.Total(time() - 7 * 24 * 60 * 60)")
 check("...and so does the last 7 days total", week_count >= 8)
 run('VendorProfit.HistoryPanel.SetRange("s50")')
-bars = [l for l in ev("VendorProfit.HistoryPanel.Lines()").values() if "Copper Bar" in l]
+bars = [l for l in ev("VendorProfit.HistoryPanel._test.Lines()").values() if "Copper Bar" in l]
 check("a last-so-many-sales range only has the sales on the list", bars[0].split(" | ")[1] == "5")
-run('VendorProfit.HistoryPanel.SetRange("all"); VendorProfit.History.MAX_SALES = 10000; table.remove(VendorProfitCharDB.history.purchases)')
+run('VendorProfit.HistoryPanel.SetRange("all"); VendorProfit.History.MAX_SALES = 10000; table.remove(VendorProfit.History._test.PurchaseList())')
 run(HF + ".views.sales:Click()")
 check("window wider for the history's columns", ev("VendorProfitPanel:GetWidth()") == 540)
 run('SlashCmdList.VENDORPROFIT("history")')
@@ -2093,23 +2092,23 @@ check("/vprofit history toggles it", not ev("VendorProfit.Panel.IsShown()"))
 # Bought reagents that go some other way (mailed to an alt) stop counting, once things settle.
 run('__stub.CloseMerchant(); __stub.OpenMerchant({ { itemID = 2840, price = 150 } }); BuyMerchantItem(1, 2); __stub.CloseMerchant()')
 run('__stub.bags[2840] = 0; __stub.Advance(7); __stub.Fire("BAG_UPDATE_DELAYED"); __stub.Advance(7)')
-check("reagents you no longer have stop counting", ev(H + ".Recorded(2840)") == 0)
+check("reagents you no longer have stop counting", ev(H + "._test.Recorded(2840)") == 0)
 craft(run)
 run('__stub.bags[2903] = 0; __stub.Advance(7); __stub.Fire("BAG_UPDATE_DELAYED"); __stub.Advance(7)')
-check("crafted items nowhere to be seen go missing (not stock, kept aside)", ev(H + ".Recorded(2903)") == 0
-      and ev(H + ".Missing(2903)") == 1)
+check("crafted items nowhere to be seen go missing (not stock, kept aside)", ev(H + "._test.Recorded(2903)") == 0
+      and ev(H + "._test.Missing(2903)") == 1)
 run('__stub.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 12345)')
-check("other spells aren't crafts", ev(H + ".Recorded(2903)") == 0)
+check("other spells aren't crafts", ev(H + "._test.Recorded(2903)") == 0)
 settle = '__stub.Advance(7); __stub.Fire("BAG_UPDATE_DELAYED"); __stub.Advance(7)'
-ring_cost = ev("VendorProfitCharDB.history.missing[2903][1].cost")
+ring_cost = ev("VendorProfit.History._test.MissingLots(2903)[1].cost")
 run('__stub.ah.owned = { { itemID = 2903, quantity = 1 } }; __stub.Fire("OWNED_AUCTIONS_UPDATED"); ' + settle)
-check("...up for auction (the list just didn't show it yet): back in stock", ev(H + ".Recorded(2903)") == 1
-      and ev(H + ".Missing(2903)") == 0 and ev("VendorProfitCharDB.history.stock[2903][1].cost") == ring_cost)
+check("...up for auction (the list just didn't show it yet): back in stock", ev(H + "._test.Recorded(2903)") == 1
+      and ev(H + "._test.Missing(2903)") == 0 and ev("VendorProfit.History._test.Stock(2903)[1].cost") == ring_cost)
 run('__stub.ah.owned = { { itemID = 2903, quantity = 1, sold = true } }; __stub.Fire("OWNED_AUCTIONS_UPDATED"); ' + settle)
-check("sold, its gold not sent yet: still counts", ev(H + ".Recorded(2903)") == 1
+check("sold, its gold not sent yet: still counts", ev(H + "._test.Recorded(2903)") == 1
       and ev("VendorProfit.Auctions.Count(2903)") == 0)
 run('__stub.ah.owned = {}; __stub.Fire("OWNED_AUCTIONS_UPDATED"); ' + settle)
-check("its gold in the mail (gone from the list): missing", ev(H + ".Missing(2903)") == 1)
+check("its gold in the mail (gone from the list): missing", ev(H + "._test.Missing(2903)") == 1)
 before = len(sales())
 run('''
     __stub.invoiceMails = { { money = 900, subject = "Auction successful: Test Ring",
@@ -2117,45 +2116,45 @@ run('''
     __stub.Fire("MAIL_INBOX_UPDATE"); TakeInboxMoney(1); __stub.Advance(0.5)
 ''')
 check("...its sale from the mail gets its cost", len(sales()) == before + 1 and sales()[0]["cost"] == round(ring_cost)
-      and ev(H + ".Missing(2903)") == 0)
+      and ev(H + "._test.Missing(2903)") == 0)
 craft(run)
 run('__stub.bags[2903] = 0; ' + settle)
 run('__stub.bags[2903] = 1; ' + settle)
-check("missing, then back (an expired auction taken from the mail): back in stock", ev(H + ".Recorded(2903)") == 1
-      and ev(H + ".Missing(2903)") == 0)
+check("missing, then back (an expired auction taken from the mail): back in stock", ev(H + "._test.Recorded(2903)") == 1
+      and ev(H + "._test.Missing(2903)") == 0)
 run('__stub.bags[2903] = 0; ' + settle)
-run('VendorProfitCharDB.history.missing[2903][1].gone = time() - 32 * VendorProfit.History.DAY; ' + settle)
-check("missing past when mail would expire: dropped", ev(H + ".Missing(2903)") == 0
-      and ev("VendorProfitCharDB.history.missing[2903]") is None)
+run('VendorProfit.History._test.MissingLots(2903)[1].gone = time() - 32 * VendorProfit.History.DAY; ' + settle)
+check("missing past when mail would expire: dropped", ev(H + "._test.Missing(2903)") == 0
+      and ev("VendorProfit.History._test.MissingLots(2903)") is None)
 run('__stub.ah.owned = { { itemID = 2840, quantity = 1 } }; __stub.Fire("OWNED_AUCTIONS_UPDATED")')
 run('__stub.CloseMerchant(); __stub.OpenMerchant({ { itemID = 2840, price = 150 } }); BuyMerchantItem(1, 1); __stub.CloseMerchant()')
 run('__stub.bags[2840] = __stub.bags[2840] - 1; ' + settle)
-check("bought to sell again, then posted: still counts", ev(H + ".Recorded(2840)") == 1)
+check("bought to sell again, then posted: still counts", ev(H + "._test.Recorded(2840)") == 1)
 run('__stub.ah.owned = {}; __stub.Fire("OWNED_AUCTIONS_UPDATED"); ' + settle)
-run('table.remove(VendorProfitCharDB.history.purchases)')
+run('table.remove(VendorProfit.History._test.PurchaseList())')
 check("no errors", ev("#__stub.errors") == 0)
 
 # Purchase History: every purchase above, newest first, what each one cost.
 run('VendorProfit.Panel.Show("purchases")')
-bought = list(ev("VendorProfit.PurchasePanel.Lines()").values())
+bought = list(ev("VendorProfit.PurchasePanel._test.Lines()").values())
 check("purchases listed newest first: date, item, from, each, total, now", len(bought) == 3
       and "|t Copper Bar x2 | Vendor | |cffffffff1s 50c|r | |cffffffff3s|r | " in bought[0]
       and "|t Copper Bar | Vendor | |cffffffff1s 50c|r | |cffffffff1s 50c|r | " in bought[1]
       and "|t Copper Bar | Auction | |cffffffff1s|r | |cffffffff1s|r | " in bought[2])
 check("...with today's cheapest price to compare", bought[2].endswith(ev('VendorProfit.FormatMoney(math.min(150, %d))' % 120)))
 check("window as wide as the columns need", ev("VendorProfitPanel:GetWidth()") >= 540 and ev("VendorProfitPanel.tabs.purchases.label") == "Purchase History")
-PF = "VendorProfit.PurchasePanel.Frame()"
+PF = "VendorProfit.PurchasePanel._test.Frame()"
 check("purchases in a scroll box filling the page (15 rows), no scroll bar with so few",
       ev(PF + ".scroll.back:IsShown()") and ev(PF + ".scroll:GetHeight()") == 15 * 22
       and not ev(PF + ".scroll.ScrollBar:IsShown()"))
 check("Purchase columns never touch: values and headings a gap apart, inside the list",
-      columns_apart(PF, ["VendorProfit.PurchasePanel.Row(1)." + k for k in ["date", "item", "from", "each", "total", "market"]])
+      columns_apart(PF, ["VendorProfit.PurchasePanel._test.Row(1)." + k for k in ["date", "item", "from", "each", "total", "market"]])
       and columns_apart(PF, [PF + ".headings[%d]" % i for i in range(1, 7)]))
 def purchase_totals():
-    return [ev("VendorProfit.PurchasePanel.Row(%d).purchase.total" % i) for i in range(1, 9)
-            if ev("VendorProfit.PurchasePanel.Row(%d) and VendorProfit.PurchasePanel.Row(%d).purchase ~= nil" % (i, i))]
+    return [ev("VendorProfit.PurchasePanel._test.Row(%d).purchase.total" % i) for i in range(1, 9)
+            if ev("VendorProfit.PurchasePanel._test.Row(%d) and VendorProfit.PurchasePanel._test.Row(%d).purchase ~= nil" % (i, i))]
 check("purchases sorted newest first to start, its Date heading in white with the arrow",
-      ev("VendorProfit.PurchasePanel.Sort().key") == "date" and "Arrow-Down" in ev(PF + ".headings[1].text:GetText()"))
+      ev("VendorProfit.PurchasePanel._test.Sort().key") == "date" and "Arrow-Down" in ev(PF + ".headings[1].text:GetText()"))
 run(PF + ".headings[5]:Click()")
 totals = purchase_totals()
 check("click Total: the most first, saved per character", len(totals) >= 2 and totals == sorted(totals, reverse=True)
@@ -2163,32 +2162,32 @@ check("click Total: the most first, saved per character", len(totals) >= 2 and t
 run(PF + ".headings[5]:Click()")
 check("...again: the least first", purchase_totals() == sorted(totals))
 run(PF + ".headings[1]:Click()")
-check("...Date: back to the newest first", ev("VendorProfit.PurchasePanel.Sort().ascending") is False
-      and ev("VendorProfit.PurchasePanel.Sort().key") == "date")
-run("VendorProfit.PurchasePanel.Row(1).hit:GetScript('OnEnter')()")
-check("purchase rows 22 tall, lit under the mouse", ev("VendorProfit.PurchasePanel.Row(1).hit:GetHeight()") == 22
-      and ev("VendorProfit.PurchasePanel.Row(1).highlight:IsShown()"))
-run("VendorProfit.PurchasePanel.Row(1).hit:GetScript('OnLeave')()")
-run('local r = VendorProfit.PurchasePanel.Row(1); r.hit.__left = 10; r.date.__left = 10; r.item.__left = 80; r.from.__left = 300; '
+check("...Date: back to the newest first", ev("VendorProfit.PurchasePanel._test.Sort().ascending") is False
+      and ev("VendorProfit.PurchasePanel._test.Sort().key") == "date")
+run("VendorProfit.PurchasePanel._test.Row(1).hit:GetScript('OnEnter')()")
+check("purchase rows 22 tall, lit under the mouse", ev("VendorProfit.PurchasePanel._test.Row(1).hit:GetHeight()") == 22
+      and ev("VendorProfit.PurchasePanel._test.Row(1).highlight:IsShown()"))
+run("VendorProfit.PurchasePanel._test.Row(1).hit:GetScript('OnLeave')()")
+run('local r = VendorProfit.PurchasePanel._test.Row(1); r.hit.__left = 10; r.date.__left = 10; r.item.__left = 80; r.from.__left = 300; '
     'r.each.__left = 340; r.total.__left = 400; r.market.__left = 460; __stub.cursorX = 120')
-run('VendorProfit.PurchasePanel.Row(1).hit:GetScript("OnEnter")()')
+run('VendorProfit.PurchasePanel._test.Row(1).hit:GetScript("OnEnter")()')
 check("hover: what you paid each, and the cheapest now", ("You paid each", "|cffffffff1s 50c|r") in [(l.left, l.right) for l in ev("GameTooltip.lines").values()])
-check("...above the row, from the top right of the column under the cursor", tooltip_at("VendorProfit.PurchasePanel.Row(1).hit", "VendorProfit.PurchasePanel.Row(1).item"))
-run('VendorProfitCharDB.history.purchases = {}; VendorProfit.Panel.Refresh()')
-check("none yet: says where they come from", ev("VendorProfit.PurchasePanel.Frame().empty:IsShown()"))
+check("...above the row, from the top right of the column under the cursor", tooltip_at("VendorProfit.PurchasePanel._test.Row(1).hit", "VendorProfit.PurchasePanel._test.Row(1).item"))
+run('VendorProfit.History._test.ClearPurchases(); VendorProfit.Panel.Refresh()')
+check("none yet: says where they come from", ev("VendorProfit.PurchasePanel._test.Frame().empty:IsShown()"))
 run('SlashCmdList.VENDORPROFIT("purchases")')
 check("/vprofit purchases toggles it", not ev("VendorProfit.Panel.IsShown()"))
 check("keeps up to 5,000 purchases, and 10,000 sales", ev("VendorProfit.History.MAX_PURCHASES") == 5000
       and ev("VendorProfit.History.MAX_SALES") == 10000)
 run('VendorProfit.History.MAX_PURCHASES = 50; for i = 1, 60 do VendorProfit.History.Bought(2840, 1, 100, "vendor") end')
-check("past the cap: the newest kept", ev("#VendorProfitCharDB.history.purchases") == 50)
+check("past the cap: the newest kept", ev("#VendorProfit.History._test.PurchaseList()") == 50)
 run('VendorProfit.History.MAX_PURCHASES = 5000')
 # Thousands of purchases: only the rows that fit are built.
 run('for i = 1, 2000 do VendorProfit.History.Bought(2840, 1, i, "vendor") end; VendorProfit.Panel.Show("purchases")')
-check("2,000 purchases: only the rows that fit on screen are built", ev("VendorProfit.PurchasePanel.Row(16) ~= nil")
-      and ev("VendorProfit.PurchasePanel.Row(17) == nil") and len(list(ev("VendorProfit.PurchasePanel.Lines()").values())) == 16)
-run('local scroll = VendorProfit.PurchasePanel.Frame().scroll; scroll:SetVerticalScroll(100 * 22); scroll:GetScript("OnVerticalScroll")(scroll, 100 * 22)')
-check("...scrolling refills them", ev("VendorProfit.PurchasePanel.Row(1).purchase.total") == 2000 - 100)
+check("2,000 purchases: only the rows that fit on screen are built", ev("VendorProfit.PurchasePanel._test.Row(16) ~= nil")
+      and ev("VendorProfit.PurchasePanel._test.Row(17) == nil") and len(list(ev("VendorProfit.PurchasePanel._test.Lines()").values())) == 16)
+run('local scroll = VendorProfit.PurchasePanel._test.Frame().scroll; scroll:SetVerticalScroll(100 * 22); scroll:GetScript("OnVerticalScroll")(scroll, 100 * 22)')
+check("...scrolling refills them", ev("VendorProfit.PurchasePanel._test.Row(1).purchase.total") == 2000 - 100)
 
 # One auction purchase of 100 arrives as five mails of 20, each with the invoice for all 100.
 run('''
@@ -2201,11 +2200,11 @@ run('''
     __stub.Fire("MAIL_INBOX_UPDATE")
 ''')
 run('TakeInboxItem(1); __stub.Advance(0.2)')
-check("a stack's mail: its 20 at the price each (315c), not the whole purchase's 315s", ev(H + ".Recorded(7912)") == 20
-      and ev("VendorProfitCharDB.history.stock[7912][1].cost") == 315)
+check("a stack's mail: its 20 at the price each (315c), not the whole purchase's 315s", ev(H + "._test.Recorded(7912)") == 20
+      and ev("VendorProfit.History._test.Stock(7912)[1].cost") == 315)
 run('for i = 1, 4 do __stub.Advance(0.2); TakeInboxItem(1) end; __stub.Advance(0.2)')
 check("the other four mails, though they read the same: all 100 recorded, at 315c each, 315s in all",
-      ev(H + ".Recorded(7912)") == 100 and ev("VendorProfit.History.Purchase(1).total") == 6300
+      ev(H + "._test.Recorded(7912)") == 100 and ev("VendorProfit.History.Purchase(1).total") == 6300
       and ev('(function() local t = 0; for i = 1, 5 do t = t + VendorProfit.History.Purchase(i).total end; return t end)()') == 31500)
 # The Mailbox's Open All: sales taken one after another at the top of the
 # inbox, each emptied mail gone and the next moved up, the inbox's last update
@@ -2416,7 +2415,7 @@ check("bought exactly what's needed in one go", [(b.itemID, b.quantity) for b in
       and ev("__stub.money") == money - 270)
 run('__stub.Fire("BAG_UPDATE_DELAYED")')
 check("nothing left to buy: the Buy step is gone", ev(BUY) is None)
-check("spent recorded", ev("VendorProfitCharDB.order.spent") == 270)
+check("spent recorded", ev("VendorProfit.Order.Spent()") == 270)
 check("says what it bought", any("bought 3 Weak Flux from the vendor" in m for m in ev("__stub.printed").values()))
 
 # A double click: the second click finds the purchase on its way, not still needed.
@@ -2484,7 +2483,7 @@ run('''
 ''')
 run('__stub.createCount = 2'); run(QUEUE + ':Click()')
 check("bank section lists what to fetch", section(ev, "Take from bank") == ["|Ticon2840:0|t Copper Bar x7", "|Ticon3576:0|t Tin Bar x7"])
-TAKE = 'VendorProfit.ProductionPage.RowButton("Take from bank")'
+TAKE = 'VendorProfit.ProductionPage._test.RowButton("Take from bank")'
 check("take button on the bank heading, off until the bank opens",
       ev(TAKE + ":IsShown()") and ev(TAKE + ".__text") == "Take" and not ev(TAKE + ":IsEnabled()")
       and ev(TAKE + ".tooltip") == "Open your bank to take these out.")
@@ -2566,8 +2565,8 @@ check("profit rows in order",
       [l.split(" | ")[0] for l in prof[:7]] == ["Vendor price", "Auction price", "Items you have", "Items to buy",
                                                 "|cff808080Spent on this order so far|r", "Vendor profit", "Auction profit"])
 check("one craft, not '1 crafts'", has_line(ev, "Rough Bronze Cuirass x1", "Blacksmithing, 1 craft") and not has_line(ev, "1 crafts"))
-check("no Clear button on the Crafting Queue", ev('VendorProfit.ProductionPage.RowButton("Crafting Queue")') is None)
-check("no buttons left at the bottom", ev('VendorProfit.ProductionPage.FindButton("Scan again")') is None)
+check("no Clear button on the Crafting Queue", ev('VendorProfit.ProductionPage._test.RowButton("Crafting Queue")') is None)
+check("no buttons left at the bottom", ev('VendorProfit.ProductionPage._test.FindButton("Scan again")') is None)
 
 
 # --- Money: two-digit silver and copper after a larger coin; silver kept between gold and copper
@@ -2592,7 +2591,7 @@ run('__stub.OpenProfession(186, "Mining", %s)' % MINING)
 run('__stub.OpenProfession(164, "Blacksmithing", { %s, %s, %s })' % (CUIRASS, SHOULDERS, VEST))
 run('__stub.SetRecipe(%s)' % CUIRASS)
 TITLEBTN = "VendorProfitProfessionsButton"
-B = "VendorProfit.BestPanel.Frame()"
+B = "VendorProfit.BestPanel._test.Frame()"
 check("no Best Crafts button on the recipe", ev("AuctionatorCraftingInfoProfessionsFrame.VendorProfitBestButton") is None)
 check("Vendor Profit button in the professions title bar, left of the close button (and TSM's)",
       ev(TITLEBTN + ".__text") == "Vendor Profit" and ev(TITLEBTN + ".__point[2] == ProfessionsFrame")
@@ -2600,7 +2599,7 @@ check("Vendor Profit button in the professions title bar, left of the close butt
 check("...above the window's border art", ev(TITLEBTN + ":GetFrameLevel()") >= 502)
 # Mining is saved too (routes smelt bars with it), so every profession shows
 # at first; Blacksmithing alone, from here, is Mining unticked in Filter.
-run('VendorProfit.BestPanel.SetFilter("prof:186", true)')
+run('VendorProfit.BestPanel._test.SetFilter("prof:186", true)')
 run(TITLEBTN + ":Click()")
 check("opens the Vendor Profit window on its Best Crafts tab",
       ev("VendorProfit.Panel.IsShown()") and ev("VendorProfit.Panel.ActiveTab()") == "best"
@@ -2611,7 +2610,7 @@ check("side tabs on the window's right edge, Best Crafts checked",
       ev("VendorProfitPanel.tabs.best:GetChecked()") and not ev("VendorProfitPanel.tabs.shopping:GetChecked()")
       and ev("VendorProfitPanel.tabs.shopping.__point[3]") == "TOPRIGHT"
       and ev("VendorProfitPanel.tabs.shopping.label") == "Shopping List" and ev("VendorProfitPanel.tabs.best.label") == "Best Crafts")
-check("only the Best Crafts page shows", ev(B + ":IsShown()") and not ev("VendorProfitPanel.tabs ~= nil and VendorProfit.ProductionPage.FindButton('Remove')"))
+check("only the Best Crafts page shows", ev(B + ":IsShown()") and not ev("VendorProfitPanel.tabs ~= nil and VendorProfit.ProductionPage._test.FindButton('Remove')"))
 run('VendorProfit.Order.Clear()')
 run("VendorProfitPanel.tabs.shopping:Click()")
 check("window in the game's windows' strata, brought to the front when clicked and when opened",
@@ -2626,15 +2625,15 @@ check("title button on another tab: switches to Best Crafts", ev("VendorProfit.P
 run(TITLEBTN + ":Click()")
 check("...and again: closes the window", not ev("VendorProfit.Panel.IsShown()"))
 run(TITLEBTN + ":Click()")
-best = lambda: list(ev("VendorProfit.BestPanel.Lines()").values())
-check("auction tab first, left of vendor", ev("VendorProfit.BestPanel.Tab()") == "auction"
+best = lambda: list(ev("VendorProfit.BestPanel._test.Lines()").values())
+check("auction tab first, left of vendor", ev("VendorProfit.BestPanel._test.Tab()") == "auction"
       and ev(B + ".tabs.auction.__point[1]") == "TOPLEFT" and ev(B + ".tabs.vendor.__point[2] == " + B + ".tabs.auction"))
 check("the search box fills the row up to Filter, and the red X ends it",
       ev(B + ".search.__points.RIGHT[2] == " + B + ".filter") and ev(B + ".filterReset.__point[3]") == "TOPRIGHT")
 run(B + ".tabs.vendor:Click()")
 ranked = best()
 check("vendor tab first, ranked: cuirass 600 - 438, shoulders 400 - 313, then the losing vest in red",
-      ev("VendorProfit.BestPanel.Tab()") == "vendor" and ranked[:2] == [
+      ev("VendorProfit.BestPanel._test.Tab()") == "vendor" and ranked[:2] == [
           "|Ticon2866:0|t Rough Bronze Cuirass | |cffffffff1s 62c|r",
           "|Ticon2865:0|t Rough Bronze Shoulders | |cffffffff87c|r"]
       and len(ranked) == 3 and ranked[2].startswith("|Ticon2867:0|t Copper Chain Vest | |cffff2020-"))
@@ -2651,21 +2650,21 @@ check("all recipes listed, not just the top 10: priced ones ranked, then the res
       and every[3] == "|Ticon2901:0|t Mystery Helm | |cff808080no price: Strange Ore|r"
       and every[4] == "|Ticon2902:0|t Plain Ring | |cff808080no vendor price|r")
 check("investment column: what one craft's items cost along the cheapest route",
-      ev("VendorProfit.BestPanel.Row(1).investment:GetText()") == "|cffffffff4s 38c|r"
-      and ev("VendorProfit.BestPanel.Row(2).investment:GetText()") == "|cffffffff3s 13c|r"
+      ev("VendorProfit.BestPanel._test.Row(1).investment:GetText()") == "|cffffffff4s 38c|r"
+      and ev("VendorProfit.BestPanel._test.Row(2).investment:GetText()") == "|cffffffff3s 13c|r"
       and ev(B + ".investmentHeading.label") == "Investment" and ev(B + ".profitHeading.label") == "Profit")
 check("ROI column: profit as a share of the investment, losses in red",
-      ev("VendorProfit.BestPanel.Row(1).roi:GetText()") == "37%" and ev("VendorProfit.BestPanel.Row(2).roi:GetText()") == "28%"
-      and ev("VendorProfit.BestPanel.Row(3).roi:GetText()").startswith("|cffff2020-"))
-check("+ to queue and - before it to unqueue, no Show button", ev("VendorProfit.BestPanel.Row(1).queue.__text") == "+"
-      and ev("VendorProfit.BestPanel.Row(1).unqueue.__text") == "-" and ev("VendorProfit.BestPanel.Row(1).show") is None
-      and ev("VendorProfit.BestPanel.Row(1).queue:GetWidth()") == 22 and ev("VendorProfit.BestPanel.Row(1).unqueue:GetWidth()") == 22)
-check("Q column: a gray dash with nothing queued, and - off", ev("VendorProfit.BestPanel.Row(1).queued:GetText()") == "|cff808080-|r"
-      and not ev("VendorProfit.BestPanel.Row(1).unqueue:IsEnabled()") and ev(B + ".queuedHeading.label") == "Q")
-check("AH column: a gray dash before any auctions are seen", ev("VendorProfit.BestPanel.Row(1).auctions:GetText()") == "|cff808080-|r"
+      ev("VendorProfit.BestPanel._test.Row(1).roi:GetText()") == "37%" and ev("VendorProfit.BestPanel._test.Row(2).roi:GetText()") == "28%"
+      and ev("VendorProfit.BestPanel._test.Row(3).roi:GetText()").startswith("|cffff2020-"))
+check("+ to queue and - before it to unqueue, no Show button", ev("VendorProfit.BestPanel._test.Row(1).queue.__text") == "+"
+      and ev("VendorProfit.BestPanel._test.Row(1).unqueue.__text") == "-" and ev("VendorProfit.BestPanel._test.Row(1).show") is None
+      and ev("VendorProfit.BestPanel._test.Row(1).queue:GetWidth()") == 22 and ev("VendorProfit.BestPanel._test.Row(1).unqueue:GetWidth()") == 22)
+check("Q column: a gray dash with nothing queued, and - off", ev("VendorProfit.BestPanel._test.Row(1).queued:GetText()") == "|cff808080-|r"
+      and not ev("VendorProfit.BestPanel._test.Row(1).unqueue:IsEnabled()") and ev(B + ".queuedHeading.label") == "Q")
+check("AH column: a gray dash before any auctions are seen", ev("VendorProfit.BestPanel._test.Row(1).auctions:GetText()") == "|cff808080-|r"
       and ev(B + ".auctionsHeading.label") == "AH")
 check("sorted by profit, highest first, by default: its heading marked",
-      ev("VendorProfit.BestPanel.Sort().key") == "profit" and "Arrow-Down" in ev(B + ".profitHeading.text:GetText()")
+      ev("VendorProfit.BestPanel._test.Sort().key") == "profit" and "Arrow-Down" in ev(B + ".profitHeading.text:GetText()")
       and "Arrow" not in ev(B + ".investmentHeading.text:GetText()"))
 run(B + ".investmentHeading:Click()")
 order = lambda: [l.split(" | ")[0] for l in best()]
@@ -2681,19 +2680,19 @@ check("ROI: highest first", [o.split(" ")[-1] for o in order()[:3]] == ["Cuirass
 check("the sort is saved", ev("VendorProfitCharDB.bestSort.key") == "roi")
 run(B + ".profitHeading:Click()")
 check("no investment where a reagent has no price; shown where only the sale price is missing",
-      ev("VendorProfit.BestPanel.Row(4).investment:GetText()") == "" and ev("VendorProfit.BestPanel.Row(5).investment:GetText()") != "")
+      ev("VendorProfit.BestPanel._test.Row(4).investment:GetText()") == "" and ev("VendorProfit.BestPanel._test.Row(5).investment:GetText()") != "")
 check("Best Crafts is wider than the Shopping List, for the columns", ev("VendorProfitPanel:GetWidth()") >= 520
-      and ev("VendorProfitPanel:GetWidth()") == ev("VendorProfit.BestPanel.Frame().list:GetWidth()") + 2 * 16 + 34)
-BF = "VendorProfit.BestPanel.Frame()"
+      and ev("VendorProfitPanel:GetWidth()") == ev("VendorProfit.BestPanel._test.Frame().list:GetWidth()") + 2 * 16 + 34)
+BF = "VendorProfit.BestPanel._test.Frame()"
 best_keys = ["name", "investment", "profit", "roi", "auctions", "queued"]
 check("Best Crafts columns never touch: values and headings a gap apart, inside the list",
-      columns_apart(BF, ["VendorProfit.BestPanel.Row(1)." + k for k in ["left", "investment", "right", "roi", "auctions", "queued"]])
+      columns_apart(BF, ["VendorProfit.BestPanel._test.Row(1)." + k for k in ["left", "investment", "right", "roi", "auctions", "queued"]])
       and columns_apart(BF, [BF + ".%sHeading" % k for k in best_keys]))
 check("...headings fit with their sort arrows", sorted_headings_fit([BF + ".%sHeading" % k for k in best_keys]))
 check("...the widest money, ROI and counts fit their columns",
-      ev("__stub.TextWidth(VendorProfit.FormatMoney(-9999999)) <= VendorProfit.BestPanel.Row(1).investment:GetWidth()")
-      and ev("__stub.TextWidth(VendorProfit.FormatROI(99.99)) <= VendorProfit.BestPanel.Row(1).roi:GetWidth()")
-      and ev("__stub.TextWidth('999') <= VendorProfit.BestPanel.Row(1).auctions:GetWidth()"))
+      ev("__stub.TextWidth(VendorProfit.FormatMoney(-9999999)) <= VendorProfit.BestPanel._test.Row(1).investment:GetWidth()")
+      and ev("__stub.TextWidth(VendorProfit.FormatROI(99.99)) <= VendorProfit.BestPanel._test.Row(1).roi:GetWidth()")
+      and ev("__stub.TextWidth('999') <= VendorProfit.BestPanel._test.Row(1).auctions:GetWidth()"))
 run('__e = {}; for _, v in ipairs({ 120507, -507, 3 }) do VendorProfit.Columns.Track(__e, "m", v) end; '
     'VendorProfit.Columns.Track(__e, "r", 0.37); VendorProfit.Columns.Track(__e, "n", 12); VendorProfit.Columns.Track(__e, "x", nil)')
 check("columns are sized for their widest values as nines: same coins and digits",
@@ -2702,7 +2701,7 @@ check("columns are sized for their widest values as nines: same coins and digits
       and list(ev('VendorProfit.Columns.Count(__e, "n")').values()) == ["99"]
       and len(list(ev('VendorProfit.Columns.Money(__e, "x")').values())) == 0)
 check("...the + and - buttons right of Q, a gap away",
-      ev("VendorProfit.BestPanel.Row(1).queued.__point[4]") <= -(2 * 22 + 4 + ev("VendorProfit.Columns.GAP")))
+      ev("VendorProfit.BestPanel._test.Row(1).queued.__point[4]") <= -(2 * 22 + 4 + ev("VendorProfit.Columns.GAP")))
 # Search: filters by name as you type, keeping each recipe's place.
 run(B + '.search:Type("bronze")')
 check("typing filters the list at once: only names containing it", [l.split(" | ")[0] for l in best()]
@@ -2757,7 +2756,7 @@ check("Min profit/hr: gold and silver boxes, after Min profit and before Min ROI
       and "GoldIcon" in ev(M + ".hourGold.unit.__texture") and "SilverIcon" in ev(M + ".hourSilver.unit.__texture"))
 # Cast times for the crafts and the smelting on their routes: Profit/hr for each.
 run('__stub.castTimes = { [2657] = 2000, [3304] = 2000, [2659] = 3000, [2670] = 5000, [3328] = 5000 }; __stub.PricesChanged(); VendorProfit.BestPanel.Refresh()')
-ph = {ev("VendorProfit.BestPanel.Row(%d).hit.recipe.item" % i): ev("VendorProfit.BestPanel.Row(%d).hit.entry.perHour" % i) for i in range(1, 6)}
+ph = {ev("VendorProfit.BestPanel._test.Row(%d).hit.recipe.item" % i): ev("VendorProfit.BestPanel._test.Row(%d).hit.entry.perHour" % i) for i in range(1, 6)}
 cuirass_ph, shoulders_ph = ph[2866], ph[2865]
 at = int(shoulders_ph) // 100 * 100   # the shoulders' Profit/hr, down to the silver
 run(M + '.hourGold:Type("%d"); ' % (at // 10000) + M + '.hourSilver:Type("%d")' % (at // 100 % 100))
@@ -2798,11 +2797,11 @@ check("the red X clears the minimums too, boxes back to 0, 'and' again (with the
       and ev("VendorProfitCharDB.bestMinimumsAny") is None and ev(J + "[1].__text") == "and"
       and [ev(M + "." + k + ":GetText()") for k in ["gold", "silver", "hourGold", "hourSilver", "roi"]] == ["0"] * 5
       and not ev(B + ".filterReset:IsEnabled()"))
-run('VendorProfit.BestPanel.SetFilter("prof:186", true)')
+run('VendorProfit.BestPanel._test.SetFilter("prof:186", true)')
 run_m, ev_m = route_client("VendorProfitCharDB = { bestMinimums = { profit = 12345, roi = 25, perHour = 123400 } }")
 run_m('VendorProfit.Panel.Show("best")')
 check("minimums are saved per character, shown in their boxes next time (copper saved before the box went: left out)",
-      [ev_m("VendorProfit.BestPanel.Frame().minimums." + k + ":GetText()") for k in ["gold", "silver", "hourGold", "hourSilver", "roi"]]
+      [ev_m("VendorProfit.BestPanel._test.Frame().minimums." + k + ":GetText()") for k in ["gold", "silver", "hourGold", "hourSilver", "roi"]]
       == ["1", "23", "12", "34", "25"] and ev_m("({ (function() return VendorProfit.BestPanel.Minimums() end)() })[1]") == 12300)
 JOINED = 8 + 2 + max(ev_m('VendorProfit.Columns.Measure("and", "GameFontNormal")'), ev_m('VendorProfit.Columns.Measure("or", "GameFontNormal")')) + 18 + 8
 check("the window is wide enough for the bottom row and the size grip, however narrow the columns",
@@ -2811,9 +2810,9 @@ check("the window is wide enough for the bottom row and the size grip, however n
       + JOINED + ev_m('VendorProfit.Columns.Measure(VendorProfit.L.BEST_MIN_PER_HOUR, "GameFontNormalSmall")') + 10 + 47 + 9 + 36
       + JOINED + ev_m('VendorProfit.Columns.Measure(VendorProfit.L.BEST_MIN_ROI, "GameFontNormalSmall")') + 10 + 47 + 16)
 check("the minimum boxes as wide as 4 digits (or 2) and their unit",
-      ev_m("VendorProfit.BestPanel.Frame().minimums.gold:GetWidth()") == 47
-      and ev_m("VendorProfit.BestPanel.Frame().minimums.silver:GetWidth()") == 36
-      and ev_m("VendorProfit.BestPanel.Frame().minimums.roi:GetWidth()") == 47)
+      ev_m("VendorProfit.BestPanel._test.Frame().minimums.gold:GetWidth()") == 47
+      and ev_m("VendorProfit.BestPanel._test.Frame().minimums.silver:GetWidth()") == 36
+      and ev_m("VendorProfit.BestPanel._test.Frame().minimums.roi:GetWidth()") == 47)
 # Filters: profitable only, and skill-up colors, from the game's filter dropdown.
 run('__stub.recipes[2670].difficulty = 0; __stub.recipes[3328].difficulty = 1; __stub.recipes[2671].difficulty = 2; __stub.recipes[9102].difficulty = 3')
 run('if __stub.recipe and __stub.recipe.recipeID == 2670 then __stub.recipe.difficulty = 0 end')
@@ -2869,8 +2868,8 @@ check("the red X resets them all, every profession ticked again, and grays out",
 check("...two professions shown: a plain title", ev(B + ".heading:GetText()") == "Best Crafts")
 def reset_filters():
     run(B + '.filterReset:Click()')
-    run('VendorProfit.BestPanel.SetFilter("prof:186", true)')
-run('VendorProfit.BestPanel.SetFilter("prof:186", true)')
+    run('VendorProfit.BestPanel._test.SetFilter("prof:186", true)')
+run('VendorProfit.BestPanel._test.SetFilter("prof:186", true)')
 toggle(1); toggle(6); run(B + '.search:Type("cuirass")')
 check("nothing passes: says so", best() == [] and 'No recipes match "cuirass".' in ev(B + ".status:GetText()"))
 run(B + '.search:Type("")')
@@ -2883,7 +2882,7 @@ check("a recipe whose color isn't known (live or saved) can't pass a skill-up fi
 reset_filters()
 run('for _, id in ipairs({ 2670, 3328, 2671, 9102 }) do if __stub.recipes[id] then __stub.recipes[id].difficulty = nil end end')
 run('if __stub.recipe then __stub.recipe.difficulty = nil end; VendorProfit.BestPanel.Refresh()')
-check("unpriced ones can still be queued and shown", ev("VendorProfit.BestPanel.Row(4).queue:IsShown()") and ev("VendorProfit.BestPanel.Row(4).hit:IsShown()"))
+check("unpriced ones can still be queued and shown", ev("VendorProfit.BestPanel._test.Row(4).queue:IsShown()") and ev("VendorProfit.BestPanel._test.Row(4).hit:IsShown()"))
 # The room for 14 rows (and the favorites' divider) however few are listed, so
 # the window doesn't jump as you search or filter; the box as tall as its rows.
 check("the list scrolls: a scroll box filling the page, 14 rows tall with 5 listed, no scroll bar",
@@ -2898,7 +2897,7 @@ check("...and the mouse wheel can't scroll it past its end into nothing", ev(B +
 # The game's template, on a range change, setting the bar to an older,
 # longer list's range and showing it (as after a filter cut the list short).
 run('''
-    local s = VendorProfit.BestPanel.Frame().scroll
+    local s = VendorProfit.BestPanel._test.Frame().scroll
     s.ScrollBar:SetMinMaxValues(0, 500); s.ScrollBar:Show()
     s:GetScript("OnScrollRangeChanged")(s, 0, 500)
     s:MouseWheel(-5)
@@ -2913,9 +2912,9 @@ run(B + '.tabs.vendor:Click()')
 # Many recipes: the list shows 14 at a time.
 many = ", ".join('{ recipeID = %d, itemLink = "item:2866", quantityMin = 1, reagents = { { itemID = 2841, quantity = 7 } } }' % (20000 + i) for i in range(20))
 run('__stub.OpenProfession(164, "Blacksmithing", { %s }); __stub.Advance(1)' % many)
-R18 = "VendorProfit.BestPanel.Row(18)"
+R18 = "VendorProfit.BestPanel._test.Row(18)"
 check("only the rows in view are filled in (setting hundreds of rows' text on every redraw made crafting stutter)",
-      "Rough Bronze Cuirass" in ev("VendorProfit.BestPanel.Row(1).left:GetText()") and ev(R18 + ".left:GetText()") == ""
+      "Rough Bronze Cuirass" in ev("VendorProfit.BestPanel._test.Row(1).left:GetText()") and ev(R18 + ".left:GetText()") == ""
       and ev(R18 + ".entry") is not None)
 run(B + '.scroll:SetVerticalScroll(6 * 22); ' + B + '.scroll.__scripts.OnVerticalScroll(' + B + '.scroll, 6 * 22)')
 check("...the rest as they scroll into view", "Rough Bronze Cuirass" in ev(R18 + ".left:GetText()")
@@ -2956,18 +2955,18 @@ run(B + ".tabs.vendor:Click()")
 check("says prices are Auctionator's", "Prices from Auctionator's last scan." in ev(B + ".status:GetText()"))
 
 # Favorites: a star before the name; favorites first, sorted among themselves.
-item_order = lambda: [ev("VendorProfit.BestPanel.Row(%d).hit.recipe.item" % i) for i in range(1, len(best()) + 1)]
-star = lambda i: "VendorProfit.BestPanel.Row(%d).favorite" % i
+item_order = lambda: [ev("VendorProfit.BestPanel._test.Row(%d).hit.recipe.item" % i) for i in range(1, len(best()) + 1)]
+star = lambda i: "VendorProfit.BestPanel._test.Row(%d).favorite" % i
 check("no favorites: the stars are hidden, the auction house's star", item_order() == [2866, 2865, 2867]
       and ev(star(1) + ":GetAlpha()") == 0 and ev(star(1) + ".icon.__atlas") == "auctionhouse-icon-favorite")
-run('local hit = VendorProfit.BestPanel.Row(1).hit; hit:GetScript("OnEnter")(hit)')
+run('local hit = VendorProfit.BestPanel._test.Row(1).hit; hit:GetScript("OnEnter")(hit)')
 check("...shown, faded, while the mouse is on the row", ev(star(1) + ":GetAlpha()") == 1 and ev(star(1) + ".icon.__desaturated"))
-run('local hit = VendorProfit.BestPanel.Row(1).hit; hit:GetScript("OnLeave")(hit)')
+run('local hit = VendorProfit.BestPanel._test.Row(1).hit; hit:GetScript("OnLeave")(hit)')
 check("...and hidden again when it leaves", ev(star(1) + ":GetAlpha()") == 0)
 check("the star leads the name column, under the heading's start, centered on the name's line",
-      ev(star(1) + ".__point[1]") == "RIGHT" and ev(star(1) + ".__point[2] == VendorProfit.BestPanel.Row(1).left")
+      ev(star(1) + ".__point[1]") == "RIGHT" and ev(star(1) + ".__point[2] == VendorProfit.BestPanel._test.Row(1).left")
       and ev(star(1) + ".__point[3]") == "LEFT" and ev(star(1) + ".__point[5]") == 0
-      and ev("VendorProfit.BestPanel.Row(1).left.__point[4]") - 4 - ev(star(1) + ":GetWidth()") == 0
+      and ev("VendorProfit.BestPanel._test.Row(1).left.__point[4]") - 4 - ev(star(1) + ":GetWidth()") == 0
       and ev(B + ".nameHeading.__point[4]") == ev(B + ".scroll.__point[4]"))
 check("no favorites: no divider", not ev(B + ".favoritesDivider:IsShown()"))
 check("the star is as tall as the item icon (the font's height), in the atlas's shape",
@@ -2984,11 +2983,11 @@ check("...with a gold line between them and the rest", ev(B + ".favoritesDivider
       and ev(B + ".favoritesDivider.__point[5]") == -46)
 # Row 2's buttons end 20 down its 22 (at -42); then 4, the line (-46), 4, and row 3 at -51.
 check("...with as much room above it as below, the rows after it pushed down",
-      ev("VendorProfit.BestPanel.Row(3).queue.__point[5]") == -51 and ev("VendorProfit.BestPanel.Row(2).queue.__point[5]") == -22
-      and ev("VendorProfit.BestPanel.Row(3).left.__point[5]") == -55 and ev(B + ".list:GetHeight()") == 3 * 22 + 7)
+      ev("VendorProfit.BestPanel._test.Row(3).queue.__point[5]") == -51 and ev("VendorProfit.BestPanel._test.Row(2).queue.__point[5]") == -22
+      and ev("VendorProfit.BestPanel._test.Row(3).left.__point[5]") == -55 and ev(B + ".list:GetHeight()") == 3 * 22 + 7)
 run(star(3) + ':Click()')
 check("everything a favorite: no line, no gap", not ev(B + ".favoritesDivider:IsShown()")
-      and ev("VendorProfit.BestPanel.Row(3).queue.__point[5]") == -44)
+      and ev("VendorProfit.BestPanel._test.Row(3).queue.__point[5]") == -44)
 run(star(1) + ':Click()')
 run(B + '.profitHeading:Click()')
 check("sorting the other way: favorites still first, each group reversed", item_order() == [2867, 2865, 2866])
@@ -3002,7 +3001,7 @@ check("unstarred: back in profit order, nothing saved", item_order() == [2866, 2
 
 # Ctrl on a row: priced as the exact recipe (reagents bought, never crafted),
 # in place: the order doesn't change.
-ROW = lambda i: "VendorProfit.BestPanel.Row(%d)" % i
+ROW = lambda i: "VendorProfit.BestPanel._test.Row(%d)" % i
 def mouse_on(i):
     run('for _, row in ipairs({ %s }) do row.area.__mouseOver = false end' % ", ".join(ROW(n) for n in (1, 2, 3)))
     if i:
@@ -3145,33 +3144,33 @@ check("scan off away from the auction house", not ev(B + ".scan:IsEnabled()")
       and ev(B + ".scan.tooltip") == "Open the auction house to look up live prices.")
 
 # Show and Queue.
-run('__stub.professionsTab = 2; VendorProfit.BestPanel.Row(2).hit:GetScript("OnMouseUp")(VendorProfit.BestPanel.Row(2).hit, "LeftButton")')
+run('__stub.professionsTab = 2; VendorProfit.BestPanel._test.Row(2).hit:GetScript("OnMouseUp")(VendorProfit.BestPanel._test.Row(2).hit, "LeftButton")')
 check("clicking the name selects the recipe in the professions window directly, on its recipes tab, without asking the server",
       ev("__stub.selectedRecipe") == 3328 and ev("__stub.professionsTab") == 1 and ev("__stub.openedRecipe") is None)
-run('ProfessionsFrame.CraftingPage.SelectRecipe = nil; VendorProfit.BestPanel.Row(2).hit:GetScript("OnMouseUp")(VendorProfit.BestPanel.Row(2).hit, "LeftButton")')
+run('ProfessionsFrame.CraftingPage.SelectRecipe = nil; VendorProfit.BestPanel._test.Row(2).hit:GetScript("OnMouseUp")(VendorProfit.BestPanel._test.Row(2).hit, "LeftButton")')
 check("...falling back to opening it through the game", ev("__stub.openedRecipe") == 3328)
 run("function ProfessionsFrame.CraftingPage:SelectRecipe(info) __stub.selectedRecipe = info.recipeID end; __stub.openedRecipe = nil")
-run("VendorProfit.BestPanel.Row(1).queue:Click()")
+run("VendorProfit.BestPanel._test.Row(1).queue:Click()")
 check("Queue adds one craft to the shopping order",
       ev("VendorProfit.Order.Entries()[1].recipeID") == 2670 and ev("VendorProfit.Order.Entries()[1].crafts") == 1
       and ev("VendorProfit.Order.Entries()[1].profession") == "Blacksmithing")
-check("...shown in its Q column, with - on", ev("VendorProfit.BestPanel.Row(1).queued:GetText()") == "1"
-      and ev("VendorProfit.BestPanel.Row(1).unqueue:IsEnabled()"))
-run("VendorProfit.BestPanel.Row(1).queue:Click(); VendorProfit.BestPanel.Row(1).queue:Click()")
-check("+ counts up", ev("VendorProfit.BestPanel.Row(1).queued:GetText()") == "3" and ev("VendorProfit.Order.Entries()[1].crafts") == 3)
-run("VendorProfit.BestPanel.Row(1).unqueue:Click()")
-check("- takes one off", ev("VendorProfit.BestPanel.Row(1).queued:GetText()") == "2" and ev("VendorProfit.Order.Entries()[1].crafts") == 2)
-run("__stub.shift = true; VendorProfit.BestPanel.Row(1).queue:Click()")
+check("...shown in its Q column, with - on", ev("VendorProfit.BestPanel._test.Row(1).queued:GetText()") == "1"
+      and ev("VendorProfit.BestPanel._test.Row(1).unqueue:IsEnabled()"))
+run("VendorProfit.BestPanel._test.Row(1).queue:Click(); VendorProfit.BestPanel._test.Row(1).queue:Click()")
+check("+ counts up", ev("VendorProfit.BestPanel._test.Row(1).queued:GetText()") == "3" and ev("VendorProfit.Order.Entries()[1].crafts") == 3)
+run("VendorProfit.BestPanel._test.Row(1).unqueue:Click()")
+check("- takes one off", ev("VendorProfit.BestPanel._test.Row(1).queued:GetText()") == "2" and ev("VendorProfit.Order.Entries()[1].crafts") == 2)
+run("__stub.shift = true; VendorProfit.BestPanel._test.Row(1).queue:Click()")
 check("shift-click +: five more", ev("VendorProfit.Order.Entries()[1].crafts") == 7
       and any("queued 5 x Rough Bronze Cuirass" in p for p in ev("__stub.printed").values()))
-run("VendorProfit.BestPanel.Row(1).unqueue:Click()")
+run("VendorProfit.BestPanel._test.Row(1).unqueue:Click()")
 check("shift-click -: five fewer", ev("VendorProfit.Order.Entries()[1].crafts") == 2)
-run("VendorProfit.BestPanel.Row(1).unqueue:Click(); __stub.shift = false")
+run("VendorProfit.BestPanel._test.Row(1).unqueue:Click(); __stub.shift = false")
 check("...fewer than five left: the recipe comes off", ev("#VendorProfit.Order.Entries()") == 0)
-run("VendorProfit.BestPanel.Row(1).queue:Click(); VendorProfit.BestPanel.Row(1).queue:Click()")
-check("recipes not queued show a dash", ev("VendorProfit.BestPanel.Row(2).queued:GetText()") == "|cff808080-|r")
+run("VendorProfit.BestPanel._test.Row(1).queue:Click(); VendorProfit.BestPanel._test.Row(1).queue:Click()")
+check("recipes not queued show a dash", ev("VendorProfit.BestPanel._test.Row(2).queued:GetText()") == "|cff808080-|r")
 # Sorting by Q: every recipe, priced or not; ties keep the ranking.
-run("VendorProfit.BestPanel.Row(3).queue:Click()")
+run("VendorProfit.BestPanel._test.Row(3).queue:Click()")
 run(B + ".queuedHeading:Click()")
 check("sort by Q: most queued first, ties in ranking order",
       [l.split(" | ")[0].split("|t ")[-1] for l in best()][:3] == ["Rough Bronze Cuirass", "Copper Chain Vest", "Rough Bronze Shoulders"]
@@ -3179,17 +3178,17 @@ check("sort by Q: most queued first, ties in ranking order",
 run(B + ".queuedHeading:Click()")
 check("again: fewest first", [l.split(" | ")[0].split("|t ")[-1] for l in best()][-1] == "Rough Bronze Cuirass")
 run('VendorProfitCharDB.bestSort = nil; VendorProfit.BestPanel.Refresh()')
-run("VendorProfit.Order.Clear(); VendorProfit.BestPanel.Row(1).queue:Click(); VendorProfit.BestPanel.Row(1).unqueue:Click()")
+run("VendorProfit.Order.Clear(); VendorProfit.BestPanel._test.Row(1).queue:Click(); VendorProfit.BestPanel._test.Row(1).unqueue:Click()")
 check("- on the last craft takes the recipe off the order", ev("#VendorProfit.Order.Entries()") == 0
-      and ev("VendorProfit.BestPanel.Row(1).queued:GetText()") == "|cff808080-|r" and not ev("VendorProfit.BestPanel.Row(1).unqueue:IsEnabled()"))
+      and ev("VendorProfit.BestPanel._test.Row(1).queued:GetText()") == "|cff808080-|r" and not ev("VendorProfit.BestPanel._test.Row(1).unqueue:IsEnabled()"))
 
 # AH: your own auctions of what each recipe makes, read at the auction house.
 run('__stub.ah.owned = { { itemID = 2866, quantity = 3 }, { itemID = 2866, quantity = 2 }, { itemID = 2865, quantity = 4, sold = true } }')
 run('__stub.OpenAH(); __stub.Advance(1)')
 check("opening the auction house reads your auctions: active ones added up, sold ones left out",
-      ev("__stub.ah.ownedQueries") == 1 and ev("VendorProfit.BestPanel.Row(1).auctions:GetText()") == "5" and ev("VendorProfit.BestPanel.Row(2).auctions:GetText()") == "|cff808080-|r")
+      ev("__stub.ah.ownedQueries") == 1 and ev("VendorProfit.BestPanel._test.Row(1).auctions:GetText()") == "5" and ev("VendorProfit.BestPanel._test.Row(2).auctions:GetText()") == "|cff808080-|r")
 run('__stub.ah.owned[#__stub.ah.owned + 1] = { itemID = 2865, quantity = 1 }; __stub.Fire("AUCTION_HOUSE_AUCTION_CREATED"); __stub.Advance(1)')
-check("posting reads them again", ev("__stub.ah.ownedQueries") == 2 and ev("VendorProfit.BestPanel.Row(2).auctions:GetText()") == "1")
+check("posting reads them again", ev("__stub.ah.ownedQueries") == 2 and ev("VendorProfit.BestPanel._test.Row(2).auctions:GetText()") == "1")
 run('__stub.Fire("AUCTION_HOUSE_AUCTION_CREATED"); __stub.Fire("AUCTION_CANCELED"); __stub.Advance(1)')
 check("...once for changes close together", ev("__stub.ah.ownedQueries") == 3)
 run('for i = 1, 4 do __stub.Fire("AUCTION_HOUSE_AUCTION_CREATED"); __stub.Advance(0.3) end')
@@ -3211,7 +3210,7 @@ run(B + ".auctionsHeading:Click()")
 check("sort by AH: most up for auction first", [l.split(" | ")[0].split("|t ")[-1] for l in best()][:2] == ["Rough Bronze Cuirass", "Rough Bronze Shoulders"]
       and "Arrow-Down" in ev(B + ".auctionsHeading.text:GetText()"))
 run('VendorProfitCharDB.bestSort = nil; __stub.CloseAH(); __stub.ah.owned = {}; VendorProfit.BestPanel.Refresh()')
-check("away from the auction house: the last counts seen", ev("VendorProfit.BestPanel.Row(1).auctions:GetText()") == "5" and ev("VendorProfit.Auctions.Time()") is not None)
+check("away from the auction house: the last counts seen", ev("VendorProfit.BestPanel._test.Row(1).auctions:GetText()") == "5" and ev("VendorProfit.Auctions._test.Time()") is not None)
 check("...and stays on Best Crafts", ev("VendorProfit.BestPanel.IsShown()"))
 run("VendorProfit.Order.Clear()")
 
@@ -3265,7 +3264,7 @@ run('__stub.ah.dropBrowse = false')
 run('VendorProfit.Order.Clear()')
 run('__stub.CloseAH()')
 check("open away from the auction house on Best Crafts", ev("VendorProfit.BestPanel.IsShown()"))
-run('VendorProfit.BestPanel.Row(1).queue:Click(); __stub.OpenAH()')
+run('VendorProfit.BestPanel._test.Row(1).queue:Click(); __stub.OpenAH()')
 check("auction house opens with an order: stays on Best Crafts", ev("VendorProfit.Panel.ActiveTab()") == "best" and ev("VendorProfit.Panel.IsShown()"))
 run('__stub.CloseAH()')
 check("auction house closes: Best Crafts stays open", ev("VendorProfit.BestPanel.IsShown()"))
@@ -3279,11 +3278,11 @@ run('VendorProfit.Order.Clear(); VendorProfit.Panel.Show("best")')
 run('__stub.CloseProfession()')
 check("stays open when the professions window closes", ev("VendorProfit.BestPanel.IsShown()"))
 check("...still listing the last profession's best crafts", len(best()) == 3)
-run('__stub.openedRecipe = nil; VendorProfit.BestPanel.Row(1).hit:GetScript("OnMouseUp")(VendorProfit.BestPanel.Row(1).hit, "LeftButton")')
+run('__stub.openedRecipe = nil; VendorProfit.BestPanel._test.Row(1).hit:GetScript("OnMouseUp")(VendorProfit.BestPanel._test.Row(1).hit, "LeftButton")')
 check("clicking a name does nothing with the professions window closed", ev("__stub.openedRecipe") is None and ev("__stub.selectedRecipe") == 3328)
-check("Queue still works", ev("VendorProfit.BestPanel.Row(1).queue:IsEnabled()"))
+check("Queue still works", ev("VendorProfit.BestPanel._test.Row(1).queue:IsEnabled()"))
 run('__stub.OpenProfession(164, "Blacksmithing", { %s, %s, %s })' % (CUIRASS, SHOULDERS, VEST))
-run('VendorProfit.BestPanel.Row(1).hit:GetScript("OnMouseUp")(VendorProfit.BestPanel.Row(1).hit, "LeftButton")')
+run('VendorProfit.BestPanel._test.Row(1).hit:GetScript("OnMouseUp")(VendorProfit.BestPanel._test.Row(1).hit, "LeftButton")')
 check("reopening the profession: clicking a name shows it again", ev("__stub.selectedRecipe") == 2670)
 run('SlashCmdList.VENDORPROFIT("best")')
 check("/vprofit best closes it", not ev("VendorProfit.Panel.IsShown()"))
@@ -3294,18 +3293,16 @@ check("someone else's profession open: still your own saved crafts", len(best())
 run('__stub.tradeSkill.linked = false')
 # Hovering a recipe: what you've made selling its item, all time.
 run('''
-    local list = VendorProfitCharDB.history and VendorProfitCharDB.history.sales or {}
-    VendorProfitCharDB.history = VendorProfitCharDB.history or {}
-    VendorProfitCharDB.history.sales = list
+    local list = VendorProfit.History._test.SalesList()
     list[#list + 1] = { item = 2866, n = 2, cost = 1000, sold = 3000, bought = 1000, how = "auction", time = time() - 60 }
     list[#list + 1] = { item = 2866, n = 1, cost = 200, sold = 300, bought = 200, how = "vendor", time = time() }
-    VendorProfitCharDB.history.items = nil
+    VendorProfit.History._test.SetSales(list)
     VendorProfit.BestPanel.Refresh()
 ''')
 def best_row(item):
     for i in range(1, 10):
-        if ev("VendorProfit.BestPanel.Row(%d) and VendorProfit.BestPanel.Row(%d).hit.recipe and VendorProfit.BestPanel.Row(%d).hit.recipe.item" % (i, i, i)) == item:
-            return "VendorProfit.BestPanel.Row(%d)" % i
+        if ev("VendorProfit.BestPanel._test.Row(%d) and VendorProfit.BestPanel._test.Row(%d).hit.recipe and VendorProfit.BestPanel._test.Row(%d).hit.recipe.item" % (i, i, i)) == item:
+            return "VendorProfit.BestPanel._test.Row(%d)" % i
 R = best_row(2866)
 run(R + '.hit:GetScript("OnEnter")(' + R + '.hit)')
 tip = [(l.left, l.right) for l in ev("GameTooltip.lines").values()]
@@ -3332,7 +3329,7 @@ run("GameTooltip:Hide()")
 HEAT = "VendorProfit.History.Heat()"
 def add_sales(*sales):
     # Oldest first, as the history keeps them; the newest stays last.
-    run('local list = VendorProfitCharDB.history.sales; local new = {' + ",".join(sales) + '}'
+    run('local list = VendorProfit.History._test.SalesList(); local new = {' + ",".join(sales) + '}'
         ' for _, sale in ipairs(new) do table.insert(list, 1, sale) end'
         ' table.sort(list, function(a, b) return a.time < b.time end)')
 DAYS = lambda d: "time() - %d" % (d * 86400)
@@ -3370,13 +3367,13 @@ check("hovering a hot one says so, with its profit a day, and the week's items a
       tip[2] == "Hot: about " + ev("VendorProfit.FormatMoney(%d)" % round(ev(HEAT + "[2866].perDay"))) + " profit a day lately."
       and tip[3] == "Last 7 days at auction: 3 sold in 2 sales")
 run("GameTooltip:Hide()")
-run('VendorProfit.BestPanel.SetFilter("hot", true)')
-check("Hot only: just the hot ones", sorted(ev("VendorProfit.BestPanel.Row(%d).hit.recipe.item" % i) for i in (1, 2)) == [2865, 2866]
+run('VendorProfit.BestPanel._test.SetFilter("hot", true)')
+check("Hot only: just the hot ones", sorted(ev("VendorProfit.BestPanel._test.Row(%d).hit.recipe.item" % i) for i in (1, 2)) == [2865, 2866]
       and len(best()) == 2)
 run(B + '.filterReset:Click()')
 run(B + '.soldHeading:Click()')
-check("sorting by 7d: most sold first, every recipe", ev("VendorProfit.BestPanel.Row(1).hit.recipe.item") in (2865, 2866)
-      and ev("VendorProfit.BestPanel.Row(3).sold:GetText()") == ev("GRAY_FONT_COLOR:WrapTextInColorCode('-')"))
+check("sorting by 7d: most sold first, every recipe", ev("VendorProfit.BestPanel._test.Row(1).hit.recipe.item") in (2865, 2866)
+      and ev("VendorProfit.BestPanel._test.Row(3).sold:GetText()") == ev("GRAY_FONT_COLOR:WrapTextInColorCode('-')"))
 run('VendorProfitCharDB.bestSort = nil; VendorProfit.BestPanel.Refresh()')
 run("GameTooltip:Hide()")
 check("money per item under half a copper (a craft of 200 worth under 1s) shows as <1c, not 0c",
@@ -3411,8 +3408,8 @@ check("...between Profit and ROI", ev(B + ".perHourHeading.label") == "Profit/hr
       and columns_apart(B, [R + ".right", R + ".perHour", R + ".roi"]))
 run(B + '.perHourHeading:Click()')
 check("...and it sorts, highest first: the shoulders, less a craft but cast in 1s, above the cuirass",
-      ev("VendorProfit.BestPanel.Row(1).hit.recipe.item") == 2865 and ev("VendorProfit.BestPanel.Row(2).hit.recipe.item") == 2866
-      and ev("VendorProfit.BestPanel.Row(1).hit.entry.profit") < profit)
+      ev("VendorProfit.BestPanel._test.Row(1).hit.recipe.item") == 2865 and ev("VendorProfit.BestPanel._test.Row(2).hit.recipe.item") == 2866
+      and ev("VendorProfit.BestPanel._test.Row(1).hit.entry.profit") < profit)
 run('VendorProfitCharDB.bestSort = nil; __stub.castTimes = {}; __stub.PricesChanged(); VendorProfit.BestPanel.Refresh()')
 check("no errors from Best Crafts", ev("#__stub.errors") == 0)
 
@@ -3442,14 +3439,14 @@ saved = run(DUMP_DB)
 # A new session: no professions window opened at all.
 run, ev = route_client("VendorProfitCharDB = " + saved)
 run('VendorProfit.Panel.Show("best")')
-B2 = "VendorProfit.BestPanel.Frame()"
-names = lambda: [l.split(" | ")[0].split("|t ")[-1] for l in ev("VendorProfit.BestPanel.Lines()").values()]
+B2 = "VendorProfit.BestPanel._test.Frame()"
+names = lambda: [l.split(" | ")[0].split("|t ")[-1] for l in ev("VendorProfit.BestPanel._test.Lines()").values()]
 check("no professions window open: every saved profession's recipes, ranked together", ev("VendorProfit.Recipes.OpenProfession()") is None
       and "|cffff8040Rough Bronze Cuirass|r" in names() and "Copper Bar" in names() and "Bronze Bar" in names()
       and ev(B2 + ".heading:GetText()") == "Best Crafts")
 check("...the saved skill-up color shown", "|cffff8040Rough Bronze Cuirass|r" in names())
-row = next(i for i in range(1, 10) if "Cuirass" in ev("VendorProfit.BestPanel.Row(%d).left:GetText()" % i))
-R2 = "VendorProfit.BestPanel.Row(%d)" % row
+row = next(i for i in range(1, 10) if "Cuirass" in ev("VendorProfit.BestPanel._test.Row(%d).left:GetText()" % i))
+R2 = "VendorProfit.BestPanel._test.Row(%d)" % row
 run(R2 + '.hit:GetScript("OnEnter")(' + R2 + '.hit)')
 tip = [l.left for l in ev("GameTooltip.lines").values()]
 check("hover: its profession, and that the color is as of the last opening",
@@ -3457,8 +3454,8 @@ check("hover: its profession, and that the color is as of the last opening",
 run("GameTooltip:Hide()")
 # A recipe making more than one: the columns are per craft; the tooltip says how
 # many it makes and its figures per item.
-row = next(i for i in range(1, 10) if "Bronze Bar" in ev("VendorProfit.BestPanel.Row(%d).left:GetText()" % i))
-R2 = "VendorProfit.BestPanel.Row(%d)" % row
+row = next(i for i in range(1, 10) if "Bronze Bar" in ev("VendorProfit.BestPanel._test.Row(%d).left:GetText()" % i))
+R2 = "VendorProfit.BestPanel._test.Row(%d)" % row
 entry = ev(R2 + ".hit.entry")
 run(R2 + '.hit:GetScript("OnEnter")(' + R2 + '.hit)')
 lines_ = [(l.left, l.right) for l in ev("GameTooltip.lines").values()]
@@ -3470,8 +3467,8 @@ run("GameTooltip:Hide()")
 # Profit/hr counts every craft on the route: the cuirass's own cast, and the
 # smelting of the bars it's made from, as a share where a smelt makes 2.
 run('__stub.castTimes = { [2657] = 2000, [3304] = 2000, [2659] = 3000, [2670] = 5000 }; __stub.PricesChanged(); VendorProfit.BestPanel.Refresh()')
-row = next(i for i in range(1, 10) if "Cuirass" in ev("VendorProfit.BestPanel.Row(%d).left:GetText()" % i))
-E = "VendorProfit.BestPanel.Row(%d).hit.entry" % row
+row = next(i for i in range(1, 10) if "Cuirass" in ev("VendorProfit.BestPanel._test.Row(%d).left:GetText()" % i))
+E = "VendorProfit.BestPanel._test.Row(%d).hit.entry" % row
 CAST = {2657: 2, 3304: 2, 2659: 3, 2670: 5}
 def route_seconds(children, per_top):
     total, crafted = 0, 0
@@ -3489,22 +3486,22 @@ check("Profit/hr takes in the crafts below it on the route (smelting the bars): 
       and abs(ev(E + ".perHour") - ev(E + ".profit") * 3600 / (5 + below)) < 1e-6)
 run('__stub.castTimes[2659] = nil; __stub.PricesChanged(); VendorProfit.BestPanel.Refresh()')
 check("...and a dash if a craft on the route has no cast time, rather than leaving it out",
-      ev(E + ".perHour") is None and ev("VendorProfit.BestPanel.Row(%d).perHour:GetText()" % row) == ev("GRAY_FONT_COLOR:WrapTextInColorCode('-')"))
+      ev(E + ".perHour") is None and ev("VendorProfit.BestPanel._test.Row(%d).perHour:GetText()" % row) == ev("GRAY_FONT_COLOR:WrapTextInColorCode('-')"))
 run('__stub.castTimes = {}; __stub.PricesChanged(); VendorProfit.BestPanel.Refresh()')
-run('VendorProfit.BestPanel.SetFilter("prof:186", true)')
+run('VendorProfit.BestPanel._test.SetFilter("prof:186", true)')
 check("Mining unticked: Blacksmithing alone, named in the title", names() == ["|cffff8040Rough Bronze Cuirass|r"]
       and ev(B2 + ".heading:GetText()") == "Best Crafts: Blacksmithing")
-run('VendorProfit.BestPanel.Row(1).queue:Click()')
+run('VendorProfit.BestPanel._test.Row(1).queue:Click()')
 check("+ queues it with its profession closed", ev("VendorProfit.Order.Entries()[1].recipeID") == 2670
       and ev("VendorProfit.Order.Entries()[1].profession") == "Blacksmithing")
-run('VendorProfit.BestPanel.SetFilter("prof:164", true)')
+run('VendorProfit.BestPanel._test.SetFilter("prof:164", true)')
 check("nothing ticked: says it's the filters", names() == [] and "No recipes pass the filters." in ev(B2 + ".status:GetText()")
       and ev(B2 + ".heading:GetText()") == "Best Crafts" and not ev(B2 + ".scan:IsEnabled()"))
 check("live prices: a scan covers the professions it looked up", ev("VendorProfit.BestCrafts.LiveTime({ 164 })") is None)
 run, ev = client()
 run('VendorProfit.Panel.Show("best")')
 check("no profession opened yet: says to open each once", "Open each of your professions once"
-      in ev("VendorProfit.BestPanel.Frame().status:GetText()"))
+      in ev("VendorProfit.BestPanel._test.Frame().status:GetText()"))
 check("no errors listing saved professions", ev("#__stub.errors") == 0)
 
 # --- Best Crafts' Professions button: opens each profession in turn ---------------
@@ -3512,7 +3509,7 @@ run, ev = route_client()
 run('__stub.playerProfessions = { { name = "Blacksmithing", skillLine = 164 }, { name = "Herbalism", skillLine = 182 }, '
     '[5] = { name = "Cooking", skillLine = 185 } }')
 run('VendorProfit.Panel.Show("best")')
-PB = "VendorProfit.BestPanel.Frame().professions"
+PB = "VendorProfit.BestPanel._test.Frame().professions"
 OPEN = "VendorProfitOpenProfessionButton"
 COVERED = OPEN + " ~= nil and " + OPEN + ":IsShown()"
 PHOVER = '__stub.mouseFocus = %s; __stub.mouseFocus.__scripts.OnEnter(__stub.mouseFocus)' % PB
@@ -3522,7 +3519,7 @@ run('__stub.playerProfessions = { { name = "Blacksmithing", skillLine = 164 }, {
     '[5] = { name = "Cooking", skillLine = 185 } }; VendorProfit.Panel.Refresh()')
 check("a Professions button left of Scan, in the page's style",
       ev(PB + ".__text") == "Professions" and ev(PB + ":IsEnabled()")
-      and ev(PB + ".__point[1]") == "RIGHT" and ev(PB + ".__point[2] == VendorProfit.BestPanel.Frame().scan")
+      and ev(PB + ".__point[1]") == "RIGHT" and ev(PB + ".__point[2] == VendorProfit.BestPanel._test.Frame().scan")
       and ev(PB + ".__point[3]") == "LEFT" and ev(PB + ".__point[4]") == -4)
 check("...saying what it does: Blacksmithing first", "Opens Blacksmithing (1 of 3)" in ev(PB + ".tooltip") and not ev(COVERED))
 run(PHOVER)
@@ -3605,20 +3602,20 @@ waiting = lambda: ev("(function() local n = 0 for _, l in pairs(__stub.loadCallb
 # Only the rows in view (14, and one to spare either side) are filled in, so
 # only their items are asked for.
 check("names not sent yet: shown as placeholders, each item in view asked for once however often it redraws",
-      "item 20000" in ev("VendorProfit.BestPanel.Row(1).left:GetText()") and waiting() == 16)
+      "item 20000" in ev("VendorProfit.BestPanel._test.Row(1).left:GetText()") and waiting() == 16)
 ranks = ev("__ranks")
 run(";".join('__stub.LoadItem("item:%d")' % (20000 + i) for i in range(30)))
 check("a batch arriving doesn't redraw at once", ev("__ranks") == ranks)
 run('__stub.Advance(0.3)')
 check("...but once, a moment later, with the names", ev("__ranks") == ranks + 1
-      and "Thing" in ev("VendorProfit.BestPanel.Row(1).left:GetText()") and waiting() == 0)
+      and "Thing" in ev("VendorProfit.BestPanel._test.Row(1).left:GetText()") and waiting() == 0)
 check("no errors loading item names", ev("#__stub.errors") == 0)
 
 # --- Posting: the Post Queue and the Post step --------------------------------------
 # What the order crafts (and auctions that come back) queued to post; posted at
 # the lowest price listed, one click an item.
 P = "VendorProfit.Poster"
-POST = 'VendorProfit.ProductionPage.RowButton("Post")'
+POST = 'VendorProfit.ProductionPage._test.RowButton("Post")'
 check("prices with nothing listed: x + min(x, x^0.7) gold, cut to the gold (1g->2g, 3g->5g, 10g->15g, 30g->40g)",
       [ev("%s.Guess(%d)" % (P, g * 10000)) // 10000 for g in (1, 3, 10, 30)] == [2, 5, 15, 40]
       and ev("%s.Guess(1000)" % P) == 2000 and ev("%s.Guess(1000000)" % P) == 1250000)
@@ -3647,29 +3644,29 @@ run('''
     __stub.PutInBags(0, 4, 50003, 1)
 ''')
 run('VendorProfit.Order.Crafted(60001); VendorProfit.Order.Crafted(60002); VendorProfit.Order.Crafted(60002); VendorProfit.Order.Crafted(60003)')
-queue = lambda: [(e.itemID, e.count) for e in ev("VendorProfitCharDB.postQueue").values()]
+queue = lambda: [(e.itemID, e.count) for e in ev("VendorProfit.Poster._test.Queue()").values()]
 check("crafted by the order: queued to post, as many as made, in order; the one queued from the Vendor tab isn't",
       queue() == [(50001, 200), (50002, 2)])
 run('VendorProfit.Panel.Show("shopping")')
 check("the order done, its items still to post: the Post Queue, and To do with just Post",
       ev("VendorProfit.Order.IsEmpty()") and "Post Queue" in headings(ev) and "1. Post | |cff8080802 items|r" in headings(ev)
       and section(ev, "Post Queue") == ["|Ticon50001:0|t Test Shells x200 |cff808080(250 in bags)|r", "|Ticon50002:0|t Test Sword x2"])
-ROW = lambda text: 'VendorProfit.ProductionPage.FindRow("%s")' % text
+ROW = lambda text: 'VendorProfit.ProductionPage._test.FindRow("%s")' % text
 icon = lambda text, n: ROW(text) + ".icons[%d]" % n   # 1 = x, 2 = +, 3 = -
 run(icon("Test Shells", 2) + ':Click()')
 check("+ posts one more, up to what's in your bags", queue()[0] == (50001, 201))
 run('__stub.shift = true; ' + icon("Test Shells", 2) + ':Click(); __stub.shift = false')
-run('for i = 1, 20 do local r = VendorProfit.ProductionPage.FindRow("Test Shells"); if r.icons[2]:IsEnabled() then __stub.shift = true; r.icons[2]:Click(); __stub.shift = false end end')
+run('for i = 1, 20 do local r = VendorProfit.ProductionPage._test.FindRow("Test Shells"); if r.icons[2]:IsEnabled() then __stub.shift = true; r.icons[2]:Click(); __stub.shift = false end end')
 check("...never more than you have", queue()[0] == (50001, 250) and not ev(icon("Test Shells", 2) + ":IsEnabled()"))
 run('__stub.shift = true; ' + icon("Test Shells", 3) + ':Click(); __stub.shift = false')
 check("- (five with Shift) posts fewer", queue()[0] == (50001, 245))
 run(icon("Test Sword", 3) + ':Click()')
 check("...never fewer than one: x takes it off", queue()[1] == (50002, 1) and not ev(icon("Test Sword", 3) + ":IsEnabled()"))
 run(icon("Test Sword", 2) + ':Click()')
-run('local r = VendorProfit.ProductionPage.FindRow("Test Shells"); for i = 1, 45 do VendorProfit.Poster.SetCount(50001, 200) end')
+run('local r = VendorProfit.ProductionPage._test.FindRow("Test Shells"); for i = 1, 45 do VendorProfit.Poster.SetCount(50001, 200) end')
 check("auction house closed: Post says to open it", ev(POST + ".__text") == "Open AH" and not ev(POST + ":IsEnabled()"))
 check("just a Post step, nothing priced yet: no box, with nothing to put in it",
-      ev("VendorProfit.ProductionPage.TodoScroll() == nil or not (VendorProfit.ProductionPage.TodoScroll():IsShown() or VendorProfit.ProductionPage.TodoScroll().back:IsShown())"))
+      ev("VendorProfit.ProductionPage._test.TodoScroll() == nil or not (VendorProfit.ProductionPage._test.TodoScroll():IsShown() or VendorProfit.ProductionPage._test.TodoScroll().back:IsShown())"))
 # Shells: 3 at 40c (bait), then 100c; the sword: 2 auctions at 5g.
 run('''
     __stub.ah.listings[50001] = { { unitPrice = 40, quantity = 3 }, { unitPrice = 100, quantity = 600 }, { unitPrice = 105, quantity = 200 } }
@@ -3687,7 +3684,7 @@ check("priced: the 3 at 40c passed over as bait; matching 1s; the queued 200, no
 check("...and the cheapest prices found listed in To do's box, the bait marked", section(ev, "Listed now: Test Shells")[:3] == [
       ev("VendorProfit.FormatMoney(40)") + " | x3 |cff808080(skipped)|r",
       ev("VendorProfit.FormatMoney(100)") + " | x600", ev("VendorProfit.FormatMoney(105)") + " | x200"])
-check("no Skip any more: the Post Queue's x keeps an item", ev('VendorProfit.ProductionPage.FindButton("Skip")') is None)
+check("no Skip any more: the Post Queue's x keeps an item", ev('VendorProfit.ProductionPage._test.FindButton("Skip")') is None)
 run(POST + ':Click()')
 posts = lambda: [(p.kind, p.itemID, p.duration, p.quantity, p.price) for p in ev("__stub.ah.posts").values()]
 check("Post: the queued 200 in one post, the shortest duration, at that price", posts() == [("commodity", 50001, 1, 200, 100)]
@@ -3707,9 +3704,7 @@ check("everything posted: the Post step goes, the Post Queue stays, saying what 
 run('''
     __stub.items["item:50004"] = { name = "Pricey Gem", cached = true, sellPrice = 1 }
     __stub.PutInBags(0, 5, 50004, 2)
-    VendorProfitCharDB.history = VendorProfitCharDB.history or {}
-    VendorProfitCharDB.history.stock = VendorProfitCharDB.history.stock or {}
-    VendorProfitCharDB.history.stock[50004] = { { n = 2, cost = 10000, bought = 10000, crafted = true, time = time() } }
+    VendorProfit.History._test.SetStock(50004, { { n = 2, cost = 10000, bought = 10000, crafted = true, time = time() } })
     __stub.ah.listings[50004] = { { unitPrice = 9000, quantity = 30 } }
     VendorProfit.Poster.Crafted(50004, 2)
 ''')
@@ -3756,7 +3751,7 @@ check("expired and cancelled auctions taken from the mail: queued to post again,
 # an item to each attachment slot, each slot taken by itself (the game's Open
 # All takes slot after slot): every slot counts, not just the first.
 run('''
-    VendorProfitCharDB.postQueue = {}
+    VendorProfit.Poster._test.SetQueue({})
     __stub.items["item:18631"] = { name = "Truesilver Transformer", cached = true, sellPrice = 1 }
     __stub.items["item:10548"] = { name = "Sniper Scope", cached = true, sellPrice = 1 }
     __stub.items["item:279989"] = { name = "Anarchist's Workbench", cached = true, sellPrice = 1 }
@@ -3781,7 +3776,7 @@ check("several attachments in one returned mail, taken slot by slot or all at on
 
 # No answer: asked again after 3 seconds, then gives up for a click.
 run('''
-    VendorProfitCharDB.postQueue = {}
+    VendorProfit.Poster._test.SetQueue({})
     __stub.items["item:50007"] = { name = "Quiet Thing", cached = true, sellPrice = 1 }
     __stub.PutInBags(0, 8, 50007, 5)
     VendorProfit.Poster.Crafted(50007, 5)
@@ -3804,7 +3799,7 @@ check("auction house closed: what's left stays queued", queue() == [(50007, 5)] 
 # A slow post: a multisell of things that don't stack posts one auction at a
 # time, and can take longer than the 15 seconds a post is given to answer.
 run('''
-    VendorProfitCharDB.postQueue = {}
+    VendorProfit.Poster._test.SetQueue({})
     __stub.items["item:50012"] = { name = "Slow Sword", cached = true, sellPrice = 1 }
     __stub.PutInBags(0, 9, 50012, 5)
     __stub.ah.nonCommodity[50012] = true
@@ -3855,7 +3850,7 @@ run2, ev2 = client('VendorProfitCharDB = { toPost = { [50011] = true } }; __stub
 # Durations: posted longer by hand (Sell tab, Auctionator), the Post step
 # posts it the same way; posted at the default again, it forgets.
 run('''
-    VendorProfitCharDB.postQueue = {}
+    VendorProfit.Poster._test.SetQueue({})
     __stub.items["item:50030"] = { name = "Long Helm", cached = true, sellPrice = 1 }
     __stub.PutInBags(0, 11, 50030, 3)
     __stub.ah.nonCommodity[50030] = true
@@ -3904,8 +3899,8 @@ check("...each saying what it's for and when it fills", all(section(ev, name) ==
       ("Profit", "EMPTY_PROFIT"), ("Crafting Queue", "EMPTY_QUEUED"), ("Post Queue", "EMPTY_POST_QUEUE"),
       ("To do", "EMPTY_TODO"), ("Already in your bags", "EMPTY_BAGS")]))
 check("...no Scan with nothing to scan, no box under To do with no steps", ev(SCAN) is None
-      and ev("VendorProfit.ProductionPage.TodoScroll() == nil or not VendorProfit.ProductionPage.TodoScroll():IsShown()"))
-row = 'VendorProfit.ProductionPage.FindRow("Post Queue")'
+      and ev("VendorProfit.ProductionPage._test.TodoScroll() == nil or not VendorProfit.ProductionPage._test.TodoScroll():IsShown()"))
+row = 'VendorProfit.ProductionPage._test.FindRow("Post Queue")'
 run(row + '.hit:GetScript("OnMouseUp")(' + row + '.hit, "LeftButton")')
 check("folded: nothing under it, saying it holds 0", section(ev, "Post Queue (0)") == [])
 run(row + '.hit:GetScript("OnMouseUp")(' + row + '.hit, "LeftButton")')
@@ -3915,9 +3910,9 @@ check("no errors with nothing queued", ev("#__stub.errors") == 0)
 # Queued items that leave your bags some other way come off the queue, so they
 # don't turn up to post the next time you have some as a reagent.
 run, ev = client()
-queue = lambda: [(e.itemID, e.count) for e in ev("VendorProfitCharDB.postQueue or {}").values()]
+queue = lambda: [(e.itemID, e.count) for e in ev("VendorProfit.Poster._test.Queue()").values()]
 run('''
-    VendorProfitCharDB.postQueue = { { itemID = 50040, count = 200 }, { itemID = 50041, count = 5 }, { itemID = 50042, count = 1000 } }
+    VendorProfit.Poster._test.SetQueue({ { itemID = 50040, count = 200 }, { itemID = 50041, count = 5 }, { itemID = 50042, count = 1000 } })
     __stub.bags[50040] = 200; __stub.bags[50041] = 5; __stub.bags[50042] = 0
     __stub.Fire("PLAYER_ENTERING_WORLD")
 ''')
@@ -3960,7 +3955,7 @@ def turnin_client(level, faction="Alliance"):
     return run, ev
 def turnin_row(ev):
     for i in range(1, 6):
-        r = "VendorProfit.BestPanel.Row(%d)" % i
+        r = "VendorProfit.BestPanel._test.Row(%d)" % i
         if ev(r + " and " + r + ".entry and " + r + ".entry.recipe.item") == ARROWS:
             return r
 run, ev = turnin_client(51)
@@ -3993,30 +3988,30 @@ check("To do: Buy, Craft (the shells, 1 recipe), then Hand in",
 check("...under the step what to bring and to whom; in the box, like a craft, what it makes, where and how many times; no button",
       has_line(ev, "Thorium Shells x200", "Artilleryman Sheldonore, Ironforge")
       and section(ev, "Hand in") == ["|Ticon18042:0|t Thorium Headed Arrow x200 | |cff808080Ironforge, 1 time|r"]
-      and ev('VendorProfit.ProductionPage.RowButton("Hand in")') is None)
+      and ev('VendorProfit.ProductionPage._test.RowButton("Hand in")') is None)
 check("a long right side cuts the left short instead of running under it", ev('''(function()
-    local row = VendorProfit.ProductionPage.FindRow("Thorium Shells x200", "Artilleryman")
+    local row = VendorProfit.ProductionPage._test.FindRow("Thorium Shells x200", "Artilleryman")
     return row.left:GetWidth() + row.right:GetStringWidth() <= 380 - 2 * 16 and row.left:GetWidth() < 380 * 0.55
 end)()'''))
 # Crafting the shells: a step on the way, not posted.
 run('__stub.bags[12359] = 2; __stub.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 19800); __stub.bags[12359] = 0; __stub.bags[15997] = 200')
 check("crafting the shells on the way: not queued to post (only the order's arrows are)",
-      len(ev("VendorProfitCharDB.postQueue or {}")) == 0 and ev("VendorProfitCharDB.history.stock[15997][1].n") == 200)
-shell_cost = ev("VendorProfitCharDB.history.stock[15997][1].cost")
+      len(ev("VendorProfit.Poster._test.Queue()")) == 0 and ev("VendorProfit.History._test.Stock(15997)[1].n") == 200)
+shell_cost = ev("VendorProfit.History._test.Stock(15997)[1].cost")
 run('__stub.bags[15997] = 0; __stub.bags[18042] = 200; __stub.Fire("QUEST_TURNED_IN", 7342, 0, 0)')
 check("handing in (the quest's ID): the order counts down, the 200 arrows queued to post",
-      ev("VendorProfit.Order.IsEmpty()") and [(e.itemID, e.count) for e in ev("VendorProfitCharDB.postQueue").values()] == [(ARROWS, 200)])
-check("...and the shells' cost passed on to the arrows, as a craft's", ev("VendorProfitCharDB.history.stock[15997]") is None
-      or len(ev("VendorProfitCharDB.history.stock[15997]")) == 0)
-check("...each arrow costing what a shell did", abs(ev("VendorProfitCharDB.history.stock[18042][1].cost") - shell_cost) < 1e-9
-      and ev("VendorProfitCharDB.history.stock[18042][1].n") == 200)
+      ev("VendorProfit.Order.IsEmpty()") and [(e.itemID, e.count) for e in ev("VendorProfit.Poster._test.Queue()").values()] == [(ARROWS, 200)])
+check("...and the shells' cost passed on to the arrows, as a craft's", ev("VendorProfit.History._test.Stock(15997)") is None
+      or len(ev("VendorProfit.History._test.Stock(15997)")) == 0)
+check("...each arrow costing what a shell did", abs(ev("VendorProfit.History._test.Stock(18042)[1].cost") - shell_cost) < 1e-9
+      and ev("VendorProfit.History._test.Stock(18042)[1].n") == 200)
 # Handed in without queuing the arrows: shells waiting to post become arrows.
-run('VendorProfitCharDB.postQueue = { { itemID = 15997, count = 300 } }; __stub.Fire("QUEST_TURNED_IN", 7342, 0, 0)')
+run('VendorProfit.Poster._test.SetQueue({ { itemID = 15997, count = 300 } }); __stub.Fire("QUEST_TURNED_IN", 7342, 0, 0)')
 check("handed in without queuing it: the shells waiting to post swapped for arrows",
-      [(e.itemID, e.count) for e in ev("VendorProfitCharDB.postQueue").values()] == [(SHELLS, 100), (ARROWS, 200)])
+      [(e.itemID, e.count) for e in ev("VendorProfit.Poster._test.Queue()").values()] == [(SHELLS, 100), (ARROWS, 200)])
 run('__stub.Fire("QUEST_TURNED_IN", 12345, 0, 0)')
-check("another quest: nothing", [(e.itemID, e.count) for e in ev("VendorProfitCharDB.postQueue").values()] == [(SHELLS, 100), (ARROWS, 200)])
-run('VendorProfitCharDB.postQueue = {}; VendorProfit.Panel.Show("best")')
+check("another quest: nothing", [(e.itemID, e.count) for e in ev("VendorProfit.Poster._test.Queue()").values()] == [(SHELLS, 100), (ARROWS, 200)])
+run('VendorProfit.Poster._test.SetQueue({}); VendorProfit.Panel.Show("best")')
 run('__stub.selectedRecipe = nil; ' + R + '.hit:GetScript("OnMouseUp")(' + R + '.hit, "LeftButton")')
 check("clicking its name shows nothing in the professions window", ev("__stub.selectedRecipe") is None)
 run(R + '.hit:GetScript("OnEnter")(' + R + '.hit)')
@@ -4025,12 +4020,12 @@ check("hovering: where to hand them in, and what crafting the shells makes for t
       tip[1] == "Turn-ins" and "Hand in 200 Thorium Shells to Artilleryman Sheldonore, Ironforge." in tip
       and "Thorium Shells: " + ev("VendorProfit.FormatMoney(370)") + " profit per 200" in tip)
 run("GameTooltip:Hide()")
-run('VendorProfit.BestPanel.Frame().modes.exact:Click()')
+run('VendorProfit.BestPanel._test.Frame().modes.exact:Click()')
 R = turnin_row(ev)
 check("Exact: the 200 shells bought (6s), and no Profit/hr: nothing's cast",
       ev(R + ".entry.cost") == 600 and ev(R + ".entry.profit") == 350 and ev(R + ".entry.perHour") is None
       and ev(R + ".perHour:GetText()") == ev("GRAY_FONT_COLOR:WrapTextInColorCode('-')"))
-run('VendorProfit.BestPanel.SetFilter("prof:turnins", true)')
+run('VendorProfit.BestPanel._test.SetFilter("prof:turnins", true)')
 check("Turn-ins unticked in the Filter menu: hidden", turnin_row(ev) is None)
 run, ev = turnin_client(52, "Horde")
 check("Horde: Orgrimmar's turn-in needs level 60", turnin_row(ev) is None)
@@ -4130,13 +4125,13 @@ check("before the first point: counts at its first value",
 old = 1800000000 // 60 - 100 * 24 * 60
 old = old - old % 60
 seeded = ";".join("%d:%d" % (old + 10 * i, 100 + i) for i in range(18)) + ";%d:5000;%d:6000" % (MIN0 - 30, MIN0 - 20)
-run('VendorProfitDB.gold["%s"].log = "%s"; %s.Reload(); __stub.money = 6000; __stub.Fire("PLAYER_LOGIN")' % (KEY, seeded, G))
+run('VendorProfitDB.gold["%s"].log = "%s"; %s._test.Reload(); __stub.money = 6000; __stub.Fire("PLAYER_LOGIN")' % (KEY, seeded, G))
 run('__stub.Fire("PLAYER_LOGOUT")')
 check("older than 90 days: thinned to each hour's lowest, highest and last; recent points kept",
       ev('VendorProfitDB.gold["%s"].log' % KEY) == "%d:100;%d:105;%d:106;%d:111;%d:112;%d:117;%d:5000;%d:6000"
       % (old, old + 50, old + 60, old + 110, old + 120, old + 170, MIN0 - 30, MIN0 - 20))
 dip = "%d:100;%d:900;%d:50;%d:300" % (old, old + 10, old + 20, old + 30)
-run('VendorProfitDB.gold["%s"].log = "%s;%d:6000"; %s.Reload(); __stub.Fire("PLAYER_LOGIN"); __stub.Fire("PLAYER_LOGOUT")'
+run('VendorProfitDB.gold["%s"].log = "%s;%d:6000"; %s._test.Reload(); __stub.Fire("PLAYER_LOGIN"); __stub.Fire("PLAYER_LOGOUT")'
     % (KEY, dip, MIN0 - 20, G))
 check("...a peak and a dip inside one old hour are kept", ev('VendorProfitDB.gold["%s"].log' % KEY)
       == "%d:900;%d:50;%d:300;%d:6000" % (old + 10, old + 20, old + 30, MIN0 - 20))
@@ -4165,7 +4160,7 @@ check("new, and the realm never comes: recorded anyway, with no realm",
       and ev8('%s.ValueAt("Josten-", __stub.clock)' % G) == 1000000)
 run8('__stub.money = 1500000; __stub.Fire("PLAYER_MONEY")')
 check("...and every change after", ev8('%s.ValueAt("Josten-", __stub.clock)' % G) == 1500000)
-run8('__stub.Fire("PLAYER_LOGOUT"); %s.Reload(); __stub.realm = "Blackwolf"; __stub.Fire("PLAYER_LOGIN")' % G)
+run8('__stub.Fire("PLAYER_LOGOUT"); %s._test.Reload(); __stub.realm = "Blackwolf"; __stub.Fire("PLAYER_LOGIN")' % G)
 check("...folded into the character's own once the realm comes", [c.key for c in ev8('%s.Characters()' % G).values()] == [KEY]
       and ev8('%s.ValueAt("%s", __stub.clock)' % (G, KEY)) == 1500000)
 # The realm from the game's other ways when GetRealmName has none.
@@ -4205,29 +4200,29 @@ check("totals add the characters up", ev('%s.Total(%s.Shown(), __stub.clock)' % 
       and ev('%s.Total(%s.Shown(), __stub.clock - 8 * 86400)' % (G, G)) == 170000)
 
 run('SlashCmdList.VENDORPROFIT("gold")')
-GF = GP + ".Frame()"
+GF = GP + "._test.Frame()"
 check("/vprofit gold opens the Gold tab", ev("VendorProfit.Panel.ActiveTab()") == "gold" and ev("VendorProfit.Panel.IsShown()"))
 check("its heading", ev(GF + ".heading:GetText()") == "Gold")
 check("total and the last 7 days' change, across the characters",
       ev(GF + ".total:GetText()") == "Gold: |cffffffff28g|r across 2 characters. Last 7 days: +|cffffffff11g|r.")
-graph = GP + ".Graph()"
+graph = GP + "._test.Graph()"
 check("all time: from the first point to now", ev(graph + ".start") == (MIN0 - 20 * 24 * 60) * 60
       and ev(graph + ".finish") == 1800000000)
-check("drawn as one line through the samples", len(ev(GP + ".Segments()")) == ev("#" + graph + ".values") - 1
+check("drawn as one line through the samples", len(ev(GP + "._test.Segments()")) == ev("#" + graph + ".values") - 1
       and ev("#" + graph + ".values") == 100)
 # 100 points, evenly spaced from the start to now.
 point_times = list(ev(graph + ".times").values())
 gaps = [b - a for a, b in zip(point_times, point_times[1:])]
 check("100 points, evenly spaced, the last at now", len(point_times) == 100
       and max(gaps) - min(gaps) < 1e-6 and point_times[-1] == 1800000000)
-check("green: ends higher than it starts", ev(GP + ".Segments()[1].__vertexColor[2]") == 1)
-check("a soft, thin line, our own texture, not snapped to pixels", ev(GP + ".Segments()[1].__thickness") == 2.5
-      and ev(GP + ".Segments()[1].__snap") == False and ev(GP + ".Segments()[1].__snapBias") == 0
-      and ev(GP + ".Segments()[1].__texture") == "Interface\\AddOns\\VendorProfit\\Media\\GraphLine.png"
+check("green: ends higher than it starts", ev(GP + "._test.Segments()[1].__vertexColor[2]") == 1)
+check("a soft, thin line, our own texture, not snapped to pixels", ev(GP + "._test.Segments()[1].__thickness") == 2.5
+      and ev(GP + "._test.Segments()[1].__snap") == False and ev(GP + "._test.Segments()[1].__snapBias") == 0
+      and ev(GP + "._test.Segments()[1].__texture") == "Interface\\AddOns\\VendorProfit\\Media\\GraphLine.png"
       and (ADDON / "Media" / "GraphLine.png").exists() and (ADDON / "Media" / "GraphDot.png").exists())
-check("gold labels down the side, round amounts", list(ev(GP + ".YLabels()").values())[:2] == ["10g", "15g"])
-check("dates along the bottom", len(ev(GP + ".XLabels()")) >= 2
-      and all(re.match(r"^\d\d/\d\d$", t) for t in ev(GP + ".XLabels()").values()))
+check("gold labels down the side, round amounts", list(ev(GP + "._test.YLabels()").values())[:2] == ["10g", "15g"])
+check("dates along the bottom", len(ev(GP + "._test.XLabels()")) >= 2
+      and all(re.match(r"^\d\d/\d\d$", t) for t in ev(GP + "._test.XLabels()").values()))
 check("the hint under the graph", "Drag across the graph" in ev(GF + ".help:GetText()"))
 
 # Peaks and dips between two buckets still show: a 2-minute spike to 90g and
@@ -4247,9 +4242,9 @@ check("...the faint band behind it still reaches the spike and the dip",
 spike_band = [b for b in bands if b["from"] <= (MIN0 - 5 * 24 * 60 + 7) * 60 <= b["to"]][0]
 check("...in the bucket where it happened", spike_band["high"] == 900000)
 check("...drawn: a piece only where the gold moved, under the line, in the line's color",
-      len(ev5(GP + ".BandPieces()")) == sum(1 for b in bands if b["high"] > b["low"])
-      and ev5(GP + ".BandPieces()[1].__vertexColor[4]") == 0.18
-      and ev5(GP + ".BandPieces()[1].__vertexColor[2]") == ev5(GP + ".Segments()[1].__vertexColor[2]"))
+      len(ev5(GP + "._test.BandPieces()")) == sum(1 for b in bands if b["high"] > b["low"])
+      and ev5(GP + "._test.BandPieces()[1].__vertexColor[4]") == 0.18
+      and ev5(GP + "._test.BandPieces()[1].__vertexColor[2]") == ev5(GP + "._test.Segments()[1].__vertexColor[2]"))
 check("...and the gold axis reaches them", ev5(graph + ".high") >= 900000 and ev5(graph + ".low") <= 20000)
 check("the line ends at the gold now", spiky_values[-1] == 100000)
 
@@ -4263,7 +4258,7 @@ items[3].toggle()
 check("last 7 days: starts a week ago, saved per character", ev(graph + ".start") == 1800000000 - 7 * DAY
       and ev("VendorProfitCharDB.goldRange") == "d7" and ev(GF + ".range:GetText()") == "Last 7 days")
 run(GP + '.SetRange("d1")')
-check("last 24 hours: times along the bottom", all(re.match(r"^\d\d:\d\d$", t) for t in ev(GP + ".XLabels()").values()))
+check("last 24 hours: times along the bottom", all(re.match(r"^\d\d:\d\d$", t) for t in ev(GP + "._test.XLabels()").values()))
 run(GP + '.SetRange("y1")')
 check("a range never starts before the first point", ev(graph + ".start") == (MIN0 - 20 * 24 * 60) * 60)
 run(GP + '.SetRange("all")')
@@ -4284,11 +4279,11 @@ check("...saved for the account", ev('VendorProfitDB.goldHidden["Slysten-Blackwo
 check("...and the X lights up", ev(GF + ".charactersReset:IsEnabled()"))
 items[1].toggle()
 check("nothing ticked: says so instead of a flat line", ev(GF + ".empty:IsShown()")
-      and "No characters selected" in ev(GF + ".empty:GetText()") and ev(GF + ".empty.__parent == " + GF + ".plot") and len(ev(GP + ".Segments()")) == 0
+      and "No characters selected" in ev(GF + ".empty:GetText()") and ev(GF + ".empty.__parent == " + GF + ".plot") and len(ev(GP + "._test.Segments()")) == 0
       and ev(GF + ".total:GetText()") == "")
 run(GF + '.charactersReset:Click()')
 check("the X shows everyone again", ev(GF + ".characters:GetText()") == "Characters"
-      and ev('VendorProfitDB.goldHidden') is None and len(ev(GP + ".Segments()")) > 60)
+      and ev('VendorProfitDB.goldHidden') is None and len(ev(GP + "._test.Segments()")) > 60)
 
 # Realms: the realm only shows when there's more than one.
 run('__stub.Advance(1); VendorProfitDB.gold["Kasten-Other"] = { name = "Kasten", realm = "Other", log = "%d:5" }; %s.ShowAll()' % (MIN0 - 5, G))
@@ -4306,13 +4301,13 @@ check("hover: the gold then at the top of the guide line, no tooltip",
       and ev(GF + ".value.__point[1]") == "BOTTOM" and not ev("GameTooltip.shown"))
 check("...its time beside the title", re.match(r"^\w\w\w \d\d, \d\d:\d\d$", ev(GF + ".when:GetText()")))
 check("...with the guide line and dot", ev(GF + ".guide:IsShown()") and ev(GF + ".dot:IsShown()"))
-check("...and the line gold", ev(GP + ".Segments()[1].__vertexColor[1]") == 1
-      and ev(GP + ".Segments()[1].__vertexColor[2]") == 0.82)
+check("...and the line gold", ev(GP + "._test.Segments()[1].__vertexColor[1]") == 1
+      and ev(GP + "._test.Segments()[1].__vertexColor[2]") == 0.82)
 check("...the amount kept over the graph at its right edge", ev(GF + ".value.__point[4]") < 432)
 run(PLOT + ':GetScript("OnLeave")(' + PLOT + ')')
 check("leaving the graph hides it all, and the line's green again", not ev(GF + ".guide:IsShown()")
       and not ev(GF + ".value:IsShown()") and ev(GF + ".when:GetText()") == ""
-      and ev(GP + ".Segments()[1].__vertexColor[2]") == 1)
+      and ev(GP + "._test.Segments()[1].__vertexColor[2]") == 1)
 
 # Hovered when the page hides (the game may not say the mouse left): shown
 # again, it's not hovered.
@@ -4320,14 +4315,14 @@ run(PLOT + ':GetScript("OnEnter")(' + PLOT + ')')
 run(GF + ':GetScript("OnShow")(' + GF + ')')
 check("reopened while hovered: the hover is gone and the line's green",
       not ev(GF + ".guide:IsShown()") and ev(PLOT + ':GetScript("OnUpdate")') is None
-      and ev(GP + ".Segments()[1].__vertexColor[2]") == 1)
+      and ev(GP + "._test.Segments()[1].__vertexColor[2]") == 1)
 
 # The window refreshes on every bag and gold change: the graph is only
 # drawn again when something it shows changed.
-run('__seg = %s.Segments()[1].__start; __stub.Fire("BAG_UPDATE_DELAYED"); VendorProfit.Panel.Refresh()' % GP)
-check("a refresh that changes nothing doesn't redraw", ev('%s.Segments()[1].__start == __seg' % GP))
+run('__seg = %s._test.Segments()[1].__start; __stub.Fire("BAG_UPDATE_DELAYED"); VendorProfit.Panel.Refresh()' % GP)
+check("a refresh that changes nothing doesn't redraw", ev('%s._test.Segments()[1].__start == __seg' % GP))
 run('__stub.clock = __stub.clock + 60; VendorProfit.Panel.Refresh()')
-check("...a minute later it does (the graph runs to now)", ev('%s.Segments()[1].__start ~= __seg' % GP))
+check("...a minute later it does (the graph runs to now)", ev('%s._test.Segments()[1].__start ~= __seg' % GP))
 run('__stub.clock = __stub.clock - 60; VendorProfit.Panel.Refresh()')
 
 # Drag to zoom; right-click zooms out.
@@ -4335,25 +4330,25 @@ run('__stub.cursorX = 100 + 216; ' + PLOT + ':GetScript("OnMouseDown")(' + PLOT 
 run('__stub.cursorX = 100 + 324; ' + PLOT + ':GetScript("OnMouseUp")(' + PLOT + ', "LeftButton")')
 start = (MIN0 - 20 * 24 * 60) * 60
 span = 1800000000 - start
-check("dragging across zooms into that stretch", ev(GP + ".Zoom()") is not None
+check("dragging across zooms into that stretch", ev(GP + "._test.Zoom()") is not None
       and abs(ev(graph + ".start") - (start + span / 2)) < 1 and abs(ev(graph + ".finish") - (start + span * 3 / 4)) < 1)
 check("...and the hint says how to zoom out", "Right-click" in ev(GF + ".help:GetText()") and "Zoomed" in ev(GF + ".help:GetText()"))
 run(PLOT + ':GetScript("OnMouseUp")(' + PLOT + ', "RightButton")')
-check("right-click zooms back out", ev(GP + ".Zoom()") is None and ev(graph + ".start") == start)
+check("right-click zooms back out", ev(GP + "._test.Zoom()") is None and ev(graph + ".start") == start)
 run('__stub.cursorX = 100 + 216; ' + PLOT + ':GetScript("OnMouseDown")(' + PLOT + ', "LeftButton")')
 run('__stub.cursorX = 100 + 218; ' + PLOT + ':GetScript("OnMouseUp")(' + PLOT + ', "LeftButton")')
-check("a click isn't a zoom", ev(GP + ".Zoom()") is None)
+check("a click isn't a zoom", ev(GP + "._test.Zoom()") is None)
 run('__stub.cursorX = 100 + 428; ' + PLOT + ':GetScript("OnMouseDown")(' + PLOT + ', "LeftButton")')
 run('__stub.cursorX = 100 + 432; ' + PLOT + ':GetScript("OnMouseUp")(' + PLOT + ', "LeftButton")')
 run('__stub.cursorX = 100 + 100; ' + PLOT + ':GetScript("OnMouseDown")(' + PLOT + ', "LeftButton")')
 run('__stub.cursorX = 100 + 104; ' + PLOT + ':GetScript("OnMouseUp")(' + PLOT + ', "LeftButton")')
 check("zoomed in to minutes: at least 10 minutes shown, still labeled",
-      abs(ev(graph + ".finish - " + graph + ".start") - 600) < 1 and len(ev(GP + ".XLabels()")) >= 1)
+      abs(ev(graph + ".finish - " + graph + ".start") - 600) < 1 and len(ev(GP + "._test.XLabels()")) >= 1)
 run(PLOT + ':GetScript("OnMouseUp")(' + PLOT + ', "RightButton")')
 
 # Gold going down draws red; a new change redraws.
 run('__stub.clock = __stub.clock + 120; __stub.money = 10000; __stub.Fire("PLAYER_MONEY")')
-check("red: ends lower than it starts", ev(GP + ".Segments()[1].__vertexColor[1]") == 1 and ev(GP + ".Segments()[1].__vertexColor[2]") < 1)
+check("red: ends lower than it starts", ev(GP + "._test.Segments()[1].__vertexColor[1]") == 1 and ev(GP + "._test.Segments()[1].__vertexColor[2]") < 1)
 check("...and the totals follow the change", ev(GF + ".total:GetText()").startswith("Gold: |cffffffff4g|r"))
 
 check("no errors from the graph", ev("#__stub.errors") == 0)
@@ -4361,7 +4356,7 @@ check("no errors from the graph", ev("#__stub.errors") == 0)
 # A gold axis starting at nothing reads 0g, not 0c.
 run, ev = client(CLOCK + '__stub.money = 200000; VendorProfitDB = { gold = { ["Josten-Blackwolf"] = { name = "Josten", realm = "Blackwolf", log = "%d:0" } } }' % (MIN0 - 100))
 run('VendorProfit.Panel.Show("gold")')
-check("the zero line reads 0g on a gold axis", list(ev(GP + ".YLabels()").values())[0] == "0g")
+check("the zero line reads 0g on a gold axis", list(ev(GP + "._test.YLabels()").values())[0] == "0g")
 
 # Escape closes it, as the game's own windows close, in combat too.
 run('VendorProfit.Panel.Show("gold")')
@@ -4379,8 +4374,8 @@ run('__stub.inCombat = false')
 # One point just now still draws a line.
 run, ev = client(CLOCK)
 run('VendorProfit.Panel.Show("gold")')
-check("a single point: a flat line over the last hour", len(ev(GP + ".Segments()")) >= 30
-      and ev(GP + ".Graph().finish - " + GP + ".Graph().start") == 3600)
+check("a single point: a flat line over the last hour", len(ev(GP + "._test.Segments()")) >= 30
+      and ev(GP + "._test.Graph().finish - " + GP + "._test.Graph().start") == 3600)
 check("no errors from Gold", ev("#__stub.errors") == 0)
 
 # --- Architecture (docs/architecture.md) ---------------------------------------
@@ -4481,6 +4476,20 @@ stray = sorted(g for g in ADDED_GLOBALS if g not in ("VendorProfitDB", "VendorPr
                and not re.match(r"^SLASH_VENDORPROFIT\d$", g) and not re.match(r"^VendorProfit\w+(Button|Frame|Panel)$", g))
 check("its only globals are saved variables, the slash command and named frames" + (" (%s)" % ", ".join(stray) if stray else ""),
       not stray)
+
+# Test-only helpers live under Module._test (rule 7): the addon itself never
+# reaches them, and none is left behind that no test uses.
+helpers, misuse = set(), []
+for name in FILES:
+    code = re.sub(r"--[^\n]*", "", (ADDON / name).read_text())
+    helpers |= set(re.findall(r"^function\s+(\w+\._test\.\w+)\s*\(", code, re.M))
+    rest = re.sub(r"^\w+\._test = \{\}$|^function\s+\w+\._test\.\w+\s*\(", "", code, flags=re.M)
+    misuse += ["%s:%d" % (name, rest.count("\n", 0, m.start()) + 1) for m in re.finditer(r"\b_test\b", rest)]
+check("the addon never uses its test-only helpers" + (" (%s)" % ", ".join(misuse) if misuse else ""), not misuse)
+tests = pathlib.Path(__file__).read_text()
+unused = sorted(h for h in helpers if not re.search(r"\b%s\." % re.escape(h.split(".")[0]) + r"_test\.%s\b" % h.split(".")[2], tests)
+                and not re.search(r'\+ "\._test\.%s\b|%%s\._test\.%s\b' % (h.split(".")[2], h.split(".")[2]), tests))
+check("every test-only helper is used by a test" + (" (unused: %s)" % ", ".join(unused) if unused else ""), not unused)
 
 # The events bus.
 run, ev = client()

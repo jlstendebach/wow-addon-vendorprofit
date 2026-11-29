@@ -30,6 +30,8 @@ local L = VendorProfit.L
 
 local HistoryPanel = {}
 VendorProfit.HistoryPanel = HistoryPanel
+-- For the tests only (docs/architecture.md, rule 7): never used by the addon.
+HistoryPanel._test = {}
 
 -- Wider if the columns need it (Columns.lua).
 local WIDTH = 540
@@ -163,7 +165,7 @@ local function Range()
     return RANGE_BY_KEY[db and db.historyRange] or RANGES[1]
 end
 
-function HistoryPanel.Range()
+function HistoryPanel._test.Range()
     return Range().key
 end
 
@@ -208,7 +210,7 @@ local function SalesSort()
     return SALES_SORT_DEFAULT
 end
 
-function HistoryPanel.SalesSort()
+function HistoryPanel._test.SalesSort()
     return SalesSort()
 end
 
@@ -367,7 +369,7 @@ local function Sort()
     return SORT_DEFAULT
 end
 
-function HistoryPanel.Sort()
+function HistoryPanel._test.Sort()
     return Sort()
 end
 
@@ -874,7 +876,7 @@ end
 
 -- The shown rows as text, for tests: Sales as "date | item | cost | sold |
 -- profit", Best Sellers as "item | sold | average | profit | average ROI | ROI".
-function HistoryPanel.Lines()
+function HistoryPanel._test.Lines()
     local lines = {}
     for _, row in ipairs(rows) do
         if row.sale then
@@ -891,19 +893,19 @@ function HistoryPanel.Lines()
     return lines
 end
 
-function HistoryPanel.Row(index)
+function HistoryPanel._test.Row(index)
     return rows[index]
 end
 
-function HistoryPanel.SellerRow(index)
+function HistoryPanel._test.SellerRow(index)
     return sellerRows[index]
 end
 
-function HistoryPanel.View()
+function HistoryPanel._test.View()
     return view
 end
 
-function HistoryPanel.Frame()
+function HistoryPanel._test.Frame()
     return frame
 end
 

@@ -53,6 +53,8 @@ local Inventory = VendorProfit.Inventory
 
 local History = {}
 VendorProfit.History = History
+-- For the tests only (docs/architecture.md, rule 7): never used by the addon.
+History._test = {}
 
 -- The newest sales are kept in full; older ones are added up per item per
 -- day. Purchases are a gut check, so fewer are kept.
@@ -334,12 +336,51 @@ local function Reconcile()
 end
 
 -- How many of an item are missing. For tests and debugging.
-function History.Missing(itemID)
+function History._test.Missing(itemID)
     local total = 0
     for _, lot in ipairs(DB().missing[itemID] or {}) do
         total = total + lot.n
     end
     return total
+end
+
+-- The save's own tables, for tests that build a history or look inside one,
+-- so the save's layout is written down here and not across the tests.
+function History._test.Stock(itemID)
+    return DB().stock[itemID]
+end
+
+function History._test.SetStock(itemID, lots)
+    DB().stock[itemID] = lots
+end
+
+function History._test.MissingLots(itemID)
+    return DB().missing[itemID]
+end
+
+-- The sales list itself, oldest first (History._test.Sales is a copy, newest
+-- first).
+function History._test.SalesList()
+    return DB().sales
+end
+
+-- Swaps in a sales list; the per-item totals are rebuilt from it.
+function History._test.SetSales(list)
+    local db = DB()
+    db.sales, db.items = list, nil
+    DB()
+end
+
+function History._test.Daily()
+    return DB().daily
+end
+
+function History._test.PurchaseList()
+    return DB().purchases
+end
+
+function History._test.ClearPurchases()
+    DB().purchases = {}
 end
 
 -- Purchases ---------------------------------------------------------------------
@@ -495,7 +536,7 @@ function History.EachDaily(since, fn)
 end
 
 -- Sales, newest first (a copy; for tests and small lists).
-function History.Sales()
+function History._test.Sales()
     local list = {}
     local sales = DB().sales
     for index = #sales, 1, -1 do
@@ -631,7 +672,7 @@ function History.Clear()
 end
 
 -- How many of an item have recorded costs. For tests and debugging.
-function History.Recorded(itemID)
+function History._test.Recorded(itemID)
     return Recorded(itemID)
 end
 

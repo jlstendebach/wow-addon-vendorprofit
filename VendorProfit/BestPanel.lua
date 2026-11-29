@@ -28,6 +28,8 @@ local L = VendorProfit.L
 
 local BestPanel = {}
 VendorProfit.BestPanel = BestPanel
+-- For the tests only (docs/architecture.md, rule 7): never used by the addon.
+BestPanel._test = {}
 
 local Panel = VendorProfit.Panel
 local Columns = VendorProfit.Columns
@@ -495,7 +497,7 @@ local function SetSort(key)
     BestPanel.Refresh()
 end
 
-function BestPanel.Sort()
+function BestPanel._test.Sort()
     return Sort()
 end
 
@@ -901,7 +903,7 @@ function BestPanel.Filters()
     return Filters()
 end
 
-function BestPanel.SetFilter(key, value)
+function BestPanel._test.SetFilter(key, value)
     SetFilter(key, value)
 end
 
@@ -1687,7 +1689,7 @@ Panel.AddPage(pageDef)
 
 -- The rows shown, as "left | right" text (for tests and debugging), and the
 -- tab and Scan buttons.
-function BestPanel.Lines()
+function BestPanel._test.Lines()
     for index in ipairs(listed.ranked) do
         if rows[index].filled ~= listed.version then
             FillRow(index)
@@ -1706,7 +1708,7 @@ end
 -- A row's regions: left, investment, right (profit), roi, reason, show,
 -- queue.
 -- For tests and debugging.
-function BestPanel.Row(index)
+function BestPanel._test.Row(index)
     return rows[index]
 end
 
@@ -1714,7 +1716,7 @@ function BestPanel.Scroll()
     return frame and frame.scroll
 end
 
-function BestPanel.Frame()
+function BestPanel._test.Frame()
     return frame
 end
 
@@ -1722,7 +1724,7 @@ function BestPanel.IsShown()
     return Panel.IsShown() and Panel.ActiveTab() == "best"
 end
 
-function BestPanel.Tab()
+function BestPanel._test.Tab()
     return tab
 end
 

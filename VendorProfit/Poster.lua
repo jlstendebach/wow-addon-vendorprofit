@@ -36,6 +36,8 @@ local L = VendorProfit.L
 
 local Poster = {}
 VendorProfit.Poster = Poster
+-- For the tests only (docs/architecture.md, rule 7): never used by the addon.
+Poster._test = {}
 
 Poster.SEARCH_TIMEOUT = 3
 Poster.SEARCH_RETRIES = 3
@@ -132,6 +134,16 @@ local function Find(itemID)
             return index, entry
         end
     end
+end
+
+-- The queue as saved, whatever's in the bags (Poster.Items is what can post).
+function Poster._test.Queue()
+    return Queue()
+end
+
+function Poster._test.SetQueue(list)
+    Queue()
+    VendorProfitCharDB.postQueue = list
 end
 
 -- Queues count more of an item to post (at the end if it's new).

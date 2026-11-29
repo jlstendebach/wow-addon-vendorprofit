@@ -70,9 +70,11 @@ Production's API. Want to know what sold? The Ledger's API.
 6. **Pages belong to their feature.** The window shell only hosts tabs; each
    feature registers its own page and draws it from its own module and the
    APIs it may use.
-7. **Tests go through the API.** A test may reach internals only through the
-   module's marked test hook, `Module._test`, never by reading saved data or
-   private tables directly.
+7. **Tests belong to the module they test.** A module's tests may use any
+   of its functions, not only the public ones. Helpers that exist only for
+   tests (a row or frame to click, the raw lists behind a history) go under
+   `Module._test`, which the addon itself never uses. Tests touch saved data
+   directly only to seed an older save, or to check what's saved.
 8. **The rules are tested.** A test scans every file for uses of other
    modules and checks each: the layers, the allowed links between features,
    and the target module's public API (listed below; the test reads that
@@ -215,9 +217,15 @@ as it lands, and take its calls off the test's allow-list.
    churn). The tests' loader hands them the table instead, and checks the
    addon defines no other globals than saved variables, the slash command
    and named frames.
-10. **Tests onto the APIs.** The 171 direct reads of saved data and the
-    reaches into private tables become API calls or `_test` hooks; the test
-    forbids reading another module's saved data.
+10. **Done (2026-11-29).** Test-only helpers moved under `Module._test`
+    (the rows, frames and sorts the panel tests click, and the raw lists
+    behind the history and the Post Queue), so the public lists hold only
+    what the addon calls. Tests read and build saved data through the
+    module's own functions or those helpers, except when seeding an older
+    save or checking what's saved (rule 7, reworded: a module's tests are
+    part of it, so forbidding them its own functions bought nothing). The
+    test checks the addon never uses a `_test` helper, and that every one
+    is used by a test; that found one left over, now gone.
 11. **One folder per module** inside `VendorProfit/` (`Core/`, `UI/`,
     `Crafting/`, `CraftingScreen/`, `Production/`, `BestCrafts/`, `Ledger/`,
     `Gold/`), and the README's file list grouped the same way.
@@ -257,6 +265,9 @@ commits finds the one that broke it.
 - **Step 9, no global:** the addon loads with no Lua errors (any file that
   still used the global would fail at once), and `/vprofit` and the minimap
   button work.
+- **Step 10, test-only helpers:** nothing new in game; the addon loads with
+  no Lua errors, and the Gold tab's graph and ranges work (its unused Range
+  helper went).
 
 ## Choices made along the way
 
@@ -274,5 +285,9 @@ Defaults chosen while planning, recorded so they can be changed on purpose:
   Production plans orders with them too.
 - **No global `VendorProfit`** (step 9): the addon's table is private. A
   `/run VendorProfit...` macro or another addon can't reach it.
+- **Tests may use their own module's functions** (step 10): rule 7 first
+  said tests go through the public API only, but a module's tests are part
+  of the module; only what nothing in the addon calls is fenced off, under
+  `_test`.
 - **Folders per module come last**, so the refactors aren't mixed up with
   file moves.

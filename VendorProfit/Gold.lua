@@ -26,6 +26,8 @@ local VendorProfit = ns.VendorProfit
 
 local Gold = {}
 VendorProfit.Gold = Gold
+-- For the tests only (docs/architecture.md, rule 7): never used by the addon.
+Gold._test = {}
 
 local MINUTE = 60
 -- In minutes.
@@ -386,7 +388,7 @@ function Gold.Shown()
 end
 
 -- For tests: forget the parsed logs, as after a restart.
-function Gold.Reload()
+function Gold._test.Reload()
     logs = {}
     playerKey = nil
     recorded = false

@@ -23,6 +23,8 @@ local Inventory = VendorProfit.Inventory
 
 local Order = {}
 VendorProfit.Order = Order
+-- For the tests only (docs/architecture.md, rule 7): never used by the addon.
+Order._test = {}
 
 local listeners = {}
 
@@ -141,6 +143,13 @@ function Order.Clear()
     order.inMail = {}
     order.lastSeen = {}
     order.spent = 0
+    Changed()
+end
+
+-- Forgets the order's purchases but keeps what's queued.
+function Order._test.ForgetPurchases()
+    local order = DB()
+    order.inMail, order.lastSeen, order.spent = {}, {}, 0
     Changed()
 end
 

@@ -25,6 +25,8 @@ local L = VendorProfit.L
 
 local GoldPanel = {}
 VendorProfit.GoldPanel = GoldPanel
+-- For the tests only (docs/architecture.md, rule 7): never used by the addon.
+GoldPanel._test = {}
 
 local WIDTH = 540
 local PADDING = 16
@@ -114,10 +116,6 @@ end
 local function Range()
     local db = VendorProfitCharDB
     return RANGE_BY_KEY[db and db.goldRange] or RANGES[1]
-end
-
-function GoldPanel.Range()
-    return Range().key
 end
 
 function GoldPanel.SetRange(key)
@@ -869,21 +867,21 @@ end
 
 -- For tests ------------------------------------------------------------------------
 
-function GoldPanel.Frame()
+function GoldPanel._test.Frame()
     return frame
 end
 
 -- What's drawn: { start, finish, low, high, step, times, values, characters }.
-function GoldPanel.Graph()
+function GoldPanel._test.Graph()
     return graph
 end
 
-function GoldPanel.Zoom()
+function GoldPanel._test.Zoom()
     return zoom
 end
 
 -- The band's pieces shown.
-function GoldPanel.BandPieces()
+function GoldPanel._test.BandPieces()
     local pieces = {}
     for _, piece in ipairs(bandPieces) do
         if piece:IsShown() then
@@ -894,7 +892,7 @@ function GoldPanel.BandPieces()
 end
 
 -- The line segments shown.
-function GoldPanel.Segments()
+function GoldPanel._test.Segments()
     local segments = {}
     for _, line in ipairs(lines) do
         if line:IsShown() then
@@ -904,7 +902,7 @@ function GoldPanel.Segments()
     return segments
 end
 
-function GoldPanel.YLabels()
+function GoldPanel._test.YLabels()
     local texts = {}
     for _, label in ipairs(yLabels) do
         if label:IsShown() then
@@ -914,7 +912,7 @@ function GoldPanel.YLabels()
     return texts
 end
 
-function GoldPanel.XLabels()
+function GoldPanel._test.XLabels()
     local texts = {}
     for _, label in ipairs(xLabels) do
         if label:IsShown() then

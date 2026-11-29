@@ -50,6 +50,8 @@ local L = VendorProfit.L
 
 local Shopper = {}
 VendorProfit.Shopper = Shopper
+-- For the tests only (docs/architecture.md, rule 7): never used by the addon.
+Shopper._test = {}
 
 Shopper.SEARCH_TIMEOUT = 10
 -- How long a scan's results are trusted, after the auction house closes too:
@@ -251,7 +253,7 @@ local function ConsumeListings(listing, quantity)
     end
 end
 
-function Shopper.Listing(itemID)
+function Shopper._test.Listing(itemID)
     return listings[itemID]
 end
 
