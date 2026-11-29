@@ -4135,10 +4135,20 @@ run5, ev5 = client(CLOCK + '''
 __stub.money = 100000
 VendorProfitDB = { gold = { ["Josten-Blackwolf"] = { name = "Josten", realm = "Blackwolf", log = "%s" } } }''' % spiky)
 run5('SlashCmdList.VENDORPROFIT("gold")')
-spiky_values = list(ev5("#" + graph + ".values") and ev5(graph + ".values").values())
-check("a short spike and a short dip both show on the line", max(spiky_values) == 900000 and min(spiky_values) == 20000)
-check("...at the times they happened", (MIN0 - 5 * 24 * 60 + 7) * 60 in list(ev5(graph + ".times").values()))
+spiky_values = list(ev5(graph + ".values").values())
+bands = [dict(b.items()) for b in ev5(graph + ".bands").values()]
+check("the line goes through where the gold sat: a 2-minute spike barely moves it",
+      max(spiky_values) < 120000 and min(spiky_values) > 90000)
+check("...the faint band behind it still reaches the spike and the dip",
+      max(b["high"] for b in bands) == 900000 and min(b["low"] for b in bands) == 20000)
+spike_band = [b for b in bands if b["from"] <= (MIN0 - 5 * 24 * 60 + 7) * 60 <= b["to"]][0]
+check("...in the bucket where it happened", spike_band["high"] == 900000)
+check("...drawn: a piece only where the gold moved, under the line, in the line's color",
+      len(ev5(GP + ".BandPieces()")) == sum(1 for b in bands if b["high"] > b["low"])
+      and ev5(GP + ".BandPieces()[1].__vertexColor[4]") == 0.18
+      and ev5(GP + ".BandPieces()[1].__vertexColor[2]") == ev5(GP + ".Segments()[1].__vertexColor[2]"))
 check("...and the gold axis reaches them", ev5(graph + ".high") >= 900000 and ev5(graph + ".low") <= 20000)
+check("the line ends at the gold now", spiky_values[-1] == 100000)
 
 # Range.
 run('VendorProfit.Panel.Refresh(); ' + GF + '.range:Click()')

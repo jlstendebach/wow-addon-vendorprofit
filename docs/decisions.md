@@ -848,12 +848,16 @@ opens.
 - **Peaks and dips** (2026-11-28): the line was the total read at ~145
   evenly spaced moments, so whatever came and went between two of them
   (over 30 days, five hours apart) never showed: the graph looked smoother
-  than the gold was. Now each ~3-pixel bucket gets the lowest and highest
-  the total reached in it, at the times they happened, with every
-  character's points merged in time order; a bucket with no change gets
-  one point, so changes show as steps where they happened. The hover goes
-  to the nearest point.
-- **Cost**: at most ~290 points, drawn again only when the logs, ticks,
+  than the gold was. Drawing each ~3-pixel bucket's lowest and highest as
+  the line showed every peak, but was too jagged to read: collecting a
+  day's sales and spending them minutes later made spikes everywhere. Now
+  the line goes through each bucket's average (the gold held across it,
+  weighted by how long), and a faint band in the line's color (18% alpha)
+  spans each bucket's lowest to highest behind it: where the gold sat, and
+  how far it went. Every character's points are merged in time order. The
+  line ends at the gold now. The hover goes to the nearest point and shows
+  that bucket's average.
+- **Cost**: ~145 points and band pieces, drawn again only when the logs, ticks,
   range, zoom or minute changed: the window refreshes its open page on
   every bag and gold change. Measured in the test harness with 7
   characters and years of heavy play (58,000 points on the played one):

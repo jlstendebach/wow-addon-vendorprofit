@@ -313,6 +313,19 @@ local function PoolLine(index)
     return line
 end
 
+-- The range band's pieces: one per bucket, under the line.
+local BAND_ALPHA = 0.18
+local bandPieces = {}
+local function PoolBand(index)
+    local texture = bandPieces[index]
+    if texture == nil then
+        texture = frame.plot:CreateTexture(nil, "ARTWORK", nil, -1)
+        texture:SetColorTexture(1, 1, 1, 1)
+        bandPieces[index] = texture
+    end
+    return texture
+end
+
 local function PoolGrid(index)
     local texture = grid[index]
     if texture == nil then
@@ -348,6 +361,9 @@ local function ColorLine()
     for index = 1, #graph.values - 1 do
         lines[index]:SetVertexColor(color.r, color.g, color.b, 1)
     end
+    for index = 1, #graph.bands do
+        bandPieces[index]:SetVertexColor(color.r, color.g, color.b, BAND_ALPHA)
+    end
 end
 
 local function HideHover()
@@ -375,14 +391,19 @@ local function After(minutes, at)
     return low
 end
 
--- The line's points from start to finish: for each bucket (SAMPLES across
--- the plot), the lowest and the highest the total reached in it, in the
--- order they came, with every character's changes taken in time order.
--- Reading the total only at each bucket's start, as the first version did,
--- missed whatever came and went in between: over a month each bucket is
--- five hours, and a day's spending and selling didn't show. A bucket with
--- no change gets one point, so a flat stretch stays flat and a change shows
--- as a step, where it happened.
+-- What to draw from start to finish, in buckets (SAMPLES across the plot,
+-- about 3 pixels each), with every character's points merged in time order:
+--   * the line goes through each bucket's average: the gold held across it,
+--     weighted by how long it was held, at the bucket's middle; then the
+--     gold now at the end;
+--   * a faint band behind it spans the lowest to the highest the gold
+--     reached in each bucket.
+-- The first version read the total at each bucket's start: whatever came
+-- and went between two reads didn't show. The next drew each bucket's
+-- lowest and highest as the line: every peak showed, but collecting a
+-- day's sales and spending them minutes later made it a jagged mess. The
+-- average shows where the gold sat; the band still shows how far it went.
+-- Returns times, values (the line) and bands ({ from, to, low, high }).
 local function Line(characters, start, finish)
     local current, next, minutesOf, copperOf = {}, {}, {}, {}
     local total = 0
@@ -392,15 +413,13 @@ local function Line(characters, start, finish)
         next[i] = After(minutesOf[i], start)
         total = total + current[i]
     end
-    local times, values = {}, {}
-    local function Add(at, value)
-        times[#times + 1], values[#values + 1] = at, value
-    end
+    local times, values, bands = {}, {}, {}
     local width = (finish - start) / SAMPLES
     for bucket = 0, SAMPLES - 1 do
         local from = start + width * bucket
         local to = bucket == SAMPLES - 1 and finish or from + width
-        local lowAt, low, highAt, high = from, total, from, total
+        local low, high = total, total
+        local held, since = 0, from
         while true do
             local who, at
             for i = 1, #characters do
@@ -412,29 +431,21 @@ local function Line(characters, start, finish)
             if who == nil then
                 break
             end
+            held = held + total * (at - since)
+            since = at
             local value = copperOf[who][next[who]]
             total = total - current[who] + value
             current[who] = value
             next[who] = next[who] + 1
-            if total < low then
-                lowAt, low = at, total
-            end
-            if total > high then
-                highAt, high = at, total
-            end
+            low, high = math.min(low, total), math.max(high, total)
         end
-        if lowAt <= highAt then
-            Add(lowAt, low)
-            if highAt ~= lowAt then
-                Add(highAt, high)
-            end
-        else
-            Add(highAt, high)
-            Add(lowAt, low)
-        end
+        held = held + total * (to - since)
+        times[#times + 1] = (from + to) / 2
+        values[#values + 1] = to > from and held / (to - from) or total
+        bands[#bands + 1] = { from = from, to = to, low = low, high = high }
     end
-    Add(finish, total)
-    return times, values
+    times[#times + 1], values[#values + 1] = finish, total
+    return times, values, bands
 end
 
 -- Works out what to draw: the stretch of time, the line's points and the
@@ -462,10 +473,13 @@ local function Compute()
         start = finish - MIN_SPAN
     end
 
-    local times, values = Line(characters, start, finish)
+    local times, values, bands = Line(characters, start, finish)
     local low, high = math.huge, -math.huge
     for _, value in ipairs(values) do
         low, high = math.min(low, value), math.max(high, value)
+    end
+    for _, band in ipairs(bands) do
+        low, high = math.min(low, band.low), math.max(high, band.high)
     end
     -- A flat line still gets some room above and below.
     if high - low < 1 then
@@ -478,7 +492,7 @@ local function Compute()
         high = low + step
     end
     return { start = start, finish = finish, low = low, high = high, step = step,
-        times = times, values = values, characters = characters }
+        times = times, values = values, bands = bands, characters = characters }
 end
 
 -- A gold label on the side: the amount, with 0 in the step's coin (0g on a
@@ -535,6 +549,20 @@ local function Draw()
         line:Show()
     end
     HideFrom(lines, #values)
+    -- The band, at least a pixel tall where the gold moved at all.
+    for index, band in ipairs(graph.bands) do
+        local piece = PoolBand(index)
+        piece:ClearAllPoints()
+        local bottom, top = Y(band.low), Y(band.high)
+        if band.high > band.low then
+            piece:SetPoint("BOTTOMLEFT", frame.plot, "BOTTOMLEFT", X(band.from), bottom)
+            piece:SetSize(math.max(X(band.to) - X(band.from), 1), math.max(top - bottom, 1))
+            piece:Show()
+        else
+            piece:Hide()
+        end
+    end
+    HideFrom(bandPieces, #graph.bands + 1)
     ColorLine()
 end
 
@@ -845,6 +873,17 @@ end
 
 function GoldPanel.Zoom()
     return zoom
+end
+
+-- The band's pieces shown.
+function GoldPanel.BandPieces()
+    local pieces = {}
+    for _, piece in ipairs(bandPieces) do
+        if piece:IsShown() then
+            pieces[#pieces + 1] = piece
+        end
+    end
+    return pieces
 end
 
 -- The line segments shown.
