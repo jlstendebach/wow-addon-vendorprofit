@@ -25,7 +25,6 @@ Events.KNOWN = {
     BoughtBack = true,
     Crafted = true,
     RecipesChanged = true,
-    AuctionsChanged = true,
     VendorPricesChanged = true,
 }
 

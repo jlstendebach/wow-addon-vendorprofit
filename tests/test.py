@@ -4377,11 +4377,10 @@ check("no errors from Gold", ev("#__stub.errors") == 0)
 
 # --- Architecture (docs/architecture.md) ---------------------------------------
 # Every call one file makes into another module is checked against the rules:
-# calls go down the layers, across between features only through the
-# allowed APIs, never up. The calls that broke the rules when this test was
-# written went on ALLOWED_BREAKS, which could only shrink; it's empty now
-# (step 7 of the refactor), and stays empty. A file that's added must
-# be given its module here (and in the architecture document).
+# calls go down the layers, across between features only along the allowed
+# links, never up; and only to names on the target module's list of public
+# APIs, read from the architecture document. A file that's added must be given
+# its module here (and in the architecture document).
 MODULE_OF = {
     "Core.lua": "Core", "Events.lua": "Core", "AuctionHouse.lua": "Core", "MailWatcher.lua": "Core",
     "VendorWatcher.lua": "Core", "VendorPrices.lua": "Core", "Inventory.lua": "Core",
@@ -4399,46 +4398,73 @@ MODULE_OF = {
 }
 LAYER = {"Core": 0, "UI kit": 1, "Crafting": 2, "Crafting Screen": 3, "Production": 3, "Best Crafts": 3,
          "Ledger": 3, "Gold": 3}
-# Feature to feature, through public APIs (the architecture document's rule
-# 2). Until each module's API is settled, the calls that count as using it are
-# listed by file: a new one is added here on purpose, never by accident.
-ALLOWED_ACROSS = {"BestPanel.lua>Order.lua", "BestPanel.lua>History.lua", "Poster.lua>History.lua",
-                  "QueueButton.lua>Order.lua"}
-ALLOWED_BREAKS = set()
+# Feature to feature (the architecture document's rule 2).
+ALLOWED_ACROSS = {("Best Crafts", "Production"), ("Best Crafts", "Ledger"), ("Production", "Ledger"),
+                  ("Crafting Screen", "Production")}
+ARCHITECTURE = (ADDON.parent / "docs" / "architecture.md").read_text()
 
-def module_calls():
-    """{ (from file, to file) }: every call a file makes into another file's
-    module table, directly (VendorProfit.X.f) or through a local alias."""
+def public_apis():
+    """{ module: { "Table.name" or "Table.*" } }, from the document's list."""
+    section = ARCHITECTURE.split("## Public APIs", 1)[1].split("\n## ", 1)[0]
+    apis = {}
+    for module, names in re.findall(r"^- \*\*(.+?)\*\*: (.+)$", section, re.M):
+        apis[module] = set(re.findall(r"`([\w.*]+)`", names))
+    return apis
+
+def module_tables():
+    """{ table: file } for every module table (VendorProfit.X = ...)."""
     owner = {}
     for name in FILES:
         for table in re.findall(r"^VendorProfit\.([A-Z]\w+)\s*=", (ADDON / name).read_text(), re.M):
             owner.setdefault(table, name)
+    return owner
+
+def module_calls():
+    """{ (from file, to file, "Table.name") }: every use a file makes of another
+    file's module table, directly (VendorProfit.X.f) or through a local alias."""
+    owner = module_tables()
     calls = set()
     for name in FILES:
         code = re.sub(r"--[^\n]*", "", (ADDON / name).read_text())
-        tables = set(re.findall(r"VendorProfit\.([A-Z]\w+)[.:]\w", code))
+        uses = re.findall(r"VendorProfit\.([A-Z]\w+)[.:](\w+)", code)
         for alias, table in re.findall(r"local\s+(\w+)\s*=\s*VendorProfit\.([A-Z]\w+)\b(?![.:])", code):
-            if re.search(r"(?<![\w.])" + alias + r"[.:]\w", code):
-                tables.add(table)
-        for table in tables:
+            uses += [(table, field) for field in re.findall(r"(?<![\w.])" + alias + r"[.:](\w+)", code)]
+        for table, field in uses:
             if table in owner and owner[table] != name:
-                calls.add((name, owner[table]))
+                calls.add((name, owner[table], table + "." + field))
     return calls
 
-def breaks_rules(source, target):
+def breaks_rules(source, target, used, apis):
     a, b = MODULE_OF[source], MODULE_OF[target]
-    if a == b or LAYER[b] < LAYER[a]:
-        return False
-    return not (LAYER[a] == LAYER[b] and "%s>%s" % (source, target) in ALLOWED_ACROSS)
+    if a == b:
+        return None
+    if LAYER[b] > LAYER[a]:
+        return "upward"
+    if LAYER[b] == LAYER[a] and (a, b) not in ALLOWED_ACROSS:
+        return "across without an allowed link"
+    api = apis.get(b, set())
+    if used not in api and used.split(".")[0] + ".*" not in api:
+        return "not in %s's public API" % b
+    return None
 
 unplaced = [name for name in FILES if name not in MODULE_OF]
 check("every file has a module" + (" (not placed: %s)" % ", ".join(unplaced) if unplaced else ""), not unplaced)
+apis = public_apis()
+check("the architecture document lists every module's public API", set(apis) == set(LAYER))
 if not unplaced:
-    broken = {"%s>%s" % call for call in module_calls() if breaks_rules(*call)}
-    new = sorted(broken - ALLOWED_BREAKS)
-    fixed = sorted(ALLOWED_BREAKS - broken)
-    check("no new calls that break the module rules" + (" (%s)" % ", ".join(new) if new else ""), not new)
-    check("calls fixed are taken off the allow-list" + (" (%s)" % ", ".join(fixed) if fixed else ""), not fixed)
+    broken = sorted("%s>%s (%s: %s)" % (source, used, target, why) for source, target, used in module_calls()
+                    for why in [breaks_rules(source, target, used, apis)] if why)
+    check("no calls that break the module rules" + (" (%s)" % "; ".join(broken) if broken else ""), not broken)
+    # Every name on the list is one its module defines.
+    owner = module_tables()
+    sources = {module: "".join((ADDON / f).read_text() for f in FILES if MODULE_OF[f] == module) for module in LAYER}
+    stale = sorted(name for module, names in apis.items() for name in names
+                   if not name.endswith(".*") and not (name.split(".")[0] in owner
+                   and MODULE_OF[owner[name.split(".")[0]]] == module
+                   and re.search(r"(?:function\s+%s\s*\(|^%s\s*=)" % (re.escape(name), re.escape(name)),
+                                 sources[module], re.M)))
+    check("every name on the public API lists is defined by its module" + (" (%s)" % ", ".join(stale) if stale else ""),
+          not stale)
 
 # The events bus.
 run, ev = client()
@@ -4477,7 +4503,12 @@ check("a vendor price recorded: the cheapest kept, VendorPricesChanged sent only
 check("...and it comes first", ev("(VendorProfit.GetBuyPrices(2320))") == 9)
 known = set(re.findall(r"^    (\w+) = true,", (ADDON / "Events.lua").read_text(), re.M))
 documented = set(re.findall(r"^\| `(\w+)` \|", (ADDON.parent / "docs" / "architecture.md").read_text(), re.M))
-check("the events the bus knows are the ones the architecture document lists", known == documented and len(known) == 10)
+check("the events the bus knows are the ones the architecture document lists", known == documented and len(known) == 9)
+code = "".join(re.sub(r"--[^\n]*", "", (ADDON / name).read_text()) for name in FILES)
+silent = sorted(e for e in known if not re.search(r'Send\("%s"' % e, code))
+unheard = sorted(e for e in known if not re.search(r'Listen\("%s"' % e, code))
+check("every event is sent somewhere and heard somewhere" + (" (never sent: %s; never heard: %s)" % (silent, unheard)
+      if silent or unheard else ""), not silent and not unheard)
 
 # Every string in L is used somewhere.
 sources = "".join((ADDON / name).read_text() for name in FILES)

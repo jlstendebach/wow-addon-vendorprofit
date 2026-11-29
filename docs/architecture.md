@@ -51,10 +51,8 @@ Production's API. Want to know what sold? The Ledger's API.
    - Production → Ledger (what an item cost, for the posting floor)
    - Crafting Screen → Production (queue a craft)
 
-   A new one needs a line here, and must not close a loop. Until a module's
-   API is settled, the test lists which file-to-file calls count as using
-   it (`ALLOWED_ACROSS` in `tests/test.py`), so a call into another
-   feature's internals can't slip in as "across".
+   A new one needs a line here, and must not close a loop. Which names count
+   as a module's API is listed under "Public APIs" below.
 3. **News goes up as events.** When a lower layer, or a feature with no API
    relationship, needs to tell others something (an auction came back, a
    craft finished, recipes changed), it sends an event on the bus. The sender
@@ -71,28 +69,48 @@ Production's API. Want to know what sold? The Ledger's API.
 7. **Tests go through the API.** A test may reach internals only through the
    module's marked test hook, `Module._test`, never by reading saved data or
    private tables directly.
-8. **The rules are tested.** A test scans every file for calls into other
-   modules and checks each against these rules. Calls that break them are
-   listed in an allow-list that may only shrink; once it's empty, it stays
-   empty.
+8. **The rules are tested.** A test scans every file for uses of other
+   modules and checks each: the layers, the allowed links between features,
+   and the target module's public API (listed below; the test reads that
+   list, and checks each name on it exists). It also checks that every event
+   is in the catalogue, and is both sent and heard somewhere.
 
 ## Modules
 
-| Module | Files (today) | Owns saved data | Public API (sketch) | Listens to |
-|---|---|---|---|---|
-| **Production** | Order, Plan, Shopper, Poster, Crafter, Banker, Merchant, ProductionPage (the Shopping List page) | `order`, `postQueue`, `postDurations`, `collapsed` (its folded sections) | `Queued(recipe)`, `Queue(recipe, n, exact)`, `Unqueue(recipe, n)`, `QueuedToPost(item)` | `AuctionReturned`, `Crafted` |
-| **Best Crafts** | BestCrafts, BestPanel, ProfessionCycle | `bestFilters`, `bestMinimums`, `bestMinimumsAny`, `bestSort`, `bestFavorites`, `bestExact`, `bestRows` | none needed yet | `RecipesChanged`, `AuctionsChanged`, `VendorPricesChanged` |
-| **Ledger** | History (minus mail and vendor capture), HistoryPanel, PurchasePanel | `history`, `historyRange`, `historySalesSort`, `bestSellersSort`, `purchasesSort` | `UnitCost(item)`, `Heat()`, `AllTime(item)`, `Summarize(item)`, `SoldCount(n, sales)`, `AddSalesLines(item, withProfit)` | `AuctionSold`, `AuctionBought`, `VendorSold`, `VendorBought`, `BoughtBack`, `Crafted` |
-| **Gold** | Gold, GoldPanel | `gold`, `goldHidden` (account); `goldRange` | none needed yet | its own game watcher (`PLAYER_MONEY`) |
-| **Crafting Screen** | VendorLine, RouteSection, QueueButton, SearchButton | none | none needed yet | `RecipesChanged` |
-| **Crafting** | Recipes, Route, TurnIns | `professions` | `Recipes.Get/ForItem/ForProfession`, `Route.ForRecipe/UnitCost/TreeItems`, `TurnIns.Get` | none; sends `RecipesChanged`, `Crafted` |
-| **Core** | Core, Events, AuctionHouse, MailWatcher, VendorWatcher, VendorPrices, Inventory, Auctions | `vendorPrices`, `auctions` | `L`, `FormatMoney`, prices, `VendorPrices.Recorded/Record`, `Inventory.Count/Total`, `Auctions.Count/Owned`, `AuctionHouse.LookUp/CanLookUp/IsLookingUp/OnChange`, `AuctionHouse.SearchWait/LastSearched`, `AuctionHouse.AddHold/IsHeld`, `Events.Send/Listen` | none; sends the game events below |
-| **UI kit** | Panel, ScrollBox, Columns, MinimapButton, OpenButton | `panel`; `minimap` (account) | `Panel.AddPage`, `Panel.AddCommand`, `ScrollBox`, `Columns`, buttons | none |
+| Module | Files | Owns saved data | Listens to |
+|---|---|---|---|
+| **Production** | Order, Plan, Shopper, Poster, Crafter, Banker, Merchant, ProductionPage (the Shopping List page) | `order`, `postQueue`, `postDurations`, `collapsed` (its folded sections), `buyTrace` (temporary) | `AuctionReturned`, `Crafted` |
+| **Best Crafts** | BestCrafts, BestPanel, ProfessionCycle | `bestFilters`, `bestMinimums`, `bestMinimumsAny`, `bestSort`, `bestFavorites`, `bestExact`, `bestRows` | `RecipesChanged`, `VendorPricesChanged` |
+| **Ledger** | History, HistoryPanel, PurchasePanel | `history`, `historyRange`, `historySalesSort`, `bestSellersSort`, `purchasesSort` | `AuctionSold`, `AuctionBought`, `VendorSold`, `VendorBought`, `BoughtBack`, `Crafted` |
+| **Gold** | Gold, GoldPanel | `gold`, `goldHidden` (account); `goldRange` | none (watches `PLAYER_MONEY` itself) |
+| **Crafting Screen** | VendorLine, RouteSection, QueueButton, SearchButton | none | none |
+| **Crafting** | Recipes, Route, TurnIns | `professions` | none; sends `RecipesChanged`, `Crafted` |
+| **Core** | Core, Events, AuctionHouse, MailWatcher, VendorWatcher, VendorPrices, Inventory, Auctions | `vendorPrices`, `auctions` | none; sends the game events below |
+| **UI kit** | Panel, ScrollBox, Columns, MinimapButton, OpenButton | `panel`; `minimap` (account) | none |
 
-The API names are a first sketch: settle each one when its module is
-refactored, and update this table.
+## Public APIs
 
-`buyTrace` (Shopper, temporary diagnostics) is Production's until it's removed.
+What each module offers the others: the only names another module may use.
+The test reads this list: a call into another module that isn't on it
+fails, and so does a name here that its module doesn't define. Add a name
+when another module needs it, after checking it belongs in the API (a
+question about the module's data, or an action on it) rather than reaching
+into how the module works. `Table.*` means every field of a table of data.
+
+- **Core**: `AuctionHouse.AddHold`, `AuctionHouse.CanLookUp`, `AuctionHouse.ForgetLastSearch`, `AuctionHouse.IsLookingUp`, `AuctionHouse.LastSearched`, `AuctionHouse.LookUp`, `AuctionHouse.LookUpProgress`, `AuctionHouse.LookingUpFor`, `AuctionHouse.OnChange`, `AuctionHouse.SEARCH_LIMIT`, `AuctionHouse.SearchWait`, `Auctions.Count`, `Auctions.OnChange`, `Auctions.Owned`, `Events.Listen`, `Events.Send`, `Events.Unlisten`, `Inventory.Count`, `Inventory.ForCrafting`, `Inventory.Total`, `VendorPrices.Record`, `VendorPrices.Recorded`, `KNOWN_VENDOR_PRICES.*`, `COINS.*`
+- **UI kit**: `Columns.Count`, `Columns.Date`, `Columns.Heading`, `Columns.Highlight`, `Columns.Layout`, `Columns.Measure`, `Columns.Money`, `Columns.NextSort`, `Columns.Percent`, `Columns.ROW_HEIGHT`, `Columns.ShowSort`, `Columns.Span`, `Columns.Track`, `OpenButton.Cover`, `OpenButton.HasMouse`, `OpenButton.Hide`, `OpenButton.IsOpening`, `OpenButton.Opened`, `OpenButton.Uncover`, `Panel.ActiveTab`, `Panel.AddCommand`, `Panel.AddPage`, `Panel.IsShown`, `Panel.MinHeight`, `Panel.Refresh`, `Panel.Toggle`, `Panel.WIDTH`, `ScrollBox.Create`, `ScrollBox.EXTRA_HEIGHT`, `ScrollBox.EXTRA_WIDTH`, `ScrollBox.Hide`, `ScrollBox.PADDING`, `ScrollBox.Place`
+- **Crafting**: `Recipes.ForItem`, `Recipes.ForProfession`, `Recipes.Get`, `Recipes.LastScan`, `Recipes.OpenProfession`, `Recipes.PlayerProfessions`, `Recipes.ProfessionNames`, `Recipes.Professions`, `Recipes.ReagentsFromSchematic`, `Recipes.Show`, `Recipes.SkillUp`, `Recipes.Station`, `Recipes.Version`, `Recipes.WindowOpen`, `Route.ForRecipe`, `Route.ForResult`, `Route.TreeItems`, `Route.UnitCost`, `TurnIns.Get`, `TurnIns.KEY`, `TurnIns.Recipes`
+- **Production**: `Order.Add`, `Order.AddRecipe`, `Order.Entries`, `Order.OnChange`, `Order.Remove`, `Order.SetCrafts`
+- **Ledger**: `History.AddSalesLines`, `History.AllTime`, `History.Heat`, `History.OnChange`, `History.Sale`, `History.SaleCount`, `History.SoldCount`, `History.UnitCost`
+- **Best Crafts**: none
+- **Gold**: none
+- **Crafting Screen**: none
+
+Core's shared helpers on the addon table itself (`L`, `FormatMoney`,
+`FormatCoins`, `FormatROI`, `GetBuyPrices`, `GetAfterAHCut`,
+`GetOutputAuctionPrice`, `CastSeconds`, `HairLine`, `QueueStep`,
+`RedrawWhenLoaded`, `Refresh`, `AddLine`, `SetNameTooltipOwner`,
+`SetRowTooltipOwner`) are Core's API too.
 
 ## Events
 
@@ -111,7 +129,6 @@ plain values (item IDs, counts, copper), never a module's internal tables.
 | `BoughtBack` | Core (vendor watcher) | item, n | bought back from a vendor |
 | `Crafted` | Crafting (Recipes: a cast of a recipe; TurnIns: a hand-in) | recipe ID (a turn-in's is negative) | a craft or turn-in finished |
 | `RecipesChanged` | Crafting (Recipes) | none | a profession's recipes were saved again, or the character's professions changed |
-| `AuctionsChanged` | Core (Auctions) | none | your auction counts changed |
 | `VendorPricesChanged` | Core (VendorPrices) | none | a vendor price was recorded |
 
 Add an event here when you add one; a listener for an event that isn't in this
@@ -181,9 +198,12 @@ as it lands, and take its calls off the test's allow-list.
    (`History.AddSalesLines`) moved from the Profit History page into
    `History.lua`, the Ledger's API, where both the page and Best Crafts use
    them. Cleared the last one: the allow-list is empty, and stays so.
-8. **Settle every module's public API.** Each module lists its API; the
-   test checks calls between modules against those lists instead of
-   `ALLOWED_ACROSS`, and this document's module table is brought up to date.
+8. **Done (2026-11-29).** Every module's public API settled: listed under
+   "Public APIs" above (the names in use, kept: they read well, and renaming
+   them would only churn), which the test reads and checks every call
+   between modules against; feature-to-feature links are allowed by module
+   again (rule 2), since the list keeps calls out of internals. The unused
+   `AuctionsChanged` event dropped (Best Crafts uses `Auctions.OnChange`).
 9. **Module tables into `ns`.** The global `VendorProfit` goes, except
    where the game needs a global (slash commands, saved variables).
 10. **Tests onto the APIs.** The 171 direct reads of saved data and the
