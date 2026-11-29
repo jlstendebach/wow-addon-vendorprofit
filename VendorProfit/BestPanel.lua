@@ -646,13 +646,12 @@ function BestPanel.ShowSalesTooltip(owner, nameText, itemID, recipe, entry)
     end
     if heat and heat.sold > 0 then
         GameTooltip:AddLine(string.format(L.BEST_SOLD_RECENT,
-            VendorProfit.HistoryPanel.SoldCount(heat.sold, math.floor(heat.sales + 0.5))), 1, 1, 1)
+            VendorProfit.History.SoldCount(heat.sold, math.floor(heat.sales + 0.5))), 1, 1, 1)
     end
-    local HistoryPanel = VendorProfit.HistoryPanel
-    local item = HistoryPanel and HistoryPanel.AllTime(itemID)
+    local item = VendorProfit.History.AllTime(itemID)
     if item and item.n > 0 then
         GameTooltip:AddLine(L.BEST_SALES_TITLE, NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b)
-        HistoryPanel.AddSalesLines(item, true)
+        VendorProfit.History.AddSalesLines(item, true)
     else
         GameTooltip:AddLine(L.BEST_NO_SALES, 1, 1, 1, true)
     end

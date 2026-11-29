@@ -353,34 +353,11 @@ function HistoryPanel.BestSellers()
         end
     end
     for _, item in ipairs(list) do
-        HistoryPanel.Finish(item)
+        History.Summarize(item)
     end
     return list
 end
 
--- Works out an item's profit, averages and ROIs from its sums.
-function HistoryPanel.Finish(item)
-    item.profit = item.sold - item.cost
-    item.average = item.n > 0 and item.profit / item.n or 0
-    item.roi = item.cost > 0 and item.profit / item.cost or nil
-    local units = item.roiUnits or 0
-    item.averageRoi = units > 0 and (item.roiSum or 0) / units or nil
-    return item
-end
-
--- An item's sales over all time, as Best Sellers shows them (whatever its
--- range), or nil if it hasn't sold.
-function HistoryPanel.AllTime(itemID)
-    local totals = History.ItemTotals()[itemID]
-    if totals == nil then
-        return nil
-    end
-    local item = { item = itemID }
-    for key, value in pairs(totals) do
-        item[key] = value
-    end
-    return HistoryPanel.Finish(item)
-end
 
 local function Sort()
     local db = VendorProfitCharDB
@@ -449,29 +426,6 @@ local function ShowSaleTooltip(row)
     GameTooltip:Show()
 end
 
--- "3000 sold in 15 sales", or "in 1 sale".
-function HistoryPanel.SoldCount(n, sales)
-    return string.format(sales == 1 and L.HISTORY_SOLD_COUNT_ONE or L.HISTORY_SOLD_COUNT, n, sales)
-end
-
--- An item's sales lines for a tooltip (from BestSellers or AllTime): how
--- many, then with withProfit its profit and ROIs (Best Sellers has those in
--- its columns), what one cost and sold for on average, which way they sold,
--- and when it last sold.
-function HistoryPanel.AddSalesLines(item, withProfit)
-    GameTooltip:AddLine(HistoryPanel.SoldCount(item.n, item.sales), 1, 1, 1)
-    if withProfit then
-        GameTooltip:AddDoubleLine(L.HISTORY_AVERAGE, Money(item.average))
-        GameTooltip:AddDoubleLine(L.BEST_PROFIT, Money(item.profit))
-        GameTooltip:AddDoubleLine(L.HISTORY_AVERAGE_ROI, VendorProfit.FormatROI(item.averageRoi), nil, nil, nil, 1, 1, 1)
-        GameTooltip:AddDoubleLine(L.BEST_ROI, VendorProfit.FormatROI(item.roi), nil, nil, nil, 1, 1, 1)
-    end
-    GameTooltip:AddDoubleLine(L.HISTORY_AVERAGE_COST, Money(item.cost / item.n))
-    GameTooltip:AddDoubleLine(L.HISTORY_AVERAGE_SOLD, Money(item.sold / item.n))
-    GameTooltip:AddDoubleLine(L.HISTORY_TO_VENDORS, tostring(item.vendor), nil, nil, nil, 1, 1, 1)
-    GameTooltip:AddDoubleLine(L.HISTORY_AT_AUCTION, tostring(item.auction), nil, nil, nil, 1, 1, 1)
-    GameTooltip:AddLine(string.format(L.HISTORY_LAST_SOLD, date(L.HISTORY_TIME_FORMAT, item.last)), 1, 1, 1)
-end
 
 local function ShowSellerTooltip(row)
     local item = row.seller
@@ -480,7 +434,7 @@ local function ShowSellerTooltip(row)
     end
     VendorProfit.SetRowTooltipOwner(row.hit, { row.item, row.n, row.average, row.profit, row.averageRoi, row.roi })
     GameTooltip:SetText(ItemLabel(item.item))
-    HistoryPanel.AddSalesLines(item, false)
+    History.AddSalesLines(item, false)
     GameTooltip:Show()
 end
 

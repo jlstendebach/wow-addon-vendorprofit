@@ -82,7 +82,7 @@ Production's API. Want to know what sold? The Ledger's API.
 |---|---|---|---|---|
 | **Production** | Order, Plan, Shopper, Poster, Crafter, Banker, Merchant, ProductionPage (the Shopping List page) | `order`, `postQueue`, `postDurations`, `collapsed` (its folded sections) | `Queued(recipe)`, `Queue(recipe, n, exact)`, `Unqueue(recipe, n)`, `QueuedToPost(item)` | `AuctionReturned`, `Crafted` |
 | **Best Crafts** | BestCrafts, BestPanel, ProfessionCycle | `bestFilters`, `bestMinimums`, `bestMinimumsAny`, `bestSort`, `bestFavorites`, `bestExact`, `bestRows` | none needed yet | `RecipesChanged`, `AuctionsChanged`, `VendorPricesChanged` |
-| **Ledger** | History (minus mail and vendor capture), HistoryPanel, PurchasePanel | `history`, `historyRange`, `historySalesSort`, `bestSellersSort`, `purchasesSort` | `UnitCost(item)`, `SoldSince(item, time)`, `Heat(item)`, `SalesTooltip(tooltip, item)` | `AuctionSold`, `AuctionBought`, `VendorSold`, `VendorBought`, `BoughtBack`, `Crafted` |
+| **Ledger** | History (minus mail and vendor capture), HistoryPanel, PurchasePanel | `history`, `historyRange`, `historySalesSort`, `bestSellersSort`, `purchasesSort` | `UnitCost(item)`, `Heat()`, `AllTime(item)`, `Summarize(item)`, `SoldCount(n, sales)`, `AddSalesLines(item, withProfit)` | `AuctionSold`, `AuctionBought`, `VendorSold`, `VendorBought`, `BoughtBack`, `Crafted` |
 | **Gold** | Gold, GoldPanel | `gold`, `goldHidden` (account); `goldRange` | none needed yet | its own game watcher (`PLAYER_MONEY`) |
 | **Crafting Screen** | VendorLine, RouteSection, QueueButton, SearchButton | none | none needed yet | `RecipesChanged` |
 | **Crafting** | Recipes, Route, TurnIns | `professions` | `Recipes.Get/ForItem/ForProfession`, `Route.ForRecipe/UnitCost/TreeItems`, `TurnIns.Get` | none; sends `RecipesChanged`, `Crafted` |
@@ -175,9 +175,12 @@ as it lands, and take its calls off the test's allow-list.
    for the merchant opening, changing or closing itself (Auctionator learns
    vendor prices then), instead of listening to Merchant. Ended the only
    saved data two modules shared. Cleared 2.
-7. **The Ledger's API for Best Crafts.** `SalesTooltip` and `SoldSince`
-   replace Best Crafts borrowing the Profit History page's code. Clears the
-   last one: the allow-list is empty.
+7. **Done (2026-11-29).** The Ledger's API for Best Crafts: an item's
+   all-time sales (`History.AllTime`, summed up by `History.Summarize`), "N
+   sold in M sales" (`History.SoldCount`) and its tooltip lines
+   (`History.AddSalesLines`) moved from the Profit History page into
+   `History.lua`, the Ledger's API, where both the page and Best Crafts use
+   them. Cleared the last one: the allow-list is empty, and stays so.
 8. **Settle every module's public API.** Each module lists its API; the
    test checks calls between modules against those lists instead of
    `ALLOWED_ACROSS`, and this document's module table is brought up to date.
@@ -219,6 +222,9 @@ commits finds the one that broke it.
 - **Step 6, vendor prices:** opening a vendor that sells something cheaper
   than recorded (Best Crafts and the Shopping List use the new price), and
   Best Crafts redrawing at a vendor.
+- **Step 7, sales tooltips:** Best Crafts' tooltip (the hot line, "sold in
+  the last 7 days", the all-time sales lines or "no sales yet"), and Profit
+  History's Best Sellers tooltip.
 
 ## Choices made along the way
 

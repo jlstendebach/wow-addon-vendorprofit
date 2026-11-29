@@ -4379,7 +4379,8 @@ check("no errors from Gold", ev("#__stub.errors") == 0)
 # Every call one file makes into another module is checked against the rules:
 # calls go down the layers, across between features only through the
 # allowed APIs, never up. The calls that broke the rules when this test was
-# written are on ALLOWED_BREAKS; it may only shrink. A file that's added must
+# written went on ALLOWED_BREAKS, which could only shrink; it's empty now
+# (step 7 of the refactor), and stays empty. A file that's added must
 # be given its module here (and in the architecture document).
 MODULE_OF = {
     "Core.lua": "Core", "Events.lua": "Core", "AuctionHouse.lua": "Core", "MailWatcher.lua": "Core",
@@ -4403,9 +4404,7 @@ LAYER = {"Core": 0, "UI kit": 1, "Crafting": 2, "Crafting Screen": 3, "Productio
 # listed by file: a new one is added here on purpose, never by accident.
 ALLOWED_ACROSS = {"BestPanel.lua>Order.lua", "BestPanel.lua>History.lua", "Poster.lua>History.lua",
                   "QueueButton.lua>Order.lua"}
-ALLOWED_BREAKS = {
-    "BestPanel.lua>HistoryPanel.lua",
-}
+ALLOWED_BREAKS = set()
 
 def module_calls():
     """{ (from file, to file) }: every call a file makes into another file's

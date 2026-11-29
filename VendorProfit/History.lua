@@ -635,6 +635,60 @@ function History.Recorded(itemID)
     return Recorded(itemID)
 end
 
+-- For other modules: an item's sales (docs/architecture.md, the Ledger's API) ------
+
+-- Works out an item's profit, averages and ROIs from its sums (an item's
+-- totals, or a range's added up the same way). Returns item.
+function History.Summarize(item)
+    item.profit = item.sold - item.cost
+    item.average = item.n > 0 and item.profit / item.n or 0
+    item.roi = item.cost > 0 and item.profit / item.cost or nil
+    local units = item.roiUnits or 0
+    item.averageRoi = units > 0 and (item.roiSum or 0) / units or nil
+    return item
+end
+
+-- An item's sales over all time, summed up (History.Summarize) as Best
+-- Sellers shows them, or nil if it hasn't sold.
+function History.AllTime(itemID)
+    local totals = DB().items[itemID]
+    if totals == nil then
+        return nil
+    end
+    local item = { item = itemID }
+    for key, value in pairs(totals) do
+        item[key] = value
+    end
+    return History.Summarize(item)
+end
+
+-- "3000 sold in 15 sales", or "in 1 sale".
+function History.SoldCount(n, sales)
+    local L = VendorProfit.L
+    return string.format(sales == 1 and L.HISTORY_SOLD_COUNT_ONE or L.HISTORY_SOLD_COUNT, n, sales)
+end
+
+-- An item's sales lines for the tooltip being built (from AllTime, or a Best
+-- Sellers row): how many, then with withProfit its profit and ROIs (Best
+-- Sellers has those in its columns), what one cost and sold for on average,
+-- which way they sold, and when it last sold. The Profit History tab and
+-- Best Crafts both show them.
+function History.AddSalesLines(item, withProfit)
+    local L, Money, ROI = VendorProfit.L, VendorProfit.FormatMoney, VendorProfit.FormatROI
+    GameTooltip:AddLine(History.SoldCount(item.n, item.sales), 1, 1, 1)
+    if withProfit then
+        GameTooltip:AddDoubleLine(L.HISTORY_AVERAGE, Money(item.average))
+        GameTooltip:AddDoubleLine(L.BEST_PROFIT, Money(item.profit))
+        GameTooltip:AddDoubleLine(L.HISTORY_AVERAGE_ROI, ROI(item.averageRoi), nil, nil, nil, 1, 1, 1)
+        GameTooltip:AddDoubleLine(L.BEST_ROI, ROI(item.roi), nil, nil, nil, 1, 1, 1)
+    end
+    GameTooltip:AddDoubleLine(L.HISTORY_AVERAGE_COST, Money(item.cost / item.n))
+    GameTooltip:AddDoubleLine(L.HISTORY_AVERAGE_SOLD, Money(item.sold / item.n))
+    GameTooltip:AddDoubleLine(L.HISTORY_TO_VENDORS, tostring(item.vendor), nil, nil, nil, 1, 1, 1)
+    GameTooltip:AddDoubleLine(L.HISTORY_AT_AUCTION, tostring(item.auction), nil, nil, nil, 1, 1, 1)
+    GameTooltip:AddLine(string.format(L.HISTORY_LAST_SOLD, date(L.HISTORY_TIME_FORMAT, item.last)), 1, 1, 1)
+end
+
 -- What the game watchers (Core: MailWatcher.lua, VendorWatcher.lua) report --------
 
 -- Which tracked item a sale's mail names: in stock, or missing (its gold
