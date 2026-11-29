@@ -1042,15 +1042,24 @@ local function Mails()
     for id, n in pairs(stub.mail) do if n > 0 then list[#list + 1] = { id, n } end end
     table.sort(list, function(a, b) return a[1] < b[1] end)
     for _, mail in ipairs(stub.invoiceMails) do
-        if (mail.n or 0) > 0 or (mail.money or 0) > 0 or mail.lingering then
+        local attached = false
+        for _, a in pairs(mail.attachments or {}) do attached = attached or a.n > 0 end
+        if (mail.n or 0) > 0 or attached or (mail.money or 0) > 0 or mail.lingering then
             list[#list + 1] = { mail.itemID, mail.n or 0, mail = mail }
         end
     end
     return list
 end
 function GetInboxNumItems() local n = #Mails() return n, n end
+-- A mail with attachments = { { itemID, n }, ... } has several slots, each
+-- taken by itself (TakeInboxItem(index, slot)) or all at once (AutoLoot).
 function GetInboxItem(index, attachment)
     local m = Mails()[index]
+    if m and m.mail and m.mail.attachments then
+        local a = m.mail.attachments[attachment]
+        if a and a.n > 0 then return "item", a.itemID, "icon", a.n end
+        return
+    end
     if m and attachment == 1 and m[2] > 0 then return "item", m[1], "icon", m[2] end
 end
 function GetInboxHeaderInfo(index)
@@ -1065,14 +1074,19 @@ function GetInboxInvoiceInfo(index)
     if invoice == nil then return nil end
     return invoice.type, invoice.itemName, "Someone", invoice.bid, invoice.bid, 0, invoice.consignment or 0, 0, 0, 0, invoice.count
 end
+local function BagsTotal()
+    local n = 0
+    for _, count in pairs(stub.bags) do n = n + count end
+    return n
+end
 local function Answer(m, fn)
     C_Timer.After(0.1, function()
         local money = stub.money
-        local bags = m[1] and stub.bags[m[1]] or 0
+        local bags = BagsTotal()
         fn()
         -- The gold and items arriving, as the game says it.
         if stub.money ~= money and not stub.mailMoneyQuiet then stub.Fire("PLAYER_MONEY") end
-        if m[1] and (stub.bags[m[1]] or 0) ~= bags then stub.Fire("BAG_UPDATE_DELAYED") end
+        if BagsTotal() ~= bags then stub.Fire("BAG_UPDATE_DELAYED") end
         if stub.mailLingers and m.mail then
             m.mail.lingering = true
             C_Timer.After(0.05, function() m.mail.lingering = nil end)
@@ -1080,7 +1094,16 @@ local function Answer(m, fn)
         stub.Fire("MAIL_INBOX_UPDATE")
     end)
 end
-local function TakeItem(m)
+local function TakeItem(m, slot)
+    if m.mail and m.mail.attachments then
+        for index, a in pairs(m.mail.attachments) do
+            if (slot == nil or slot == index) and a.n > 0 then
+                stub.bags[a.itemID] = (stub.bags[a.itemID] or 0) + a.n
+                a.n = 0
+            end
+        end
+        return
+    end
     if m.mail then
         if (m.mail.n or 0) == 0 then return end
         stub.bags[m[1]] = (stub.bags[m[1]] or 0) + m[2]
@@ -1097,9 +1120,9 @@ local function TakeMoney(m)
     end
 end
 -- stub.mailRefuse: the game refuses takes (bags full): nothing arrives.
-function TakeInboxItem(index)
+function TakeInboxItem(index, slot)
     local m = Mails()[index]
-    if m and not stub.mailRefuse then Answer(m, function() TakeItem(m) end) end
+    if m and not stub.mailRefuse then Answer(m, function() TakeItem(m, slot or 1) end) end
 end
 function TakeInboxMoney(index)
     local m = Mails()[index]

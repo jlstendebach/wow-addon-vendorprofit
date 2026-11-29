@@ -741,6 +741,14 @@ opens.
   Now a take only notes what it should bring: a sale is recorded when that
   much gold arrives (PLAYER_MONEY), a purchase or returned auction when that
   many items land (BAG_UPDATE_DELAYED); notes nothing confirms go after 10s.
+- **Every attachment counts** (2026-11-28): auctions of one item that come
+  back together come in one mail, a stack or an item to each attachment
+  slot (38 Truesilver Transformers as 20 and 18; 7 Sniper Scopes as 7
+  slots), and Open All takes them slot by slot (TakeInboxItem(index,
+  slot)). Only slot 1 was read, so once it was taken the rest read as
+  nothing, or as slot 1's stack again, which never arrived in full: 18
+  Transformers, 2 Scopes and 17 Workbenches weren't queued to post. Now
+  the slot being taken is read (every slot for AutoLootMailItem).
 - **Vendor sells are hooked as well as read from the buyback list.** The
   list holds 12, and once it's full of one stack, selling another like it
   pushes off its twin: the list reads the same, and 13+ identical stacks in

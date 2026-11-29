@@ -848,9 +848,12 @@ local function IsReturnedSubject(subject)
 end
 
 -- A mail's auction details: { invoiceType, itemName, bid, consignment,
--- count, itemID, n, key }, or nil if it isn't an auction mail. An auction
+-- count, attachments, key }, or nil if it isn't an auction mail. An auction
 -- that came back (expired or cancelled) has no invoice: invoiceType
--- "returned".
+-- "returned". attachments[i] = { itemID, n } for each slot that still holds
+-- something: auctions of one item that come back together come in one
+-- mail, a stack or an item to each slot (38 Truesilver Transformers as 20
+-- and 18), and each slot is taken by itself.
 local function ReadMail(index)
     local invoiceType, itemName, _, bid, _, _, consignment, _, _, _, count = GetInboxInvoiceInfo(index)
     local _, _, sender, subject, money, _, daysLeft = GetInboxHeaderInfo(index)
@@ -860,10 +863,16 @@ local function ReadMail(index)
         end
         invoiceType = "returned"
     end
-    local _, itemID, _, n = GetInboxItem(index, 1)
+    local attachments = {}
+    for slot = 1, ATTACHMENTS_MAX_RECEIVE or 16 do
+        local _, itemID, _, n = GetInboxItem(index, slot)
+        if itemID then
+            attachments[slot] = { itemID = itemID, n = n or 1 }
+        end
+    end
     return {
         invoiceType = invoiceType, itemName = itemName, bid = bid, consignment = consignment,
-        count = count, itemID = itemID, n = n, money = money,
+        count = count, attachments = attachments, money = money,
         key = table.concat({ invoiceType, tostring(sender), tostring(subject), tostring(itemName),
             tostring(bid), tostring(count), tostring(daysLeft) }, "|"),
     }
@@ -989,43 +998,58 @@ local function CheckItems()
     end
 end
 
+-- What a take takes: the attachment slot asked for, or every slot (nil,
+-- AutoLootMailItem), as { { itemID, n }, ... }.
+local function Taken(mail, slot)
+    if slot then
+        return { mail.attachments[slot] }
+    end
+    local all = {}
+    for index = 1, ATTACHMENTS_MAX_RECEIVE or 16 do
+        all[#all + 1] = mail.attachments[index]
+    end
+    return all
+end
+
 -- Reads a mail's invoice as it's asked to be taken, and notes what it
 -- should bring: a purchase when its item is taken, a sale when its money
--- is, an auction back when its item is. Read live: taking is a request, so
--- the mail at that position is still the one being taken (as it was at the
--- last inbox update only if it's already empty).
-local function TakeMail(index, takingItem, takingMoney)
+-- is, an auction back when its items are. Read live: taking is a request,
+-- so the mail at that position is still the one being taken (as it was at
+-- the last inbox update only if what's asked for is already gone from it).
+-- slot: the attachment slot taken (TakeInboxItem), nil for all of them.
+local function TakeMail(index, takingItem, takingMoney, slot)
     local mail = ReadMail(index)
     local before = inbox[index]
-    if before and (mail == nil or (mail.key == before.key and takingItem and mail.itemID == nil)) then
+    if before and (mail == nil or (mail.key == before.key and takingItem and #Taken(mail, slot) == 0)) then
         mail = before
     end
     if mail == nil then
         return
     end
     local now = GetTime()
-    local function ExpectItems(kind, n, total)
-        if itemBase[mail.itemID] == nil then
-            itemBase[mail.itemID] = { count = InBags(mail.itemID), matched = 0 }
+    local function ExpectItems(kind, itemID, n, total)
+        if itemBase[itemID] == nil then
+            itemBase[itemID] = { count = InBags(itemID), matched = 0 }
         end
-        pendingItems[#pendingItems + 1] = { kind = kind, itemID = mail.itemID, n = n, total = total, time = now }
+        pendingItems[#pendingItems + 1] = { kind = kind, itemID = itemID, n = n, total = total, time = now }
         -- Checked again once it's had time to land, in case no bag update
         -- comes for it.
         C_Timer.After(1, CheckItems)
     end
     if mail.invoiceType == "buyer" and takingItem then
-        if mail.itemID and mail.bid then
-            -- The invoice is for the whole purchase (bid for count items),
-            -- but a purchase of more than a stack comes as one mail per
-            -- stack: this mail's share is its own stack (n) at the price
-            -- each.
-            local count = math.max(mail.count or mail.n or 1, 1)
-            local n = mail.n or count
-            ExpectItems("purchase", n, mail.bid * n / count)
+        for _, item in ipairs(Taken(mail, slot)) do
+            if mail.bid then
+                -- The invoice is for the whole purchase (bid for count
+                -- items), but a purchase of more than a stack comes as one
+                -- stack per mail: this one's share is its own stack (n) at
+                -- the price each.
+                local count = math.max(mail.count or item.n, 1)
+                ExpectItems("purchase", item.itemID, item.n, mail.bid * item.n / count)
+            end
         end
     elseif mail.invoiceType == "returned" and takingItem then
-        if mail.itemID then
-            ExpectItems("returned", mail.n or 1)
+        for _, item in ipairs(Taken(mail, slot)) do
+            ExpectItems("returned", item.itemID, item.n)
         end
     elseif mail.invoiceType == "seller" and takingMoney then
         local itemID = ItemByName(mail.itemName)
@@ -1043,7 +1067,7 @@ local function TakeMail(index, takingItem, takingMoney)
 end
 
 if TakeInboxItem then
-    hooksecurefunc("TakeInboxItem", function(index) TakeMail(index, true, false) end)
+    hooksecurefunc("TakeInboxItem", function(index, slot) TakeMail(index, true, false, slot or 1) end)
 end
 if TakeInboxMoney then
     hooksecurefunc("TakeInboxMoney", function(index) TakeMail(index, false, true) end)

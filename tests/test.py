@@ -3698,6 +3698,32 @@ run('''
 run('__stub.Fire("MAIL_INBOX_UPDATE"); TakeInboxItem(1); __stub.Advance(0.2); AutoLootMailItem(1); __stub.Advance(0.2); TakeInboxItem(1); __stub.Advance(0.2)')
 check("expired and cancelled auctions taken from the mail: queued to post again, as many as came back; other mail isn't",
       queue() == [(50008, 3), (50009, 1)])
+# Auctions of one item that come back together come in one mail, a stack or
+# an item to each attachment slot, each slot taken by itself (the game's Open
+# All takes slot after slot): every slot counts, not just the first.
+run('''
+    VendorProfitCharDB.postQueue = {}
+    __stub.items["item:18631"] = { name = "Truesilver Transformer", cached = true, sellPrice = 1 }
+    __stub.items["item:10548"] = { name = "Sniper Scope", cached = true, sellPrice = 1 }
+    __stub.items["item:279989"] = { name = "Anarchist's Workbench", cached = true, sellPrice = 1 }
+    local scopes, benches = {}, {}
+    for i = 1, 7 do scopes[i] = { itemID = 10548, n = 1 } end
+    for i = 1, 12 do benches[i] = { itemID = 279989, n = 1 } end
+    __stub.invoiceMails = {
+        { subject = "Auction expired: Truesilver Transformer",
+          attachments = { { itemID = 18631, n = 20 }, { itemID = 18631, n = 18 } } },
+        { subject = "Auction expired: Sniper Scope", attachments = scopes },
+        { subject = "Auction expired: Anarchist's Workbench", attachments = benches },
+    }
+    __stub.Fire("MAIL_INBOX_UPDATE")
+''')
+for slot in (1, 2):
+    run('TakeInboxItem(1, %d); __stub.Advance(0.2)' % slot)
+for slot in range(1, 8):
+    run('TakeInboxItem(1, %d); __stub.Advance(0.2)' % slot)
+run('AutoLootMailItem(1); __stub.Advance(1.5)')
+check("several attachments in one returned mail, taken slot by slot or all at once: every one queued",
+      sorted(queue()) == [(10548, 7), (18631, 38), (279989, 12)])
 
 # No answer: asked again after 3 seconds, then gives up for a click.
 run('''
