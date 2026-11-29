@@ -654,6 +654,22 @@ opens.
   count, the first one recorded. TradeSkillMaster takes the bids list or the
   chat line as the answer to a buyout. Which one Forever sends is
   unconfirmed.
+- **...and so does the auction going** (2026-11-28): the Transporter still
+  said "No reply". TradeSkillMaster also takes AUCTION_CANCELED as a
+  buyout's answer, and notes that buying from a row of identical auctions
+  takes the bought one off (AUCTION_CANCELED with its ID) and gives the rest
+  of the row a new ID in the same moment (ITEM_SEARCH_RESULTS_UPDATED with
+  it). Both are followed now: AUCTION_CANCELED for the auction being bought
+  counts (your own auctions fire it too, with other IDs), and the row takes
+  the new ID so the next buy isn't "not found".
+- **Still: the first click buys nothing** (2026-11-28): no gold taken, no
+  error, and the next click (after the "No reply" and a new search) buys.
+  Unexplained. Three changes: the auction's ID is read again from the
+  game's results at the click, in case they changed after the scan; a
+  buyout the game drops is said at once instead of after 15 seconds; and a
+  temporary trace (VendorProfitCharDB.buyTrace: each PlaceBid and every
+  auction house event in the 20 seconds after it, plus every search) to
+  read what Forever actually does. Take the trace out once it's known.
 
 ## Crafting
 
@@ -725,6 +741,14 @@ opens.
   Now a take only notes what it should bring: a sale is recorded when that
   much gold arrives (PLAYER_MONEY), a purchase or returned auction when that
   many items land (BAG_UPDATE_DELAYED); notes nothing confirms go after 10s.
+- **Every attachment counts** (2026-11-28): auctions of one item that come
+  back together come in one mail, a stack or an item to each attachment
+  slot (38 Truesilver Transformers as 20 and 18; 7 Sniper Scopes as 7
+  slots), and Open All takes them slot by slot (TakeInboxItem(index,
+  slot)). Only slot 1 was read, so once it was taken the rest read as
+  nothing, or as slot 1's stack again, which never arrived in full: 18
+  Transformers, 2 Scopes and 17 Workbenches weren't queued to post. Now
+  the slot being taken is read (every slot for AutoLootMailItem).
 - **Vendor sells are hooked as well as read from the buyback list.** The
   list holds 12, and once it's full of one stack, selling another like it
   pushes off its twin: the list reads the same, and 13+ identical stacks in
@@ -776,6 +800,15 @@ opens.
   the realm that name was last seen on is used if there's only one, and
   otherwise nothing is recorded. A log already saved under an empty realm
   is folded into the character's own at its next login.
+- **...but a new player still gets recorded** (2026-11-29): a friend of
+  Josh's had no gold recorded at all after days of use. Unconfirmed, but
+  the one path that records nothing for good was that one: no realm after
+  the retries and no log for that name yet, so nothing, every login. Now
+  the realm is also read from UnitFullName and GetNormalizedRealmName, the
+  name is retried like the realm, and a name never seen before is recorded
+  with no realm ("Name-"): no second character exists to inflate the graph,
+  and it's folded into "Name-Realm" once a realm comes. Only a name seen on
+  several realms still records nothing.
 
 - **Why it's here**: a graph of your gold over time, like TradeSkillMaster's
   Player Gold, so TSM doesn't have to stay installed just for that. The
@@ -791,7 +824,8 @@ opens.
 - **Exact copper, at most one point a minute**: a point is saved when gold
   changes (the last value in a minute wins). TSM rounds to whole gold on
   Forever, which showed a 16s alt as 0. Points older than 90 days are thinned
-  to the last one in each hour, far finer than the graph can draw.
+  to the lowest, highest and last in each hour (only the last was kept
+  before 2026-11-28, so older peaks inside an hour are gone).
 - **Stored as a string** per character ("minute:copper;..."), read once when
   needed, written back on logout: much smaller and faster to load than a Lua
   table of thousands of points.
@@ -828,13 +862,28 @@ opens.
   then above the guide's top, exact to the copper. No tooltip (the first
   version had one, with each character: too busy). The time shows beside the
   page's title.
-- **Cost**: the graph is ~145 samples (about one per 3 pixels), drawn again
-  only when the logs, ticks, range, zoom or minute changed: the window
-  refreshes its open page on every bag and gold change. Measured in the test
-  harness with 7 characters and years of heavy play (56,000 points on the
-  played one): about 200 ms at login to read and thin it (during the
-  loading screen), 70 ms to save at logout, 600 KB saved, 2 ms per redraw.
-  Typical logs are a fraction of that.
+- **Peaks and dips** (2026-11-28): the line is drawn as
+  TradeSkillMaster draws its gold graph (its Graph component): the gold
+  at evenly spaced moments, joined up. TSM's spacing (the span over a
+  third of the plot's width, at most 300, rounded up to whole minutes, its
+  loop keeping points two steps apart) came to about 72 across our plot;
+  Josh asked for 100, so it's 100 evenly spaced, the last at now. Calm, but
+  whatever comes and goes between two points never shows, so a faint band
+  in the line's color (18% alpha) spans, between each two points, the
+  lowest to the highest the gold reached there. Tried first: the line
+  through each stretch's lowest and highest (every peak, but too jagged to
+  read: collecting a day's sales and spending them minutes later made
+  spikes everywhere), then each stretch's time-weighted average (calm, but
+  Josh wanted TSM's line). Every character's points are merged in time
+  order in one pass. The hover goes to the nearest point.
+- **Cost**: 100 points and 99 band pieces, drawn again only when the logs, ticks,
+  range, zoom or minute changed: the window refreshes its open page on
+  every bag and gold change. Measured in the test harness with 7
+  characters and years of heavy play (58,000 points on the played one):
+  about 200 ms at login to read and thin it (during the loading screen),
+  70 ms to save at logout, 600 KB saved; a redraw is 1 ms for a day, 2 ms
+  for 30 days, 25 ms for all time (every point is walked). Typical logs are
+  a fraction of that.
 - **Totals line**: the selected characters' gold now, and the change over
   the last 7 days, like Profit History's line.
 - **TSM import, once, by hand**: Josh's TSM gold log (Josten from Nov 5,

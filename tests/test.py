@@ -1127,6 +1127,61 @@ run('__stub.Fire("BIDS_UPDATED")')
 check("...a bids update later on records nothing more", spent() == before_s + 70)
 run('__stub.ah.wonLate = nil; __stub.ah.wonBy = nil')
 check("no errors with every way of saying it's bought", ev("#__stub.errors") == 0)
+# Said only by the auction going (AUCTION_CANCELED), the rest of the row
+# under a new ID: bought, and the next buy uses the new ID.
+run, ev = shop_client()
+run('__stub.createCount = 4; __stub.bags[2840] = 20; __stub.auctionPrices[3576] = 80'); run(QUEUE + ':Click()')
+run('''
+    __stub.ah.nonCommodity[3576] = true
+    __stub.ah.auctions[3576] = { { auctionID = 401, buyout = 70, quantity = 9 } }
+''')
+run('__stub.OpenAH()'); click(run, "scan"); run('__stub.Advance(3)')
+run('__stub.ah.wonBy = "canceled"')
+before_b, before_s = bought(), spent()
+bids = ev("#__stub.ah.bids")
+click(run, "buy"); run('__stub.Advance(0.5)')
+check("bought, said only by the auction going: recorded once, no 'No reply'", bought() == before_b + 1
+      and spent() == before_s + 70 and ev("VendorProfit.Shopper.Status()") == "ready"
+      and ev("(VendorProfit.Shopper.Message())") == "Bought 1 Tin Bar for |cffffffff70c|r.")
+check("...the row's new ID followed", ev("VendorProfit.Shopper.Listing(3576).rows[1].auctionID") == ev("__stub.ah.bids[%d][1]" % (bids + 1)) + 1000)
+click(run, "buy"); run('__stub.Advance(0.5)')
+check("...and the next buy uses it: bought too", bought() == before_b + 2 and spent() == before_s + 140
+      and ev("__stub.ah.bids[%d][1]" % (bids + 2)) == ev("__stub.ah.bids[%d][1]" % (bids + 1)) + 1000)
+run('__stub.Fire("AUCTION_CANCELED", 999)')
+check("another auction going (one of yours): nothing recorded", spent() == before_s + 140)
+run('__stub.ah.wonBy = nil')
+check("no errors following an auction going", ev("#__stub.errors") == 0)
+# The ID is read again from the game's results at the click: they can
+# change after the scan without a word.
+before_s = spent()
+run('__stub.ah.auctions[3576][1].auctionID = 555')
+bids = ev("#__stub.ah.bids")
+click(run, "buy"); run('__stub.Advance(0.5)')
+check("the results' ID changed since the scan: bought with the new one", ev("__stub.ah.bids[%d][1]" % (bids + 1)) == 555
+      and spent() == before_s + 70)
+check("...traced for reading from the saved file", any(line.split(" ")[1:3] == ["PlaceBid", "555"]
+      for line in ev("VendorProfitCharDB.buyTrace").values()))
+searches = ev("#__stub.ah.searches")
+run('__stub.ah.auctions[3576][1].buyout = 75')
+click(run, "buy"); run('__stub.Advance(0.1)')
+check("nothing at that price in the results any more: no bid, searched again", ev("#__stub.ah.bids") == bids + 1
+      and ev("#__stub.ah.searches") == searches + 1 and "changed since the scan" in ev("(VendorProfit.Shopper.Message())"))
+run('__stub.Advance(3)')
+# The game drops the buyout (busy): said at once, Buy offered again.
+run('__stub.ah.noBidReply = true')
+click(run, "buy")
+run('__stub.Fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED")')
+check("a buyout the game drops: said at once, Buy ready again", ev("VendorProfit.Shopper.Status()") == "ready"
+      and "busy and didn't buy" in ev("(VendorProfit.Shopper.Message())"))
+run('__stub.ah.noBidReply = false; __stub.Advance(20)')
+check("...no 'No reply' later", "No reply" not in (ev("(VendorProfit.Shopper.Message())") or ""))
+run('__stub.ah.ready = false')
+click(run, "buy")
+check("clicked as the auction house got busy: nothing sent, the button shows it held", ev("#__stub.ah.bids") == bids + 2
+      and not ev(BUY + ":IsEnabled()"))
+run('__stub.ah.ready = true; __stub.Advance(0.5)')
+check("...and comes back once it isn't", ev(BUY + ":IsEnabled()"))
+check("no errors reading the auction at the click", ev("#__stub.errors") == 0)
 
 # --- Queue the exact recipe (under Auctionator's Vendor Profit line) ---------------
 run, ev = shop_client()
@@ -3643,6 +3698,32 @@ run('''
 run('__stub.Fire("MAIL_INBOX_UPDATE"); TakeInboxItem(1); __stub.Advance(0.2); AutoLootMailItem(1); __stub.Advance(0.2); TakeInboxItem(1); __stub.Advance(0.2)')
 check("expired and cancelled auctions taken from the mail: queued to post again, as many as came back; other mail isn't",
       queue() == [(50008, 3), (50009, 1)])
+# Auctions of one item that come back together come in one mail, a stack or
+# an item to each attachment slot, each slot taken by itself (the game's Open
+# All takes slot after slot): every slot counts, not just the first.
+run('''
+    VendorProfitCharDB.postQueue = {}
+    __stub.items["item:18631"] = { name = "Truesilver Transformer", cached = true, sellPrice = 1 }
+    __stub.items["item:10548"] = { name = "Sniper Scope", cached = true, sellPrice = 1 }
+    __stub.items["item:279989"] = { name = "Anarchist's Workbench", cached = true, sellPrice = 1 }
+    local scopes, benches = {}, {}
+    for i = 1, 7 do scopes[i] = { itemID = 10548, n = 1 } end
+    for i = 1, 12 do benches[i] = { itemID = 279989, n = 1 } end
+    __stub.invoiceMails = {
+        { subject = "Auction expired: Truesilver Transformer",
+          attachments = { { itemID = 18631, n = 20 }, { itemID = 18631, n = 18 } } },
+        { subject = "Auction expired: Sniper Scope", attachments = scopes },
+        { subject = "Auction expired: Anarchist's Workbench", attachments = benches },
+    }
+    __stub.Fire("MAIL_INBOX_UPDATE")
+''')
+for slot in (1, 2):
+    run('TakeInboxItem(1, %d); __stub.Advance(0.2)' % slot)
+for slot in range(1, 8):
+    run('TakeInboxItem(1, %d); __stub.Advance(0.2)' % slot)
+run('AutoLootMailItem(1); __stub.Advance(1.5)')
+check("several attachments in one returned mail, taken slot by slot or all at once: every one queued",
+      sorted(queue()) == [(10548, 7), (18631, 38), (279989, 12)])
 
 # No answer: asked again after 3 seconds, then gives up for a click.
 run('''
@@ -3995,9 +4076,14 @@ old = old - old % 60
 seeded = ";".join("%d:%d" % (old + 10 * i, 100 + i) for i in range(18)) + ";%d:5000;%d:6000" % (MIN0 - 30, MIN0 - 20)
 run('VendorProfitDB.gold["%s"].log = "%s"; %s.Reload(); __stub.money = 6000; __stub.Fire("PLAYER_LOGIN")' % (KEY, seeded, G))
 run('__stub.Fire("PLAYER_LOGOUT")')
-check("older than 90 days: thinned to each hour's last point; recent points kept",
-      ev('VendorProfitDB.gold["%s"].log' % KEY) == "%d:105;%d:111;%d:117;%d:5000;%d:6000"
-      % (old + 50, old + 110, old + 170, MIN0 - 30, MIN0 - 20))
+check("older than 90 days: thinned to each hour's lowest, highest and last; recent points kept",
+      ev('VendorProfitDB.gold["%s"].log' % KEY) == "%d:100;%d:105;%d:106;%d:111;%d:112;%d:117;%d:5000;%d:6000"
+      % (old, old + 50, old + 60, old + 110, old + 120, old + 170, MIN0 - 30, MIN0 - 20))
+dip = "%d:100;%d:900;%d:50;%d:300" % (old, old + 10, old + 20, old + 30)
+run('VendorProfitDB.gold["%s"].log = "%s;%d:6000"; %s.Reload(); __stub.Fire("PLAYER_LOGIN"); __stub.Fire("PLAYER_LOGOUT")'
+    % (KEY, dip, MIN0 - 20, G))
+check("...a peak and a dip inside one old hour are kept", ev('VendorProfitDB.gold["%s"].log' % KEY)
+      == "%d:900;%d:50;%d:300;%d:6000" % (old + 10, old + 20, old + 30, MIN0 - 20))
 
 # No realm name at login (the game reported "" once on Forever): the gold was
 # logged as a second "Josten-", counted at his first value all the way back,
@@ -4013,6 +4099,22 @@ run6, ev6 = client(CLOCK + '__stub.realm = ""; VendorProfitDB = { gold = { ["Jos
 run6('__stub.Advance(31)')
 check("...never: the realm this name was last seen on", [c.key for c in ev6('%s.Characters()' % G).values()] == [KEY]
       and ev6('%s.ValueAt("%s", __stub.clock)' % (G, KEY)) == 1000000)
+# A new player whose client never gives a realm: recorded with none after the
+# retries (nothing at all was recorded before), and folded into the
+# character's own log once a realm comes.
+run8, ev8 = client(CLOCK + '__stub.realm = ""')
+run8('__stub.Advance(31)')
+check("new, and the realm never comes: recorded anyway, with no realm",
+      [c.key for c in ev8('%s.Characters()' % G).values()] == ["Josten-"]
+      and ev8('%s.ValueAt("Josten-", __stub.clock)' % G) == 1000000)
+run8('__stub.money = 1500000; __stub.Fire("PLAYER_MONEY")')
+check("...and every change after", ev8('%s.ValueAt("Josten-", __stub.clock)' % G) == 1500000)
+run8('__stub.Fire("PLAYER_LOGOUT"); %s.Reload(); __stub.realm = "Blackwolf"; __stub.Fire("PLAYER_LOGIN")' % G)
+check("...folded into the character's own once the realm comes", [c.key for c in ev8('%s.Characters()' % G).values()] == [KEY]
+      and ev8('%s.ValueAt("%s", __stub.clock)' % (G, KEY)) == 1500000)
+# The realm from the game's other ways when GetRealmName has none.
+run9, ev9 = client(CLOCK + '__stub.realm = ""; __stub.fullRealm = "Blackwolf"')
+check("no realm from GetRealmName: taken from UnitFullName", [c.key for c in ev9('%s.Characters()' % G).values()] == [KEY])
 # Gold already logged as "Josten-" is folded into Josten-Blackwolf at login.
 run7, ev7 = client(CLOCK + 'VendorProfitDB = { gold = { ["Josten-Blackwolf"] = { name = "Josten", realm = "Blackwolf", log = "%d:500;%d:900" }, ["Josten-"] = { name = "Josten", realm = "", log = "%d:900;%d:2000" } } }'
                    % (MIN0 - 60, MIN0 - 50, MIN0 - 40, MIN0 - 30))
@@ -4056,7 +4158,12 @@ graph = GP + ".Graph()"
 check("all time: from the first point to now", ev(graph + ".start") == (MIN0 - 20 * 24 * 60) * 60
       and ev(graph + ".finish") == 1800000000)
 check("drawn as one line through the samples", len(ev(GP + ".Segments()")) == ev("#" + graph + ".values") - 1
-      and ev("#" + graph + ".values") > 100)
+      and ev("#" + graph + ".values") == 100)
+# 100 points, evenly spaced from the start to now.
+point_times = list(ev(graph + ".times").values())
+gaps = [b - a for a, b in zip(point_times, point_times[1:])]
+check("100 points, evenly spaced, the last at now", len(point_times) == 100
+      and max(gaps) - min(gaps) < 1e-6 and point_times[-1] == 1800000000)
 check("green: ends higher than it starts", ev(GP + ".Segments()[1].__vertexColor[2]") == 1)
 check("a soft, thin line, our own texture, not snapped to pixels", ev(GP + ".Segments()[1].__thickness") == 2.5
       and ev(GP + ".Segments()[1].__snap") == False and ev(GP + ".Segments()[1].__snapBias") == 0
@@ -4066,6 +4173,29 @@ check("gold labels down the side, round amounts", list(ev(GP + ".YLabels()").val
 check("dates along the bottom", len(ev(GP + ".XLabels()")) >= 2
       and all(re.match(r"^\d\d/\d\d$", t) for t in ev(GP + ".XLabels()").values()))
 check("the hint under the graph", "Drag across the graph" in ev(GF + ".help:GetText()"))
+
+# Peaks and dips between two buckets still show: a 2-minute spike to 90g and
+# a 3-minute dip to 2g, over 20 days.
+spiky = "%d:100000;%d:900000;%d:100000;%d:20000;%d:100000" % (MIN0 - 20 * 24 * 60, MIN0 - 5 * 24 * 60 + 7,
+    MIN0 - 5 * 24 * 60 + 9, MIN0 - 3 * 24 * 60 + 11, MIN0 - 3 * 24 * 60 + 14)
+run5, ev5 = client(CLOCK + '''
+__stub.money = 100000
+VendorProfitDB = { gold = { ["Josten-Blackwolf"] = { name = "Josten", realm = "Blackwolf", log = "%s" } } }''' % spiky)
+run5('SlashCmdList.VENDORPROFIT("gold")')
+spiky_values = list(ev5(graph + ".values").values())
+bands = [dict(b.items()) for b in ev5(graph + ".bands").values()]
+check("the line, read at evenly spaced moments as TradeSkillMaster's is, steps over a 2-minute spike and dip",
+      max(spiky_values) == 100000 and min(spiky_values) == 100000)
+check("...the faint band behind it still reaches the spike and the dip",
+      max(b["high"] for b in bands) == 900000 and min(b["low"] for b in bands) == 20000)
+spike_band = [b for b in bands if b["from"] <= (MIN0 - 5 * 24 * 60 + 7) * 60 <= b["to"]][0]
+check("...in the bucket where it happened", spike_band["high"] == 900000)
+check("...drawn: a piece only where the gold moved, under the line, in the line's color",
+      len(ev5(GP + ".BandPieces()")) == sum(1 for b in bands if b["high"] > b["low"])
+      and ev5(GP + ".BandPieces()[1].__vertexColor[4]") == 0.18
+      and ev5(GP + ".BandPieces()[1].__vertexColor[2]") == ev5(GP + ".Segments()[1].__vertexColor[2]"))
+check("...and the gold axis reaches them", ev5(graph + ".high") >= 900000 and ev5(graph + ".low") <= 20000)
+check("the line ends at the gold now", spiky_values[-1] == 100000)
 
 # Range.
 run('VendorProfit.Panel.Refresh(); ' + GF + '.range:Click()')
@@ -4102,7 +4232,7 @@ check("nothing ticked: says so instead of a flat line", ev(GF + ".empty:IsShown(
       and ev(GF + ".total:GetText()") == "")
 run(GF + '.charactersReset:Click()')
 check("the X shows everyone again", ev(GF + ".characters:GetText()") == "Characters"
-      and ev('VendorProfitDB.goldHidden') is None and len(ev(GP + ".Segments()")) > 100)
+      and ev('VendorProfitDB.goldHidden') is None and len(ev(GP + ".Segments()")) > 60)
 
 # Realms: the realm only shows when there's more than one.
 run('__stub.Advance(1); VendorProfitDB.gold["Kasten-Other"] = { name = "Kasten", realm = "Other", log = "%d:5" }; %s.ShowAll()' % (MIN0 - 5, G))
@@ -4193,7 +4323,7 @@ run('__stub.inCombat = false')
 # One point just now still draws a line.
 run, ev = client(CLOCK)
 run('VendorProfit.Panel.Show("gold")')
-check("a single point: a flat line over the last hour", len(ev(GP + ".Segments()")) > 100
+check("a single point: a flat line over the last hour", len(ev(GP + ".Segments()")) >= 30
       and ev(GP + ".Graph().finish - " + GP + ".Graph().start") == 3600)
 check("no errors from Gold", ev("#__stub.errors") == 0)
 

@@ -41,8 +41,6 @@ local PLOT_HEIGHT = 200
 local X_LABEL_WIDTH = 64
 local HELP_TOP = PLOT_TOP - PLOT_HEIGHT - 22
 local HEIGHT = -HELP_TOP + 10 + PADDING
--- About one sample per 3 pixels.
-local SAMPLES = math.floor(PLOT_WIDTH / 3)
 -- Drags shorter than this are clicks, not zooms.
 local DRAG_PIXELS = 4
 -- The shortest stretch the graph shows, in seconds: a single point just now
@@ -313,6 +311,19 @@ local function PoolLine(index)
     return line
 end
 
+-- The range band's pieces: one per bucket, under the line.
+local BAND_ALPHA = 0.18
+local bandPieces = {}
+local function PoolBand(index)
+    local texture = bandPieces[index]
+    if texture == nil then
+        texture = frame.plot:CreateTexture(nil, "ARTWORK", nil, -1)
+        texture:SetColorTexture(1, 1, 1, 1)
+        bandPieces[index] = texture
+    end
+    return texture
+end
+
 local function PoolGrid(index)
     local texture = grid[index]
     if texture == nil then
@@ -348,6 +359,9 @@ local function ColorLine()
     for index = 1, #graph.values - 1 do
         lines[index]:SetVertexColor(color.r, color.g, color.b, 1)
     end
+    for index = 1, #graph.bands do
+        bandPieces[index]:SetVertexColor(color.r, color.g, color.b, BAND_ALPHA)
+    end
 end
 
 local function HideHover()
@@ -360,8 +374,89 @@ local function HideHover()
     end
 end
 
--- Works out what to draw: the stretch of time, the samples and the gold
--- range, or nil with the reason when there's nothing to draw.
+-- The first of a character's points after a time.
+local function After(minutes, at)
+    local minute = math.floor(at / 60)
+    local low, high = 1, #minutes + 1
+    while low < high do
+        local middle = math.floor((low + high) / 2)
+        if minutes[middle] > minute then
+            high = middle
+        else
+            low = middle + 1
+        end
+    end
+    return low
+end
+
+-- The line's points: POINTS of them, evenly spaced from start to finish.
+-- TradeSkillMaster's spacing (a step of the span over a third of the
+-- plot's width, rounded up to whole minutes, points kept two steps apart)
+-- came to about 72 across our plot; 100 shows a little more.
+local POINTS = 100
+local function SampleTimes(start, finish)
+    local times = {}
+    for index = 0, POINTS - 1 do
+        times[index + 1] = start + (finish - start) * index / (POINTS - 1)
+    end
+    return times
+end
+
+-- What to draw from start to finish:
+--   * the line, as TradeSkillMaster draws its gold graph: the gold at
+--     evenly spaced moments (SampleTimes), joined up. Calm, but whatever
+--     came and went between two points doesn't show on it;
+--   * so a faint band behind it spans, between each two points, the lowest
+--     to the highest the gold reached there: the peaks and dips the line
+--     steps over.
+-- One pass over every character's points, merged in time order. (Tried
+-- first: the line through each stretch's lowest and highest, which showed
+-- every peak but was too jagged to read; then each stretch's average.)
+-- Returns times, values (the line) and bands ({ from, to, low, high }).
+local function Line(characters, start, finish)
+    local current, next, minutesOf, copperOf = {}, {}, {}, {}
+    local total = 0
+    for i, character in ipairs(characters) do
+        minutesOf[i], copperOf[i] = Gold.Points(character.key)
+        current[i] = Gold.ValueAt(character.key, start)
+        next[i] = After(minutesOf[i], start)
+        total = total + current[i]
+    end
+    -- Takes in every change up to a time, calling seen with each total.
+    local function Through(to, seen)
+        while true do
+            local who, at
+            for i = 1, #characters do
+                local minute = minutesOf[i][next[i]]
+                if minute and minute * 60 <= to and (at == nil or minute * 60 < at) then
+                    who, at = i, minute * 60
+                end
+            end
+            if who == nil then
+                return
+            end
+            local value = copperOf[who][next[who]]
+            total = total - current[who] + value
+            current[who] = value
+            next[who] = next[who] + 1
+            seen(total)
+        end
+    end
+    local times = SampleTimes(start, finish)
+    local values, bands = { total }, {}
+    for index = 2, #times do
+        local band = { from = times[index - 1], to = times[index], low = total, high = total }
+        Through(band.to, function(value)
+            band.low, band.high = math.min(band.low, value), math.max(band.high, value)
+        end)
+        values[index] = total
+        bands[#bands + 1] = band
+    end
+    return times, values, bands
+end
+
+-- Works out what to draw: the stretch of time, the line's points and the
+-- gold range, or nil with the reason when there's nothing to draw.
 local function Compute()
     local characters = Gold.Shown()
     if #Gold.Characters() == 0 then
@@ -385,13 +480,13 @@ local function Compute()
         start = finish - MIN_SPAN
     end
 
-    local times, values = {}, {}
+    local times, values, bands = Line(characters, start, finish)
     local low, high = math.huge, -math.huge
-    for index = 0, SAMPLES do
-        local at = start + (finish - start) * index / SAMPLES
-        local value = Gold.Total(characters, at)
-        times[index + 1], values[index + 1] = at, value
+    for _, value in ipairs(values) do
         low, high = math.min(low, value), math.max(high, value)
+    end
+    for _, band in ipairs(bands) do
+        low, high = math.min(low, band.low), math.max(high, band.high)
     end
     -- A flat line still gets some room above and below.
     if high - low < 1 then
@@ -404,7 +499,7 @@ local function Compute()
         high = low + step
     end
     return { start = start, finish = finish, low = low, high = high, step = step,
-        times = times, values = values, characters = characters }
+        times = times, values = values, bands = bands, characters = characters }
 end
 
 -- A gold label on the side: the amount, with 0 in the step's coin (0g on a
@@ -461,6 +556,20 @@ local function Draw()
         line:Show()
     end
     HideFrom(lines, #values)
+    -- The band, at least a pixel tall where the gold moved at all.
+    for index, band in ipairs(graph.bands) do
+        local piece = PoolBand(index)
+        piece:ClearAllPoints()
+        local bottom, top = Y(band.low), Y(band.high)
+        if band.high > band.low then
+            piece:SetPoint("BOTTOMLEFT", frame.plot, "BOTTOMLEFT", X(band.from), bottom)
+            piece:SetSize(math.max(X(band.to) - X(band.from), 1), math.max(top - bottom, 1))
+            piece:Show()
+        else
+            piece:Hide()
+        end
+    end
+    HideFrom(bandPieces, #graph.bands + 1)
     ColorLine()
 end
 
@@ -511,7 +620,21 @@ local function UpdateHover()
         return
     end
     local x = CursorX()
-    local index = math.floor(x / PLOT_WIDTH * SAMPLES + 0.5) + 1
+    -- The point nearest the cursor.
+    local at, times = TimeAt(x), graph.times
+    local low, high = 1, #times
+    while low < high do
+        local middle = math.floor((low + high) / 2)
+        if times[middle] < at then
+            low = middle + 1
+        else
+            high = middle
+        end
+    end
+    local index = low
+    if index > 1 and at - times[index - 1] < times[index] - at then
+        index = index - 1
+    end
     if index ~= hoverIndex then
         hoverIndex = index
         local sampleX = X(graph.times[index])
@@ -757,6 +880,17 @@ end
 
 function GoldPanel.Zoom()
     return zoom
+end
+
+-- The band's pieces shown.
+function GoldPanel.BandPieces()
+    local pieces = {}
+    for _, piece in ipairs(bandPieces) do
+        if piece:IsShown() then
+            pieces[#pieces + 1] = piece
+        end
+    end
+    return pieces
 end
 
 -- The line segments shown.

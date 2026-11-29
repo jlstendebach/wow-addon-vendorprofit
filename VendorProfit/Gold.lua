@@ -13,8 +13,9 @@
 --   goldHidden[key] = true for characters left out of the graph and totals.
 --
 -- A point is saved when gold changes, at most one a minute (the last value
--- in a minute wins). Points older than THIN_AFTER are thinned to the last one
--- in each hour: far finer than the graph can draw.
+-- in a minute wins). Points older than THIN_AFTER are thinned to the lowest,
+-- highest and last in each hour: far finer than the graph can draw, and its
+-- peaks and dips are kept.
 --
 -- Before a character's first point it counts at that first value: an alt
 -- that sat untouched had that gold all along, so it doesn't show as a sudden
@@ -89,8 +90,9 @@ local function Log(key)
     return log
 end
 
--- Keeps the last point of each hour among points older than cutoff (a
--- minute), and drops points that don't change the gold.
+-- Keeps the lowest, highest and last point of each hour among points older
+-- than cutoff (a minute), in order, and drops points that don't change the
+-- gold. (Only the last was kept before: a peak within an hour vanished.)
 local function Thin(log, cutoff)
     local minutes, copper = log.minutes, log.copper
     local keptMinutes, keptCopper = {}, {}
@@ -110,6 +112,18 @@ local function Thin(log, cutoff)
             while last < count and minutes[last + 1] < cutoff and math.floor(minutes[last + 1] / 60) == hour do
                 last = last + 1
             end
+            local lowest, highest = index, index
+            for at = index, last do
+                if copper[at] < copper[lowest] then
+                    lowest = at
+                end
+                if copper[at] > copper[highest] then
+                    highest = at
+                end
+            end
+            local first, second = math.min(lowest, highest), math.max(lowest, highest)
+            Keep(minutes[first], copper[first])
+            Keep(minutes[second], copper[second])
             Keep(minutes[last], copper[last])
             index = last + 1
         else
@@ -205,37 +219,64 @@ local function MergeInto(key)
     DB().gold[key] = nil
 end
 
+-- The realm's name, from whichever of the game's three ways gives one, or
+-- nil.
+local function RealmName()
+    local realm = GetRealmName and GetRealmName()
+    if realm == nil or realm == "" then
+        realm = UnitFullName and select(2, UnitFullName("player"))
+    end
+    if realm == nil or realm == "" then
+        realm = GetNormalizedRealmName and GetNormalizedRealmName()
+    end
+    return realm ~= "" and realm or nil
+end
+
 -- The game can report no realm name at login ("", seen on Forever): the
 -- gold was then logged under "Josten-", a second Josten, who counted at
 -- his first value all the way back (before its first point a character
 -- counts at that value), inflating the graph by his whole balance. So a
--- missing realm is asked again every second, and after LOGIN_RETRIES the
--- realm this name was last seen on is used, if there's just one; with
--- none, nothing is recorded rather than a second character.
+-- missing name or realm is asked again every second, and after
+-- LOGIN_RETRIES the realm this name was last seen on is used, if there's
+-- just one. A name never seen before is recorded with no realm: there's no
+-- second character to make, and it's folded into the character's own log
+-- once a realm comes. (Before 2026-11-29 nothing was recorded then, so a
+-- new player whose client never gave a realm got nothing at all.) Only a
+-- name seen on several realms records nothing: which one is unknown.
 -- Logs already saved under an empty realm are folded into the character's.
 local function Login(tries)
     tries = tries or 0
-    local name, realm = UnitName("player"), GetRealmName()
-    if name == nil then
+    local name, realm = UnitName("player"), RealmName()
+    if (name == nil or name == "" or realm == nil) and tries < Gold.LOGIN_RETRIES then
+        C_Timer.After(1, function() Login(tries + 1) end)
         return
     end
-    if realm == nil or realm == "" then
-        if tries < Gold.LOGIN_RETRIES then
-            C_Timer.After(1, function() Login(tries + 1) end)
-            return
-        end
-        realm = nil
+    if name == nil or name == "" then
+        return
+    end
+    if realm == nil then
+        local seen = 0
         for _, entry in pairs(DB().gold) do
             if entry.name == name and entry.realm and entry.realm ~= "" then
-                if realm ~= nil and realm ~= entry.realm then
-                    return
+                if realm ~= entry.realm then
+                    seen = seen + 1
                 end
                 realm = entry.realm
             end
         end
-        if realm == nil then
+        if seen > 1 then
             return
         end
+    end
+    if realm == nil then
+        -- New, and no realm to be had: recorded with none (see above).
+        playerKey = name .. "-"
+        local gold = DB().gold
+        gold[playerKey] = gold[playerKey] or {}
+        gold[playerKey].name, gold[playerKey].realm = name, ""
+        Thin(Log(playerKey), math.floor(time() / MINUTE) - THIN_AFTER)
+        RecordAtLogin(0)
+        return
     end
     playerKey = name .. "-" .. realm
     local gold = DB().gold
@@ -271,6 +312,13 @@ function Gold.Characters()
         return a.realm < b.realm
     end)
     return list
+end
+
+-- A character's points, oldest first: the minute each starts (minutes
+-- since 1970) and the copper from then. The log's own lists: read only.
+function Gold.Points(key)
+    local log = Log(key)
+    return log.minutes, log.copper
 end
 
 -- A character's gold at a time; before its first point, its first value.
