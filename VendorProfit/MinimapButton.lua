@@ -148,3 +148,5 @@ events:SetScript("OnEvent", function()
     -- Minimap addons may reshape the minimap as they load, just after.
     C_Timer.After(1, MinimapButton.Place)
 end)
+
+Panel.AddCommand("minimap", MinimapButton.Toggle)

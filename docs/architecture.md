@@ -80,14 +80,14 @@ Production's API. Want to know what sold? The Ledger's API.
 
 | Module | Files (today) | Owns saved data | Public API (sketch) | Listens to |
 |---|---|---|---|---|
-| **Production** | Order, Plan, Shopper, Poster, Crafter, Banker, Merchant; the Shopping List page (now in Panel.lua) | `order`, `postQueue`, `postDurations` | `Queued(recipe)`, `Queue(recipe, n, exact)`, `Unqueue(recipe, n)`, `QueuedToPost(item)` | `Crafted`, `AuctionBought`, `AuctionReturned`, `VendorBought` |
+| **Production** | Order, Plan, Shopper, Poster, Crafter, Banker, Merchant, ProductionPage (the Shopping List page) | `order`, `postQueue`, `postDurations`, `collapsed` (its folded sections) | `Queued(recipe)`, `Queue(recipe, n, exact)`, `Unqueue(recipe, n)`, `QueuedToPost(item)` | `Crafted`, `AuctionBought`, `AuctionReturned`, `VendorBought` |
 | **Best Crafts** | BestCrafts, BestPanel, ProfessionCycle | `bestFilters`, `bestMinimums`, `bestMinimumsAny`, `bestSort`, `bestFavorites`, `bestExact`, `bestRows` | none needed yet | `RecipesChanged`, `AuctionsChanged`, `VendorPricesChanged` |
 | **Ledger** | History (minus mail and vendor capture), HistoryPanel, PurchasePanel | `history`, `historyRange`, `historySalesSort`, `bestSellersSort`, `purchasesSort` | `UnitCost(item)`, `SoldSince(item, time)`, `Heat(item)`, `SalesTooltip(tooltip, item)` | `AuctionSold`, `AuctionBought`, `Crafted`, `VendorSold`, `VendorBought`, `BoughtBack` |
 | **Gold** | Gold, GoldPanel | `gold`, `goldHidden` (account); `goldRange` | none needed yet | its own game watcher (`PLAYER_MONEY`) |
 | **Crafting Screen** | VendorLine, RouteSection, QueueButton, SearchButton | none | none needed yet | `RecipesChanged` |
 | **Crafting** | Recipes, Route, TurnIns | `professions` | `Recipes.Get/ForItem/ForProfession`, `Route.ForRecipe/UnitCost/TreeItems`, `TurnIns.Get` | none; sends `RecipesChanged`, `Crafted` (for turn-ins) |
 | **Core** | Core, VendorPrices, Inventory, Auctions; new: Events, auction house services, game watchers | `vendorPrices`, `auctions` | `L`, `FormatMoney`, prices, `Inventory.Count/Total`, `Auctions.Count/Owned`, `AH.LookUp`, `AH.SearchWait`, `AH.Hold`, `Events.Send/Listen` | none; sends the game events below |
-| **UI kit** | Panel (the shell part), ScrollBox, Columns, MinimapButton, OpenButton | `panel`, `collapsed`; `minimap` (account) | `Window.AddPage`, `ScrollBox`, `Columns`, buttons | none |
+| **UI kit** | Panel, ScrollBox, Columns, MinimapButton, OpenButton | `panel`; `minimap` (account) | `Panel.AddPage`, `Panel.AddCommand`, `ScrollBox`, `Columns`, buttons | none |
 
 The API names are a first sketch: settle each one when its module is
 refactored, and update this table.
@@ -139,10 +139,12 @@ as it lands, and take its calls off the test's allow-list.
 1. **Done (2026-11-29).** The events bus (`Events.lua`), and the
    rule-checking test with today's 20 calls that break the rules on its
    allow-list (`ALLOWED_BREAKS` in `tests/test.py`).
-2. **Split `Panel.lua`.** The window shell (frame, tabs, position, folding)
-   becomes the UI kit's `Window`; the Shopping List page moves into
-   Production as its own file and registers itself like the other tabs.
-   Clears 8.
+2. **Done (2026-11-29).** Split `Panel.lua`: it keeps the window shell
+   (frame, tabs, position, `/vprofit`); the Shopping List page moved into
+   Production as `ProductionPage.lua` and registers itself like the other
+   tabs. A page names its own command (`/vprofit best`), and other files add
+   theirs with `Panel.AddCommand` (`minimap`, `prices`, `stations`), so the
+   shell calls no feature. Cleared 8.
 3. **Auction house services into Core.** The batch price lookup (from
    BestCrafts; used by the Shopping List scan and Search), the search limit
    (from Shopper; used by Poster) and holds (Auctions asking Poster whether

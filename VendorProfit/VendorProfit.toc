@@ -31,6 +31,7 @@ Auctions.lua
 History.lua
 Gold.lua
 Panel.lua
+ProductionPage.lua
 MinimapButton.lua
 Columns.lua
 TurnIns.lua

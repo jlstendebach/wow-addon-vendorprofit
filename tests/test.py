@@ -95,7 +95,7 @@ run, ev = client()
 LINE = "AuctionatorCraftingInfoProfessionsFrame.VendorProfitLine"
 
 # --- Loading and attaching ---------------------------------------------------
-check("files loaded in toc order", FILES == ["Core.lua", "Events.lua", "ScrollBox.lua", "VendorPrices.lua", "VendorLine.lua", "Recipes.lua", "Route.lua", "RouteSection.lua", "Inventory.lua", "Plan.lua", "Order.lua", "QueueButton.lua", "SearchButton.lua", "Shopper.lua", "Poster.lua", "Crafter.lua", "OpenButton.lua", "Banker.lua", "Merchant.lua", "Auctions.lua", "History.lua", "Gold.lua", "Panel.lua", "MinimapButton.lua", "Columns.lua", "TurnIns.lua", "BestCrafts.lua", "ProfessionCycle.lua", "BestPanel.lua", "HistoryPanel.lua", "PurchasePanel.lua", "GoldPanel.lua"])
+check("files loaded in toc order", FILES == ["Core.lua", "Events.lua", "ScrollBox.lua", "VendorPrices.lua", "VendorLine.lua", "Recipes.lua", "Route.lua", "RouteSection.lua", "Inventory.lua", "Plan.lua", "Order.lua", "QueueButton.lua", "SearchButton.lua", "Shopper.lua", "Poster.lua", "Crafter.lua", "OpenButton.lua", "Banker.lua", "Merchant.lua", "Auctions.lua", "History.lua", "Gold.lua", "Panel.lua", "ProductionPage.lua", "MinimapButton.lua", "Columns.lua", "TurnIns.lua", "BestCrafts.lua", "ProfessionCycle.lua", "BestPanel.lua", "HistoryPanel.lua", "PurchasePanel.lua", "GoldPanel.lua"])
 check("version read from the .toc", ev("VendorProfit.VERSION") == TOC_VERSION)
 check("the .toc keeps the placeholder; releases and deploys stamp the real version", TOC_VERSION == "@project-version@")
 check("not attached before the professions window opens", not ev("VendorProfit.IsAttached()"))
@@ -479,7 +479,7 @@ def shop_client(sell=600, before_load=""):
 def lines(ev):
     # A collapsible divider's +/- icon isn't part of its title.
     return [re.sub(r"^\|TInterface\\Buttons\\UI-(Plus|Minus)Button-Up:12:12\|t ", "", l)
-            for l in ev("VendorProfit.Panel.Lines()").values()]
+            for l in ev("VendorProfit.ProductionPage.Lines()").values()]
 
 
 DIVIDERS = {"Crafting Queue", "Post Queue", "Profit", "To do", "Already in your bags"}
@@ -519,9 +519,9 @@ def has_line(ev, *parts):
     return any(all(p in l for p in parts) for l in lines(ev))
 
 
-BUY = 'VendorProfit.Panel.RowButton("Buy")'
-SCAN = 'VendorProfit.Panel.RowButton("Shopping List")'
-CRAFT = 'VendorProfit.Panel.RowButton("Craft")'
+BUY = 'VendorProfit.ProductionPage.RowButton("Buy")'
+SCAN = 'VendorProfit.ProductionPage.RowButton("Shopping List")'
+CRAFT = 'VendorProfit.ProductionPage.RowButton("Craft")'
 
 
 def click(run, name):
@@ -531,7 +531,7 @@ def click(run, name):
     elif name == "scan":
         run(SCAN + ":Click()")
     elif name == "cancel":
-        run('VendorProfit.Panel.FindButton("Cancel"):Click()')
+        run('VendorProfit.ProductionPage.FindButton("Cancel"):Click()')
     else:
         raise ValueError(name)
 
@@ -581,27 +581,27 @@ run('__stub.castTimes = { [2670] = 1500 }; VendorProfit.Panel.Refresh()')
 check("...never less than a minute, only counting the casts it knows (10 x 1.5s)", "3. Craft (1 min) | |cff8080803 recipes|r" in headings(ev))
 run('__stub.castTimes = {}; VendorProfit.Panel.Refresh()')
 check("To do: the steps with their counts and buttons stay at the top; their items scroll in a box below",
-      ev("VendorProfit.Panel.TodoScroll():IsShown()") and ev(BUY) is not None and ev(CRAFT) is not None
+      ev("VendorProfit.ProductionPage.TodoScroll():IsShown()") and ev(BUY) is not None and ev(CRAFT) is not None
       and section(ev, "Buy") == ["|Ticon2770:0|t Copper Ore x24 | auction  |cffffffff12s|r", "|Ticon3576:0|t Tin Bar x29 | auction  |cffffffff21s 75c|r"])
-run('VendorProfit.Panel.TODO_ROWS = 7; VendorProfit.Panel.Refresh()')
+run('VendorProfit.ProductionPage.TODO_ROWS = 7; VendorProfit.Panel.Refresh()')
 check("a long To do list scrolls: the box stays at its most rows tall, the list inside as long as it needs",
-      ev("VendorProfit.Panel.TodoScroll():GetHeight()") == 7 * 15 and ev("VendorProfit.Panel.TodoScroll():GetScrollChild():GetHeight()") > 7 * 15)
+      ev("VendorProfit.ProductionPage.TodoScroll():GetHeight()") == 7 * 15 and ev("VendorProfit.ProductionPage.TodoScroll():GetScrollChild():GetHeight()") > 7 * 15)
 check("...with its scroll bar, even after the game's template shows or hides it on a range change",
-      ev("VendorProfit.Panel.TodoScroll().ScrollBar:IsShown()")
-      and ev("(function() local s = VendorProfit.Panel.TodoScroll(); s.ScrollBar:Hide(); s:GetScript('OnScrollRangeChanged')(s, 0, 30); return s.ScrollBar:IsShown() end)()"))
-run('VendorProfit.Panel.TODO_ROWS = 12; VendorProfit.Panel.Refresh()')
+      ev("VendorProfit.ProductionPage.TodoScroll().ScrollBar:IsShown()")
+      and ev("(function() local s = VendorProfit.ProductionPage.TodoScroll(); s.ScrollBar:Hide(); s:GetScript('OnScrollRangeChanged')(s, 0, 30); return s.ScrollBar:IsShown() end)()"))
+run('VendorProfit.ProductionPage.TODO_ROWS = 12; VendorProfit.Panel.Refresh()')
 check("...a short one is as tall as its rows (9 here), no scroll bar with nothing to scroll",
-      ev("VendorProfit.Panel.TodoScroll():GetHeight()") == 9 * 15
-      and ev("VendorProfit.Panel.TodoScroll():GetScrollChild():GetHeight()") == 9 * 15
-      and not ev("VendorProfit.Panel.TodoScroll().ScrollBar:IsShown()")
-      and not ev("(function() local s = VendorProfit.Panel.TodoScroll(); s.ScrollBar:Show(); s:GetScript('OnScrollRangeChanged')(s, 0, 0); return s.ScrollBar:IsShown() end)()"))
+      ev("VendorProfit.ProductionPage.TodoScroll():GetHeight()") == 9 * 15
+      and ev("VendorProfit.ProductionPage.TodoScroll():GetScrollChild():GetHeight()") == 9 * 15
+      and not ev("VendorProfit.ProductionPage.TodoScroll().ScrollBar:IsShown()")
+      and not ev("(function() local s = VendorProfit.ProductionPage.TodoScroll(); s.ScrollBar:Show(); s:GetScript('OnScrollRangeChanged')(s, 0, 0); return s.ScrollBar:IsShown() end)()"))
 check("the box is darker than the window, a little bigger than its items all round",
-      ev("VendorProfit.Panel.TodoScroll().back.__color[4]") > 0 and ev("VendorProfit.Panel.TodoScroll().back:IsShown()")
-      and ev("VendorProfit.Panel.TodoScroll().back:GetHeight()") == ev("VendorProfit.Panel.TodoScroll():GetHeight()") + 12
-      and ev("VendorProfit.Panel.TodoScroll().__point[4]") - ev("VendorProfit.Panel.TodoScroll().back.__point[4]") == 6)
+      ev("VendorProfit.ProductionPage.TodoScroll().back.__color[4]") > 0 and ev("VendorProfit.ProductionPage.TodoScroll().back:IsShown()")
+      and ev("VendorProfit.ProductionPage.TodoScroll().back:GetHeight()") == ev("VendorProfit.ProductionPage.TodoScroll():GetHeight()") + 12
+      and ev("VendorProfit.ProductionPage.TodoScroll().__point[4]") - ev("VendorProfit.ProductionPage.TodoScroll().back.__point[4]") == 6)
 check("...its scroll bar the same 6 in from the box's right edge as the items are from its left",
-      ev("VendorProfit.Panel.TodoScroll().ScrollBar.__points.TOPRIGHT[2] == VendorProfit.Panel.TodoScroll().back")
-      and ev("VendorProfit.Panel.TodoScroll().ScrollBar.__points.TOPRIGHT[4]") == -6)
+      ev("VendorProfit.ProductionPage.TodoScroll().ScrollBar.__points.TOPRIGHT[2] == VendorProfit.ProductionPage.TodoScroll().back")
+      and ev("VendorProfit.ProductionPage.TodoScroll().ScrollBar.__points.TOPRIGHT[4]") == -6)
 check("profit rows: sell prices (auction after the AH cut), expenses (spent so far always shown, under what's left to buy), profits",
       section(ev, "Profit")[:7] == [
     "Vendor price | |cffffffff60s|r", "Auction price | |cffffffff1g 23s 50c|r",
@@ -655,7 +655,7 @@ check("quote within budget: confirm offered",
 ls_ = lines(ev)
 check("the price to confirm shows under the Buy step, above the scroll box",
       ls_[[i for i, l in enumerate(ls_) if l.startswith("1. Buy")][0] + 1] == "|cffffd100Confirm: 24 Copper Ore for |cffffffff12s 70c|r|r")
-check("cancel beside the price to confirm", ev('VendorProfit.Panel.FindButton("Cancel")') is not None)
+check("cancel beside the price to confirm", ev('VendorProfit.ProductionPage.FindButton("Cancel")') is not None)
 click(run, "buy")
 run('__stub.Advance(0.5)')
 check("bought: what it cost is recorded", ev("VendorProfitCharDB.order.spent") == 1270)
@@ -736,25 +736,25 @@ check("clear empties the order and its record", ev("VendorProfit.Order.IsEmpty()
 # --- Queued rows: -, +, show, remove; red when nothing makes money; hover -------------
 run, ev = shop_client()
 run('__stub.createCount = 2'); run(QUEUE + ':Click()')
-Q = 'VendorProfit.Panel.FindRow("Rough Bronze Cuirass x2")'
+Q = 'VendorProfit.ProductionPage.FindRow("Rough Bronze Cuirass x2")'
 check("queued row: cancel, +, - from the right; no Remove button",
       ev(Q + ".icons[1].icon.__texture") == "Interface\\RaidFrame\\ReadyCheck-NotReady"
       and ev(Q + ".icons[2].__text") == "+" and ev(Q + ".icons[3].__text") == "-"
-      and not ev(Q + ".icons[4]") and not ev(Q + ".button:IsShown()") and ev('VendorProfit.Panel.FindButton("Remove")') is None)
+      and not ev(Q + ".icons[4]") and not ev(Q + ".button:IsShown()") and ev('VendorProfit.ProductionPage.FindButton("Remove")') is None)
 run(Q + '.icons[2]:Click()')
 check("+ crafts one more", ev("VendorProfit.Order.Entries()[1].crafts") == 3 and has_line(ev, "Rough Bronze Cuirass x3"))
-Q3 = 'VendorProfit.Panel.FindRow("Rough Bronze Cuirass x3")'
-run(Q3 + '.icons[3]:Click(); ' + 'VendorProfit.Panel.FindRow("Rough Bronze Cuirass x2").icons[3]:Click()')
+Q3 = 'VendorProfit.ProductionPage.FindRow("Rough Bronze Cuirass x3")'
+run(Q3 + '.icons[3]:Click(); ' + 'VendorProfit.ProductionPage.FindRow("Rough Bronze Cuirass x2").icons[3]:Click()')
 check("- crafts one fewer, down to one", ev("VendorProfit.Order.Entries()[1].crafts") == 1)
-Q1 = 'VendorProfit.Panel.FindRow("Rough Bronze Cuirass x1")'
+Q1 = 'VendorProfit.ProductionPage.FindRow("Rough Bronze Cuirass x1")'
 check("...then - is off", not ev(Q1 + ".icons[3]:IsEnabled()"))
 run('VendorProfit.Order.SetCrafts(1, 0)')
 check("never below one", ev("VendorProfit.Order.Entries()[1].crafts") == 1)
 run('__stub.shift = true; ' + Q1 + '.icons[2]:Click()')
 check("shift-click +: five more", ev("VendorProfit.Order.Entries()[1].crafts") == 6)
-run('VendorProfit.Panel.FindRow("Rough Bronze Cuirass x6").icons[3]:Click()')
+run('VendorProfit.ProductionPage.FindRow("Rough Bronze Cuirass x6").icons[3]:Click()')
 check("shift-click -: five fewer", ev("VendorProfit.Order.Entries()[1].crafts") == 1)
-run('VendorProfit.Order.SetCrafts(1, 3); VendorProfit.Panel.FindRow("Rough Bronze Cuirass x3").icons[3]:Click()')
+run('VendorProfit.Order.SetCrafts(1, 3); VendorProfit.ProductionPage.FindRow("Rough Bronze Cuirass x3").icons[3]:Click()')
 check("...never below one", ev("VendorProfit.Order.Entries()[1].crafts") == 1)
 run('__stub.shift = false')
 run('__stub.openedRecipe = nil; __stub.selectedRecipe = nil; ' + Q1 + '.hit:GetScript("OnMouseUp")(' + Q1 + '.hit, "LeftButton")')
@@ -770,15 +770,15 @@ check("...above the row, just past the end of the name",
       and point[4] < ev(Q1 + ".left:GetRight() - " + Q1 + ".hit:GetLeft()"))
 check("makes money: name not red", not ev(Q1 + ".left:GetText()").startswith("|cffff2020"))
 run('__stub.items["item:2866"].sellPrice = 1; __stub.auctionPrices[2866] = 1; VendorProfit.Order.Changed()')
-check("neither vendor nor auction makes money: name in red", ev('VendorProfit.Panel.FindRow("Rough Bronze Cuirass x1").left:GetText()').startswith("|cffff2020"))
-run('VendorProfit.Panel.FindRow("Rough Bronze Cuirass x1").icons[1]:Click()')
+check("neither vendor nor auction makes money: name in red", ev('VendorProfit.ProductionPage.FindRow("Rough Bronze Cuirass x1").left:GetText()').startswith("|cffff2020"))
+run('VendorProfit.ProductionPage.FindRow("Rough Bronze Cuirass x1").icons[1]:Click()')
 check("cancel removes it", ev("VendorProfit.Order.IsEmpty()"))
 check("no errors", ev("#__stub.errors") == 0)
 
 # --- Already in your bags: collapsible -------------------------------------------------
 run, ev = shop_client()
 run('__stub.createCount = 10'); run(QUEUE + ':Click()')
-BAGS = 'VendorProfit.Panel.FindRow("Already in your bags")'
+BAGS = 'VendorProfit.ProductionPage.FindRow("Already in your bags")'
 check("expanded to start, with a minus sign", section(ev, "Already in your bags") == ["|Ticon2840:0|t Copper Bar x3", "|Ticon2841:0|t Bronze Bar x12"]
       and "UI-MinusButton-Up" in ev(BAGS + ".left:GetText()"))
 run(BAGS + '.hit:GetScript("OnMouseUp")(' + BAGS + '.hit, "LeftButton")')
@@ -790,18 +790,18 @@ check("click again: back open", has_line(ev, "Bronze Bar x12") and ev("VendorPro
 
 # Divider lines one screen pixel tall (PixelUtil), set again when the UI scale
 # or screen size changes: a line 1 high could round to no pixels and vanish.
-LINES = 'VendorProfit.Panel.FindRow("To do").lines'
+LINES = 'VendorProfit.ProductionPage.FindRow("To do").lines'
 check("divider lines sized in whole pixels, at least one, and never rounded away to none",
       ev("(function() local l = %s; return l[1].__pixelHeight[2] == 1 and l[2].__pixelHeight[2] == 1 end)()" % LINES)
       and ev("(function() local l = %s; return l[1].__snap == false and l[2].__snap == false and l[1].__texelBias == 0 end)()" % LINES))
 run("(function() local l = %s; l[1].__pixelHeight, l[2].__pixelHeight = nil, nil end)()" % LINES)
 run('__stub.Fire("UI_SCALE_CHANGED")')
 check("...sized again when the UI scale changes",
-      ev("(function() local l = VendorProfit.Panel.FindRow('To do').lines; return l[1].__pixelHeight ~= nil and l[2].__pixelHeight ~= nil end)()"))
+      ev("(function() local l = VendorProfit.ProductionPage.FindRow('To do').lines; return l[1].__pixelHeight ~= nil and l[2].__pixelHeight ~= nil end)()"))
 
 check("...both ends of both lines on the page at one height, either side of the title (not on the title itself)",
       ev("""(function()
-          local row = VendorProfit.Panel.FindRow('To do')
+          local row = VendorProfit.ProductionPage.FindRow('To do')
           local l, r = row.lines[1].__points, row.lines[2].__points
           local page = l.LEFT[2]
           local half = row.left:GetStringWidth() / 2 + 6
@@ -812,7 +812,7 @@ check("...both ends of both lines on the page at one height, either side of the 
 
 # Every section folds the same way.
 def fold(name):
-    row = 'VendorProfit.Panel.FindRow("%s")' % name
+    row = 'VendorProfit.ProductionPage.FindRow("%s")' % name
     run(row + '.hit:GetScript("OnMouseUp")(' + row + '.hit, "LeftButton")')
 fold("Crafting Queue")
 check("Crafting Queue folds away, saying how many are queued", section(ev, "Crafting Queue (1)") == []
@@ -822,7 +822,7 @@ check("Profit folds away", not has_line(ev, "Vendor profit") and "Profit" in hea
 fold("To do")
 check("To do folds just its scroll box: the steps and their buttons stay",
       section(ev, "Buy") is None and ev(BUY) is not None and ev(CRAFT) is not None
-      and not ev("VendorProfit.Panel.TodoScroll():IsShown()")
+      and not ev("VendorProfit.ProductionPage.TodoScroll():IsShown()")
       and headings(ev) == ["Shopping List", "Profit", "Crafting Queue (1)", "Post Queue", "To do", "1. Buy | |cff8080802 items|r",
                            "2. Take from bank | |cff8080801 item|r", "3. Craft | |cff8080803 recipes|r", "Already in your bags"])
 check("Scan stays on the title line with everything folded", ev(SCAN + ".__text") == "Scan")
@@ -1209,7 +1209,7 @@ check("queuing the exact recipe again adds to its own entry", ev("#VendorProfit.
       and ev("VendorProfit.Order.Entries()[1].crafts") == 8)
 check("the exact one is marked in the Queued list", has_line(ev, "Rough Bronze Cuirass x8", "(exact)")
       and has_line(ev, "Rough Bronze Cuirass x4") and not has_line(ev, "Rough Bronze Cuirass x4", "(exact)"))
-run('VendorProfit.Panel.FindRow("Rough Bronze Cuirass x8").hit:GetScript("OnEnter")(VendorProfit.Panel.FindRow("Rough Bronze Cuirass x8").hit)')
+run('VendorProfit.ProductionPage.FindRow("Rough Bronze Cuirass x8").hit:GetScript("OnEnter")(VendorProfit.ProductionPage.FindRow("Rough Bronze Cuirass x8").hit)')
 check("...its tooltip prices the exact recipe", any(l.left == "Cost (exact recipe)" for l in ev("GameTooltip.lines").values()))
 run("GameTooltip:Hide(); VendorProfit.Order.Clear()")
 run('__stub.items["item:2866"].sellPrice = 0; AuctionatorCraftingInfoProfessionsFrame:UpdateTotal()')
@@ -1462,15 +1462,15 @@ run('__stub.requirements[2670] = { { name = "Anvil", met = false } }')
 run('__stub.OpenProfession(164, "Blacksmithing", { %s })' % CUIRASS)
 check("blacksmithing open away from an anvil: says so, not clickable", ev(CRAFT + ".__text") == "Craft"
       and ev(CRAFT + ".tooltip") == "Needs Anvil nearby to craft Rough Bronze Cuirass" and not ev(CRAFT + ":IsEnabled()"))
-run('VendorProfit.Panel.PollCraft()')
+run('VendorProfit.ProductionPage.PollCraft()')
 check("nothing changed: the check doesn't redraw", ev(CRAFT + ".tooltip") == "Needs Anvil nearby to craft Rough Bronze Cuirass")
 # Walking up to an anvil: no event, but the panel notices within a second.
-run('__stub.requirements[2670] = { { name = "Anvil", met = true } }; VendorProfit.Panel.PollCraft()')
+run('__stub.requirements[2670] = { { name = "Anvil", met = true } }; VendorProfit.ProductionPage.PollCraft()')
 check("walked up to an anvil (no event): the panel notices, craft the cuirasses", ev(CRAFT + ".tooltip") == "Craft Rough Bronze Cuirass, 2 times"
       and ev(CRAFT + ":IsEnabled()"))
-run('__stub.requirements[2670] = { { name = "Anvil", met = false } }; VendorProfit.Panel.PollCraft()')
+run('__stub.requirements[2670] = { { name = "Anvil", met = false } }; VendorProfit.ProductionPage.PollCraft()')
 check("...and walking away", ev(CRAFT + ".tooltip") == "Needs Anvil nearby to craft Rough Bronze Cuirass")
-run('__stub.requirements[2670] = { { name = "Anvil", met = true } }; VendorProfit.Panel.PollCraft()')
+run('__stub.requirements[2670] = { { name = "Anvil", met = true } }; VendorProfit.ProductionPage.PollCraft()')
 run('__stub.requirements = {}')
 run('VendorProfit.Order.Clear()')
 check("empty order: no craft button", ev(CRAFT) is None)
@@ -1513,7 +1513,7 @@ run('__stub.requirements[9900] = nil')
 check("a recipe needing no station counts as ready anywhere", nxt().get("open") == "Cooking")
 run('__stub.bags[2841] = 0; __stub.bags[9902] = 0')
 check("nothing you can make: the first step's profession", nxt().get("open") == "Mining")
-run('VendorProfit.Panel.PrintStations()')
+run('VendorProfit.ProductionPage.PrintStations()')
 printed = [p for p in ev("__stub.printed").values()][-3:]
 check("/vprofit stations lists each step's station and what the game says",
       printed[0].endswith("(Mining): Forge, and you're not at one") and printed[2].endswith("(Cooking): needs no station"))
@@ -2432,7 +2432,7 @@ run('''
 ''')
 run('__stub.createCount = 2'); run(QUEUE + ':Click()')
 check("bank section lists what to fetch", section(ev, "Take from bank") == ["|Ticon2840:0|t Copper Bar x7", "|Ticon3576:0|t Tin Bar x7"])
-TAKE = 'VendorProfit.Panel.RowButton("Take from bank")'
+TAKE = 'VendorProfit.ProductionPage.RowButton("Take from bank")'
 check("take button on the bank heading, off until the bank opens",
       ev(TAKE + ":IsShown()") and ev(TAKE + ".__text") == "Take" and not ev(TAKE + ":IsEnabled()")
       and ev(TAKE + ".tooltip") == "Open your bank to take these out.")
@@ -2514,8 +2514,8 @@ check("profit rows in order",
       [l.split(" | ")[0] for l in prof[:7]] == ["Vendor price", "Auction price", "Items you have", "Items to buy",
                                                 "|cff808080Spent on this order so far|r", "Vendor profit", "Auction profit"])
 check("one craft, not '1 crafts'", has_line(ev, "Rough Bronze Cuirass x1", "Blacksmithing, 1 craft") and not has_line(ev, "1 crafts"))
-check("no Clear button on the Crafting Queue", ev('VendorProfit.Panel.RowButton("Crafting Queue")') is None)
-check("no buttons left at the bottom", ev('VendorProfit.Panel.FindButton("Scan again")') is None)
+check("no Clear button on the Crafting Queue", ev('VendorProfit.ProductionPage.RowButton("Crafting Queue")') is None)
+check("no buttons left at the bottom", ev('VendorProfit.ProductionPage.FindButton("Scan again")') is None)
 
 
 # --- Money: two-digit silver and copper after a larger coin; silver kept between gold and copper
@@ -2559,7 +2559,7 @@ check("side tabs on the window's right edge, Best Crafts checked",
       ev("VendorProfitPanel.tabs.best:GetChecked()") and not ev("VendorProfitPanel.tabs.shopping:GetChecked()")
       and ev("VendorProfitPanel.tabs.shopping.__point[3]") == "TOPRIGHT"
       and ev("VendorProfitPanel.tabs.shopping.label") == "Shopping List" and ev("VendorProfitPanel.tabs.best.label") == "Best Crafts")
-check("only the Best Crafts page shows", ev(B + ":IsShown()") and not ev("VendorProfitPanel.tabs ~= nil and VendorProfit.Panel.FindButton('Remove')"))
+check("only the Best Crafts page shows", ev(B + ":IsShown()") and not ev("VendorProfitPanel.tabs ~= nil and VendorProfit.ProductionPage.FindButton('Remove')"))
 run('VendorProfit.Order.Clear()')
 run("VendorProfitPanel.tabs.shopping:Click()")
 check("window in the game's windows' strata, brought to the front when clicked and when opened",
@@ -3564,7 +3564,7 @@ check("no errors loading item names", ev("#__stub.errors") == 0)
 # What the order crafts (and auctions that come back) queued to post; posted at
 # the lowest price listed, one click an item.
 P = "VendorProfit.Poster"
-POST = 'VendorProfit.Panel.RowButton("Post")'
+POST = 'VendorProfit.ProductionPage.RowButton("Post")'
 check("prices with nothing listed: x + min(x, x^0.7) gold, cut to the gold (1g->2g, 3g->5g, 10g->15g, 30g->40g)",
       [ev("%s.Guess(%d)" % (P, g * 10000)) // 10000 for g in (1, 3, 10, 30)] == [2, 5, 15, 40]
       and ev("%s.Guess(1000)" % P) == 2000 and ev("%s.Guess(1000000)" % P) == 1250000)
@@ -3600,22 +3600,22 @@ run('VendorProfit.Panel.Show("shopping")')
 check("the order done, its items still to post: the Post Queue, and To do with just Post",
       ev("VendorProfit.Order.IsEmpty()") and "Post Queue" in headings(ev) and "1. Post | |cff8080802 items|r" in headings(ev)
       and section(ev, "Post Queue") == ["|Ticon50001:0|t Test Shells x200 |cff808080(250 in bags)|r", "|Ticon50002:0|t Test Sword x2"])
-ROW = lambda text: 'VendorProfit.Panel.FindRow("%s")' % text
+ROW = lambda text: 'VendorProfit.ProductionPage.FindRow("%s")' % text
 icon = lambda text, n: ROW(text) + ".icons[%d]" % n   # 1 = x, 2 = +, 3 = -
 run(icon("Test Shells", 2) + ':Click()')
 check("+ posts one more, up to what's in your bags", queue()[0] == (50001, 201))
 run('__stub.shift = true; ' + icon("Test Shells", 2) + ':Click(); __stub.shift = false')
-run('for i = 1, 20 do local r = VendorProfit.Panel.FindRow("Test Shells"); if r.icons[2]:IsEnabled() then __stub.shift = true; r.icons[2]:Click(); __stub.shift = false end end')
+run('for i = 1, 20 do local r = VendorProfit.ProductionPage.FindRow("Test Shells"); if r.icons[2]:IsEnabled() then __stub.shift = true; r.icons[2]:Click(); __stub.shift = false end end')
 check("...never more than you have", queue()[0] == (50001, 250) and not ev(icon("Test Shells", 2) + ":IsEnabled()"))
 run('__stub.shift = true; ' + icon("Test Shells", 3) + ':Click(); __stub.shift = false')
 check("- (five with Shift) posts fewer", queue()[0] == (50001, 245))
 run(icon("Test Sword", 3) + ':Click()')
 check("...never fewer than one: x takes it off", queue()[1] == (50002, 1) and not ev(icon("Test Sword", 3) + ":IsEnabled()"))
 run(icon("Test Sword", 2) + ':Click()')
-run('local r = VendorProfit.Panel.FindRow("Test Shells"); for i = 1, 45 do VendorProfit.Poster.SetCount(50001, 200) end')
+run('local r = VendorProfit.ProductionPage.FindRow("Test Shells"); for i = 1, 45 do VendorProfit.Poster.SetCount(50001, 200) end')
 check("auction house closed: Post says to open it", ev(POST + ".__text") == "Open AH" and not ev(POST + ":IsEnabled()"))
 check("just a Post step, nothing priced yet: no box, with nothing to put in it",
-      ev("VendorProfit.Panel.TodoScroll() == nil or not (VendorProfit.Panel.TodoScroll():IsShown() or VendorProfit.Panel.TodoScroll().back:IsShown())"))
+      ev("VendorProfit.ProductionPage.TodoScroll() == nil or not (VendorProfit.ProductionPage.TodoScroll():IsShown() or VendorProfit.ProductionPage.TodoScroll().back:IsShown())"))
 # Shells: 3 at 40c (bait), then 100c; the sword: 2 auctions at 5g.
 run('''
     __stub.ah.listings[50001] = { { unitPrice = 40, quantity = 3 }, { unitPrice = 100, quantity = 600 }, { unitPrice = 105, quantity = 200 } }
@@ -3633,7 +3633,7 @@ check("priced: the 3 at 40c passed over as bait; matching 1s; the queued 200, no
 check("...and the cheapest prices found listed in To do's box, the bait marked", section(ev, "Listed now: Test Shells")[:3] == [
       ev("VendorProfit.FormatMoney(40)") + " | x3 |cff808080(skipped)|r",
       ev("VendorProfit.FormatMoney(100)") + " | x600", ev("VendorProfit.FormatMoney(105)") + " | x200"])
-check("no Skip any more: the Post Queue's x keeps an item", ev('VendorProfit.Panel.FindButton("Skip")') is None)
+check("no Skip any more: the Post Queue's x keeps an item", ev('VendorProfit.ProductionPage.FindButton("Skip")') is None)
 run(POST + ':Click()')
 posts = lambda: [(p.kind, p.itemID, p.duration, p.quantity, p.price) for p in ev("__stub.ah.posts").values()]
 check("Post: the queued 200 in one post, the shortest duration, at that price", posts() == [("commodity", 50001, 1, 200, 100)]
@@ -3848,8 +3848,8 @@ check("...each saying what it's for and when it fills", all(section(ev, name) ==
       ("Profit", "EMPTY_PROFIT"), ("Crafting Queue", "EMPTY_QUEUED"), ("Post Queue", "EMPTY_POST_QUEUE"),
       ("To do", "EMPTY_TODO"), ("Already in your bags", "EMPTY_BAGS")]))
 check("...no Scan with nothing to scan, no box under To do with no steps", ev(SCAN) is None
-      and ev("VendorProfit.Panel.TodoScroll() == nil or not VendorProfit.Panel.TodoScroll():IsShown()"))
-row = 'VendorProfit.Panel.FindRow("Post Queue")'
+      and ev("VendorProfit.ProductionPage.TodoScroll() == nil or not VendorProfit.ProductionPage.TodoScroll():IsShown()"))
+row = 'VendorProfit.ProductionPage.FindRow("Post Queue")'
 run(row + '.hit:GetScript("OnMouseUp")(' + row + '.hit, "LeftButton")')
 check("folded: nothing under it, saying it holds 0", section(ev, "Post Queue (0)") == [])
 run(row + '.hit:GetScript("OnMouseUp")(' + row + '.hit, "LeftButton")')
@@ -3937,9 +3937,9 @@ check("To do: Buy, Craft (the shells, 1 recipe), then Hand in",
 check("...under the step what to bring and to whom; in the box, like a craft, what it makes, where and how many times; no button",
       has_line(ev, "Thorium Shells x200", "Artilleryman Sheldonore, Ironforge")
       and section(ev, "Hand in") == ["|Ticon18042:0|t Thorium Headed Arrow x200 | |cff808080Ironforge, 1 time|r"]
-      and ev('VendorProfit.Panel.RowButton("Hand in")') is None)
+      and ev('VendorProfit.ProductionPage.RowButton("Hand in")') is None)
 check("a long right side cuts the left short instead of running under it", ev('''(function()
-    local row = VendorProfit.Panel.FindRow("Thorium Shells x200", "Artilleryman")
+    local row = VendorProfit.ProductionPage.FindRow("Thorium Shells x200", "Artilleryman")
     return row.left:GetWidth() + row.right:GetStringWidth() <= 380 - 2 * 16 and row.left:GetWidth() < 380 * 0.55
 end)()'''))
 # Crafting the shells: a step on the way, not posted.
@@ -4341,7 +4341,7 @@ MODULE_OF = {
     "Recipes.lua": "Crafting", "Route.lua": "Crafting", "TurnIns.lua": "Crafting",
     "VendorLine.lua": "Crafting Screen", "RouteSection.lua": "Crafting Screen", "QueueButton.lua": "Crafting Screen",
     "SearchButton.lua": "Crafting Screen",
-    "Order.lua": "Production", "Plan.lua": "Production", "Shopper.lua": "Production", "Poster.lua": "Production",
+    "Order.lua": "Production", "ProductionPage.lua": "Production", "Plan.lua": "Production", "Shopper.lua": "Production", "Poster.lua": "Production",
     "Crafter.lua": "Production", "Banker.lua": "Production", "Merchant.lua": "Production",
     "BestCrafts.lua": "Best Crafts", "BestPanel.lua": "Best Crafts", "ProfessionCycle.lua": "Best Crafts",
     "History.lua": "Ledger", "HistoryPanel.lua": "Ledger", "PurchasePanel.lua": "Ledger",
@@ -4355,9 +4355,7 @@ LAYER = {"Core": 0, "UI kit": 1, "Crafting": 2, "Crafting Screen": 3, "Productio
 ALLOWED_ACROSS = {"BestPanel.lua>Order.lua", "BestPanel.lua>History.lua", "Poster.lua>History.lua",
                   "QueueButton.lua>Order.lua"}
 ALLOWED_BREAKS = {
-    "Auctions.lua>Poster.lua", "Panel.lua>Banker.lua", "Panel.lua>Crafter.lua", "Panel.lua>Merchant.lua",
-    "Panel.lua>Order.lua", "Panel.lua>Poster.lua", "Panel.lua>Recipes.lua", "Panel.lua>Route.lua",
-    "Panel.lua>Shopper.lua", "Recipes.lua>BestPanel.lua", "TurnIns.lua>History.lua", "TurnIns.lua>Order.lua",
+    "Auctions.lua>Poster.lua", "Recipes.lua>BestPanel.lua", "TurnIns.lua>History.lua", "TurnIns.lua>Order.lua",
     "TurnIns.lua>Poster.lua", "BestCrafts.lua>Merchant.lua", "BestPanel.lua>HistoryPanel.lua",
     "BestPanel.lua>Merchant.lua", "History.lua>Merchant.lua", "History.lua>Poster.lua",
     "Shopper.lua>BestCrafts.lua", "SearchButton.lua>BestCrafts.lua",

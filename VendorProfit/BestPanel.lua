@@ -1671,6 +1671,7 @@ Auctions.OnChange(BestPanel.Refresh)
 
 pageDef = {
     name = "best",
+    command = "best",
     icon = "Interface\\Icons\\INV_Misc_Coin_02",
     label = L.TAB_BEST,
     create = Create,

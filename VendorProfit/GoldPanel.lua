@@ -932,6 +932,7 @@ local GOLD_BAR_ICON = select(5, C_Item.GetItemInfoInstant(GOLD_BAR)) or "Interfa
 
 Panel.AddPage({
     name = "gold",
+    command = "gold",
     icon = GOLD_BAR_ICON,
     label = L.TAB_GOLD,
     width = WIDTH,

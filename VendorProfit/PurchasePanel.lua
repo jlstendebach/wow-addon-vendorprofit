@@ -394,6 +394,7 @@ end
 
 pageDef = {
     name = "purchases",
+    command = "purchases",
     icon = "Interface\\Icons\\INV_Misc_Note_01",
     label = L.TAB_PURCHASES,
     width = WIDTH,

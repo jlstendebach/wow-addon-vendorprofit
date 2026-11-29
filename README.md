@@ -341,7 +341,8 @@ Files:
 | `Banker.lua` | Take from bank: moving exactly what's needed into your bags |
 | `Merchant.lua` | Buying what the order needs from the vendor you're talking to |
 | `Auctions.lua` | How many of each item you have up for auction, as of your last visit |
-| `Panel.lua` | The Vendor Profit window and its tabs, the Shopping List tab, moving it, and `/vprofit` |
+| `Panel.lua` | The Vendor Profit window: its tabs, moving it, and `/vprofit` (each tab registers its own page and command) |
+| `ProductionPage.lua` | The Shopping List tab: profit, the queued crafts, the Post Queue, To do and what's in your bags |
 | `MinimapButton.lua` | The minimap button |
 | `Columns.lua` | Lays out the tabs' table columns so values and headings never touch |
 | `TurnIns.lua` | NPC turn-ins priced like recipes (Thorium Shells for Thorium Headed Arrows) |

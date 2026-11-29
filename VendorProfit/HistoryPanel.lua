@@ -955,6 +955,7 @@ end
 
 pageDef = {
     name = "history",
+    command = "history",
     icon = "Interface\\Icons\\INV_Scroll_03",
     label = L.TAB_HISTORY,
     width = WIDTH,
