@@ -51,7 +51,10 @@ Production's API. Want to know what sold? The Ledger's API.
    - Production → Ledger (what an item cost, for the posting floor)
    - Crafting Screen → Production (queue a craft)
 
-   A new one needs a line here, and must not close a loop.
+   A new one needs a line here, and must not close a loop. Until a module's
+   API is settled, the test lists which file-to-file calls count as using
+   it (`ALLOWED_ACROSS` in `tests/test.py`), so a call into another
+   feature's internals can't slip in as "across".
 3. **News goes up as events.** When a lower layer, or a feature with no API
    relationship, needs to tell others something (an auction came back, a
    craft finished, recipes changed), it sends an event on the bus. The sender
@@ -131,8 +134,9 @@ Some code is shared by features but lived inside one of them. It moves to Core:
 Each step is its own `refactor` branch with no change in behaviour, all tests
 passing after it. Moving or adding files means restarting WoW, not `/reload`.
 
-1. The events bus, and the rule-checking test with today's 20 calls that
-   break the rules on its allow-list.
+1. **Done (2026-11-29).** The events bus (`Events.lua`), and the
+   rule-checking test with today's 20 calls that break the rules on its
+   allow-list (`ALLOWED_BREAKS` in `tests/test.py`).
 2. Split `Panel.lua`: the window shell into the UI kit, the Shopping List page
    into Production. Clears 8.
 3. Auction house services into Core. Clears 3.

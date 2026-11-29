@@ -95,7 +95,7 @@ run, ev = client()
 LINE = "AuctionatorCraftingInfoProfessionsFrame.VendorProfitLine"
 
 # --- Loading and attaching ---------------------------------------------------
-check("files loaded in toc order", FILES == ["Core.lua", "ScrollBox.lua", "VendorPrices.lua", "VendorLine.lua", "Recipes.lua", "Route.lua", "RouteSection.lua", "Inventory.lua", "Plan.lua", "Order.lua", "QueueButton.lua", "SearchButton.lua", "Shopper.lua", "Poster.lua", "Crafter.lua", "OpenButton.lua", "Banker.lua", "Merchant.lua", "Auctions.lua", "History.lua", "Gold.lua", "Panel.lua", "MinimapButton.lua", "Columns.lua", "TurnIns.lua", "BestCrafts.lua", "ProfessionCycle.lua", "BestPanel.lua", "HistoryPanel.lua", "PurchasePanel.lua", "GoldPanel.lua"])
+check("files loaded in toc order", FILES == ["Core.lua", "Events.lua", "ScrollBox.lua", "VendorPrices.lua", "VendorLine.lua", "Recipes.lua", "Route.lua", "RouteSection.lua", "Inventory.lua", "Plan.lua", "Order.lua", "QueueButton.lua", "SearchButton.lua", "Shopper.lua", "Poster.lua", "Crafter.lua", "OpenButton.lua", "Banker.lua", "Merchant.lua", "Auctions.lua", "History.lua", "Gold.lua", "Panel.lua", "MinimapButton.lua", "Columns.lua", "TurnIns.lua", "BestCrafts.lua", "ProfessionCycle.lua", "BestPanel.lua", "HistoryPanel.lua", "PurchasePanel.lua", "GoldPanel.lua"])
 check("version read from the .toc", ev("VendorProfit.VERSION") == TOC_VERSION)
 check("the .toc keeps the placeholder; releases and deploys stamp the real version", TOC_VERSION == "@project-version@")
 check("not attached before the professions window opens", not ev("VendorProfit.IsAttached()"))
@@ -4326,6 +4326,103 @@ run('VendorProfit.Panel.Show("gold")')
 check("a single point: a flat line over the last hour", len(ev(GP + ".Segments()")) >= 30
       and ev(GP + ".Graph().finish - " + GP + ".Graph().start") == 3600)
 check("no errors from Gold", ev("#__stub.errors") == 0)
+
+# --- Architecture (docs/architecture.md) ---------------------------------------
+# Every call one file makes into another module is checked against the rules:
+# calls go down the layers, across between features only through the
+# allowed APIs, never up. The calls that broke the rules when this test was
+# written are on ALLOWED_BREAKS; it may only shrink. A file that's added must
+# be given its module here (and in the architecture document).
+MODULE_OF = {
+    "Core.lua": "Core", "Events.lua": "Core", "VendorPrices.lua": "Core", "Inventory.lua": "Core",
+    "Auctions.lua": "Core",
+    "Panel.lua": "UI kit", "ScrollBox.lua": "UI kit", "Columns.lua": "UI kit", "MinimapButton.lua": "UI kit",
+    "OpenButton.lua": "UI kit",
+    "Recipes.lua": "Crafting", "Route.lua": "Crafting", "TurnIns.lua": "Crafting",
+    "VendorLine.lua": "Crafting Screen", "RouteSection.lua": "Crafting Screen", "QueueButton.lua": "Crafting Screen",
+    "SearchButton.lua": "Crafting Screen",
+    "Order.lua": "Production", "Plan.lua": "Production", "Shopper.lua": "Production", "Poster.lua": "Production",
+    "Crafter.lua": "Production", "Banker.lua": "Production", "Merchant.lua": "Production",
+    "BestCrafts.lua": "Best Crafts", "BestPanel.lua": "Best Crafts", "ProfessionCycle.lua": "Best Crafts",
+    "History.lua": "Ledger", "HistoryPanel.lua": "Ledger", "PurchasePanel.lua": "Ledger",
+    "Gold.lua": "Gold", "GoldPanel.lua": "Gold",
+}
+LAYER = {"Core": 0, "UI kit": 1, "Crafting": 2, "Crafting Screen": 3, "Production": 3, "Best Crafts": 3,
+         "Ledger": 3, "Gold": 3}
+# Feature to feature, through public APIs (the architecture document's rule
+# 2). Until each module's API is settled, the calls that count as using it are
+# listed by file: a new one is added here on purpose, never by accident.
+ALLOWED_ACROSS = {"BestPanel.lua>Order.lua", "BestPanel.lua>History.lua", "Poster.lua>History.lua",
+                  "QueueButton.lua>Order.lua"}
+ALLOWED_BREAKS = {
+    "Auctions.lua>Poster.lua", "Panel.lua>Banker.lua", "Panel.lua>Crafter.lua", "Panel.lua>Merchant.lua",
+    "Panel.lua>Order.lua", "Panel.lua>Poster.lua", "Panel.lua>Recipes.lua", "Panel.lua>Route.lua",
+    "Panel.lua>Shopper.lua", "Recipes.lua>BestPanel.lua", "TurnIns.lua>History.lua", "TurnIns.lua>Order.lua",
+    "TurnIns.lua>Poster.lua", "BestCrafts.lua>Merchant.lua", "BestPanel.lua>HistoryPanel.lua",
+    "BestPanel.lua>Merchant.lua", "History.lua>Merchant.lua", "History.lua>Poster.lua",
+    "Shopper.lua>BestCrafts.lua", "SearchButton.lua>BestCrafts.lua",
+}
+
+def module_calls():
+    """{ (from file, to file) }: every call a file makes into another file's
+    module table, directly (VendorProfit.X.f) or through a local alias."""
+    owner = {}
+    for name in FILES:
+        for table in re.findall(r"^VendorProfit\.([A-Z]\w+)\s*=", (ADDON / name).read_text(), re.M):
+            owner.setdefault(table, name)
+    calls = set()
+    for name in FILES:
+        code = re.sub(r"--[^\n]*", "", (ADDON / name).read_text())
+        tables = set(re.findall(r"VendorProfit\.([A-Z]\w+)[.:]\w", code))
+        for alias, table in re.findall(r"local\s+(\w+)\s*=\s*VendorProfit\.([A-Z]\w+)\b(?![.:])", code):
+            if re.search(r"(?<![\w.])" + alias + r"[.:]\w", code):
+                tables.add(table)
+        for table in tables:
+            if table in owner and owner[table] != name:
+                calls.add((name, owner[table]))
+    return calls
+
+def breaks_rules(source, target):
+    a, b = MODULE_OF[source], MODULE_OF[target]
+    if a == b or LAYER[b] < LAYER[a]:
+        return False
+    return not (LAYER[a] == LAYER[b] and "%s>%s" % (source, target) in ALLOWED_ACROSS)
+
+unplaced = [name for name in FILES if name not in MODULE_OF]
+check("every file has a module" + (" (not placed: %s)" % ", ".join(unplaced) if unplaced else ""), not unplaced)
+if not unplaced:
+    broken = {"%s>%s" % call for call in module_calls() if breaks_rules(*call)}
+    new = sorted(broken - ALLOWED_BREAKS)
+    fixed = sorted(ALLOWED_BREAKS - broken)
+    check("no new calls that break the module rules" + (" (%s)" % ", ".join(new) if new else ""), not new)
+    check("calls fixed are taken off the allow-list" + (" (%s)" % ", ".join(fixed) if fixed else ""), not fixed)
+
+# The events bus.
+run, ev = client()
+run('''
+    __got = {}
+    VendorProfit.Events.Listen("AuctionReturned", function(item, n) table.insert(__got, "a" .. item .. "x" .. n) end)
+    VendorProfit.Events.Listen("AuctionReturned", function() error("listener broke") end)
+    VendorProfit.Events.Listen("AuctionReturned", function(item, n, extra) table.insert(__got, "b" .. tostring(extra)) end)
+    VendorProfit.Events.Send("AuctionReturned", 18631, 18, nil)
+''')
+check("an event reaches every listener, in order, with its arguments, a broken one reported but not stopping the rest",
+      list(ev("__got").values()) == ["a18631x18", "bnil"] and ev("#__stub.errors") == 1)
+check("sent with no listeners: nothing happens", run('VendorProfit.Events.Send("Crafted", 1, 2, 3)') is None)
+misspelt = ev('(function() return select(2, pcall(VendorProfit.Events.Send, "AuctionsReturned")) end)()')
+check("a misspelt event name is an error, not silence", "unknown event AuctionsReturned" in str(misspelt))
+run('''
+    __n = 0
+    local function count() __n = __n + 1 end
+    VendorProfit.Events.Listen("Crafted", count)
+    VendorProfit.Events.Send("Crafted")
+    VendorProfit.Events.Unlisten("Crafted", count)
+    VendorProfit.Events.Send("Crafted")
+''')
+check("a listener that stops listening hears nothing more", ev("__n") == 1)
+known = set(re.findall(r"^    (\w+) = true,", (ADDON / "Events.lua").read_text(), re.M))
+documented = set(re.findall(r"^\| `(\w+)` \|", (ADDON.parent / "docs" / "architecture.md").read_text(), re.M))
+check("the events the bus knows are the ones the architecture document lists", known == documented and len(known) == 10)
 
 # Every string in L is used somewhere.
 sources = "".join((ADDON / name).read_text() for name in FILES)
