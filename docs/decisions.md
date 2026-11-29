@@ -845,19 +845,22 @@ opens.
   then above the guide's top, exact to the copper. No tooltip (the first
   version had one, with each character: too busy). The time shows beside the
   page's title.
-- **Peaks and dips** (2026-11-28): the line was the total read at ~145
-  evenly spaced moments, so whatever came and went between two of them
-  (over 30 days, five hours apart) never showed: the graph looked smoother
-  than the gold was. Drawing each ~3-pixel bucket's lowest and highest as
-  the line showed every peak, but was too jagged to read: collecting a
-  day's sales and spending them minutes later made spikes everywhere. Now
-  the line goes through each bucket's average (the gold held across it,
-  weighted by how long), and a faint band in the line's color (18% alpha)
-  spans each bucket's lowest to highest behind it: where the gold sat, and
-  how far it went. Every character's points are merged in time order. The
-  line ends at the gold now. The hover goes to the nearest point and shows
-  that bucket's average.
-- **Cost**: ~145 points and band pieces, drawn again only when the logs, ticks,
+- **Peaks and dips** (2026-11-28): the line is drawn exactly as
+  TradeSkillMaster draws its gold graph (its Graph component): the gold
+  at evenly spaced moments, joined up. Its step is the span over a third
+  of the plot's width (at most 300), rounded up to whole minutes, and its
+  loop keeps a point only once it's more than a step past the last one and
+  more than a step from the end, so points come out two steps apart (about
+  72 across our plot); the first and last are always kept. Calm, but
+  whatever comes and goes between two points never shows, so a faint band
+  in the line's color (18% alpha) spans, between each two points, the
+  lowest to the highest the gold reached there. Tried first: the line
+  through each stretch's lowest and highest (every peak, but too jagged to
+  read: collecting a day's sales and spending them minutes later made
+  spikes everywhere), then each stretch's time-weighted average (calm, but
+  Josh wanted TSM's line). Every character's points are merged in time
+  order in one pass. The hover goes to the nearest point.
+- **Cost**: ~72 points and band pieces, drawn again only when the logs, ticks,
   range, zoom or minute changed: the window refreshes its open page on
   every bag and gold change. Measured in the test harness with 7
   characters and years of heavy play (58,000 points on the played one):

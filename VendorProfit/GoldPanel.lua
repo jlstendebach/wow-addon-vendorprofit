@@ -41,8 +41,6 @@ local PLOT_HEIGHT = 200
 local X_LABEL_WIDTH = 64
 local HELP_TOP = PLOT_TOP - PLOT_HEIGHT - 22
 local HEIGHT = -HELP_TOP + 10 + PADDING
--- The line is worked out in buckets of about 3 pixels each (see Line).
-local SAMPLES = math.floor(PLOT_WIDTH / 3)
 -- Drags shorter than this are clicks, not zooms.
 local DRAG_PIXELS = 4
 -- The shortest stretch the graph shows, in seconds: a single point just now
@@ -391,18 +389,40 @@ local function After(minutes, at)
     return low
 end
 
--- What to draw from start to finish, in buckets (SAMPLES across the plot,
--- about 3 pixels each), with every character's points merged in time order:
---   * the line goes through each bucket's average: the gold held across it,
---     weighted by how long it was held, at the bucket's middle; then the
---     gold now at the end;
---   * a faint band behind it spans the lowest to the highest the gold
---     reached in each bucket.
--- The first version read the total at each bucket's start: whatever came
--- and went between two reads didn't show. The next drew each bucket's
--- lowest and highest as the line: every peak showed, but collecting a
--- day's sales and spending them minutes later made it a jagged mess. The
--- average shows where the gold sat; the band still shows how far it went.
+-- TradeSkillMaster's spacing of the line's points (its Graph component): a
+-- step of the span over a third of the plot's width (at most 300), rounded
+-- up to whole minutes. Its loop keeps a point only once it's more than a
+-- step past the last one kept and more than a step from the end, so the
+-- points come out two steps apart; the first and the last are always kept.
+local MAX_PLOT_POINTS = 300
+local function SampleTimes(start, finish)
+    local step = math.ceil((finish - start) / math.min(PLOT_WIDTH / 3, MAX_PLOT_POINTS) / 60) * 60
+    step = math.max(step, 60)
+    local times = {}
+    local at = start
+    while true do
+        local previous = times[#times]
+        if previous == nil or at == finish or (at - previous > step and finish - at > step) then
+            times[#times + 1] = at
+        end
+        if at == finish then
+            break
+        end
+        at = math.min(at + step, finish)
+    end
+    return times
+end
+
+-- What to draw from start to finish:
+--   * the line, as TradeSkillMaster draws its gold graph: the gold at
+--     evenly spaced moments (SampleTimes), joined up. Calm, but whatever
+--     came and went between two points doesn't show on it;
+--   * so a faint band behind it spans, between each two points, the lowest
+--     to the highest the gold reached there: the peaks and dips the line
+--     steps over.
+-- One pass over every character's points, merged in time order. (Tried
+-- first: the line through each stretch's lowest and highest, which showed
+-- every peak but was too jagged to read; then each stretch's average.)
 -- Returns times, values (the line) and bands ({ from, to, low, high }).
 local function Line(characters, start, finish)
     local current, next, minutesOf, copperOf = {}, {}, {}, {}
@@ -413,13 +433,8 @@ local function Line(characters, start, finish)
         next[i] = After(minutesOf[i], start)
         total = total + current[i]
     end
-    local times, values, bands = {}, {}, {}
-    local width = (finish - start) / SAMPLES
-    for bucket = 0, SAMPLES - 1 do
-        local from = start + width * bucket
-        local to = bucket == SAMPLES - 1 and finish or from + width
-        local low, high = total, total
-        local held, since = 0, from
+    -- Takes in every change up to a time, calling seen with each total.
+    local function Through(to, seen)
         while true do
             local who, at
             for i = 1, #characters do
@@ -429,22 +444,25 @@ local function Line(characters, start, finish)
                 end
             end
             if who == nil then
-                break
+                return
             end
-            held = held + total * (at - since)
-            since = at
             local value = copperOf[who][next[who]]
             total = total - current[who] + value
             current[who] = value
             next[who] = next[who] + 1
-            low, high = math.min(low, total), math.max(high, total)
+            seen(total)
         end
-        held = held + total * (to - since)
-        times[#times + 1] = (from + to) / 2
-        values[#values + 1] = to > from and held / (to - from) or total
-        bands[#bands + 1] = { from = from, to = to, low = low, high = high }
     end
-    times[#times + 1], values[#values + 1] = finish, total
+    local times = SampleTimes(start, finish)
+    local values, bands = { total }, {}
+    for index = 2, #times do
+        local band = { from = times[index - 1], to = times[index], low = total, high = total }
+        Through(band.to, function(value)
+            band.low, band.high = math.min(band.low, value), math.max(band.high, value)
+        end)
+        values[index] = total
+        bands[#bands + 1] = band
+    end
     return times, values, bands
 end
 
@@ -873,6 +891,10 @@ end
 
 function GoldPanel.Zoom()
     return zoom
+end
+
+function GoldPanel.PlotWidth()
+    return PLOT_WIDTH
 end
 
 -- The band's pieces shown.

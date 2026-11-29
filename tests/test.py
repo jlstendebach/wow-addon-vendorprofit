@@ -4116,7 +4116,16 @@ graph = GP + ".Graph()"
 check("all time: from the first point to now", ev(graph + ".start") == (MIN0 - 20 * 24 * 60) * 60
       and ev(graph + ".finish") == 1800000000)
 check("drawn as one line through the samples", len(ev(GP + ".Segments()")) == ev("#" + graph + ".values") - 1
-      and ev("#" + graph + ".values") > 100)
+      and ev("#" + graph + ".values") > 60)
+# Spaced as TradeSkillMaster spaces its points: a step of the span over a
+# third of the plot's width, rounded up to whole minutes; kept two steps
+# apart, the first and last always.
+span = 20 * 24 * 3600
+plot_width = ev(GP + ".PlotWidth()")
+tsm_step = -(-span // min(plot_width / 3, 300) // 60) * 60
+gaps = [b - a for a, b in zip(list(ev(graph + ".times").values()), list(ev(graph + ".times").values())[1:])]
+check("points spaced as TradeSkillMaster's: two of its steps apart, the last at now",
+      all(g == 2 * tsm_step for g in gaps[:-1]) and 0 < gaps[-1] <= 3 * tsm_step)
 check("green: ends higher than it starts", ev(GP + ".Segments()[1].__vertexColor[2]") == 1)
 check("a soft, thin line, our own texture, not snapped to pixels", ev(GP + ".Segments()[1].__thickness") == 2.5
       and ev(GP + ".Segments()[1].__snap") == False and ev(GP + ".Segments()[1].__snapBias") == 0
@@ -4137,8 +4146,8 @@ VendorProfitDB = { gold = { ["Josten-Blackwolf"] = { name = "Josten", realm = "B
 run5('SlashCmdList.VENDORPROFIT("gold")')
 spiky_values = list(ev5(graph + ".values").values())
 bands = [dict(b.items()) for b in ev5(graph + ".bands").values()]
-check("the line goes through where the gold sat: a 2-minute spike barely moves it",
-      max(spiky_values) < 120000 and min(spiky_values) > 90000)
+check("the line, read at evenly spaced moments as TradeSkillMaster's is, steps over a 2-minute spike and dip",
+      max(spiky_values) == 100000 and min(spiky_values) == 100000)
 check("...the faint band behind it still reaches the spike and the dip",
       max(b["high"] for b in bands) == 900000 and min(b["low"] for b in bands) == 20000)
 spike_band = [b for b in bands if b["from"] <= (MIN0 - 5 * 24 * 60 + 7) * 60 <= b["to"]][0]
@@ -4185,7 +4194,7 @@ check("nothing ticked: says so instead of a flat line", ev(GF + ".empty:IsShown(
       and ev(GF + ".total:GetText()") == "")
 run(GF + '.charactersReset:Click()')
 check("the X shows everyone again", ev(GF + ".characters:GetText()") == "Characters"
-      and ev('VendorProfitDB.goldHidden') is None and len(ev(GP + ".Segments()")) > 100)
+      and ev('VendorProfitDB.goldHidden') is None and len(ev(GP + ".Segments()")) > 60)
 
 # Realms: the realm only shows when there's more than one.
 run('__stub.Advance(1); VendorProfitDB.gold["Kasten-Other"] = { name = "Kasten", realm = "Other", log = "%d:5" }; %s.ShowAll()' % (MIN0 - 5, G))
@@ -4276,7 +4285,7 @@ run('__stub.inCombat = false')
 # One point just now still draws a line.
 run, ev = client(CLOCK)
 run('VendorProfit.Panel.Show("gold")')
-check("a single point: a flat line over the last hour", len(ev(GP + ".Segments()")) > 100
+check("a single point: a flat line over the last hour", len(ev(GP + ".Segments()")) >= 30
       and ev(GP + ".Graph().finish - " + GP + ".Graph().start") == 3600)
 check("no errors from Gold", ev("#__stub.errors") == 0)
 
