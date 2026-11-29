@@ -402,7 +402,7 @@ local function ScanningText()
     local done, total = Shopper.ScanProgress()
     local text = string.format(L.BUTTON_SCANNING, math.min(done + 1, total), total)
     if Shopper.WaitingForLimit() then
-        text = text .. " " .. string.format(L.SCAN_LIMIT_WAIT, Shopper.SEARCH_LIMIT)
+        text = text .. " " .. string.format(L.SCAN_LIMIT_WAIT, VendorProfit.AuctionHouse.SEARCH_LIMIT)
     end
     return text
 end

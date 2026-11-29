@@ -86,6 +86,10 @@ function Poster.Status()
     return status
 end
 
+-- While posting, nothing else asks the auction house for your auctions: a
+-- multisell creates its auctions one at a time (Auctions.lua waits).
+VendorProfit.AuctionHouse.AddHold(function() return status == "posting" end)
+
 function Poster.Current()
     return current
 end
@@ -356,8 +360,8 @@ local function Search()
         return
     end
     -- The game drops searches while it's busy, and the server limits them
-    -- (shared with buying: VendorProfit.Shopper).
-    local wait = VendorProfit.Shopper.SearchWait()
+    -- (shared with buying: Core's AuctionHouse.lua).
+    local wait = VendorProfit.AuctionHouse.SearchWait()
     if not C_AuctionHouse.IsThrottledMessageSystemReady() or wait > 0 then
         C_Timer.After(math.max(wait, Poster.THROTTLE_POLL), function()
             if current == item then Search() end

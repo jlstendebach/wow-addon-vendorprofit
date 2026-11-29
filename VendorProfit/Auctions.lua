@@ -77,7 +77,8 @@ local function Read()
 end
 
 -- Asks once things go quiet: QUERY_DELAY after the last post or cancel, and
--- not while the Post step is posting. A multisell creates its auctions one
+-- not while something holds the auction house (AuctionHouse.lua: the Post
+-- step posting). A multisell creates its auctions one
 -- at a time, and asking after each spent the auction house's request
 -- allowance the posting and price searches need.
 local queryPending, lastAsked = false, 0
@@ -88,9 +89,8 @@ local function Query()
     end
     queryPending = true
     local function Later()
-        local Poster = VendorProfit.Poster
         local wait = lastAsked + Auctions.QUERY_DELAY - GetTime()
-        if wait > 0 or (Poster and Poster.Status() == "posting") then
+        if wait > 0 or VendorProfit.AuctionHouse.IsHeld() then
             C_Timer.After(math.max(wait, Auctions.QUERY_DELAY), Later)
             return
         end

@@ -14,6 +14,7 @@ local ADDON_NAME, ns = ...
 local VendorProfit = ns.VendorProfit
 local Route = VendorProfit.Route
 local Recipes = VendorProfit.Recipes
+local AuctionHouse = VendorProfit.AuctionHouse
 local L = VendorProfit.L
 
 local SearchButton = {}
@@ -65,19 +66,19 @@ local function AuctionatorSearch(result)
     end)
 end
 
--- Click: one batch lookup for the whole tree (Best Crafts' Scan, for one
--- recipe), much quicker than a search per item.
+-- What a lookup that didn't finish says.
+local FAILED_TEXT = { closed = L.BEST_AH_CLOSED, failed = L.SEARCH_NO_ANSWER, nothing = L.SEARCH_NOTHING }
+
+-- Click: one batch lookup for the whole tree (Core's, as Best Crafts' Scan
+-- uses for a profession), much quicker than a search per item.
 local function LookUp(result)
     local itemIDs = Route.TreeItems(result.itemID, Recipes.ReagentsFromSchematic(result.recipeSchematic))
-    VendorProfit.BestCrafts.LookUpItems(itemIDs, function(text, isError)
-        if isError then
-            if text == L.BEST_SCAN_FAILED then
-                text = L.SEARCH_NO_ANSWER
-            end
-            print(string.format(L.SEARCH_FAILED, text))
+    AuctionHouse.LookUp(itemIDs, function(outcome)
+        if outcome ~= "done" then
+            print(string.format(L.SEARCH_FAILED, FAILED_TEXT[outcome]))
         end
         VendorProfit.Refresh()
-    end)
+    end, "search")
 end
 
 local function OnClick(button)
@@ -95,7 +96,7 @@ end
 local function OnEnter(button)
     GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
     GameTooltip:SetText(L.SEARCH_TREE)
-    if VendorProfit.BestCrafts.IsScanning() then
+    if AuctionHouse.IsLookingUp() then
         GameTooltip:AddLine(L.SEARCH_BUSY, 1, 1, 1, true)
     else
         GameTooltip:AddLine(L.SEARCH_TREE_HELP, 1, 1, 1, true)
@@ -109,7 +110,7 @@ local buttons = {}
 local function UpdateShown(button)
     button:SetShown(button.result ~= nil and AuctionHouseOpen())
     -- Off while a lookup (this or Best Crafts' Scan) is running.
-    button:SetEnabled(not VendorProfit.BestCrafts.IsScanning())
+    button:SetEnabled(not AuctionHouse.IsLookingUp())
 end
 
 local listening = false
@@ -144,10 +145,9 @@ function SearchButton.Create(frame, anchor)
     button:Hide()
     frame.VendorProfitSearchButton = button
     buttons[#buttons + 1] = button
-    -- BestCrafts.lua loads after this file; by now it's there.
     if not listening then
         listening = true
-        VendorProfit.BestCrafts.OnChange(UpdateAll)
+        AuctionHouse.OnChange(UpdateAll)
     end
     return anchor
 end

@@ -323,6 +323,7 @@ Files:
 | --- | --- |
 | `Core.lua` | Prices, working out the shown recipe, attaching to Auctionator's frame |
 | `Events.lua` | The events bus: how modules tell each other news without calling each other (`docs/architecture.md`) |
+| `AuctionHouse.lua` | What several features share at the auction house: the search limit, holds, and the batch price lookup |
 | `ScrollBox.lua` | The scroll boxes every list uses: shaded, padded, the scroll bar only when there's more than fits (`docs/ui-design.md`) |
 | `VendorPrices.lua` | Usual vendor prices, for items Auctionator hasn't seen a vendor sell yet; updated with `/vprofit prices` |
 | `VendorLine.lua` | The Vendor Profit line |
@@ -346,7 +347,7 @@ Files:
 | `MinimapButton.lua` | The minimap button |
 | `Columns.lua` | Lays out the tabs' table columns so values and headings never touch |
 | `TurnIns.lua` | NPC turn-ins priced like recipes (Thorium Shells for Thorium Headed Arrows) |
-| `BestCrafts.lua` | Ranking a profession's recipes, and the batch price lookup |
+| `BestCrafts.lua` | Ranking a profession's recipes, and Best Crafts' Scan |
 | `ProfessionCycle.lua` | Best Crafts' Professions button: opening each profession in turn |
 | `BestPanel.lua` | The Best Crafts tab, and the button in the professions window's title bar |
 | `History.lua` | Profit history: what items cost you as they come in, and their sales |

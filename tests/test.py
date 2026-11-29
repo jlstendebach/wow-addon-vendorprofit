@@ -95,7 +95,7 @@ run, ev = client()
 LINE = "AuctionatorCraftingInfoProfessionsFrame.VendorProfitLine"
 
 # --- Loading and attaching ---------------------------------------------------
-check("files loaded in toc order", FILES == ["Core.lua", "Events.lua", "ScrollBox.lua", "VendorPrices.lua", "VendorLine.lua", "Recipes.lua", "Route.lua", "RouteSection.lua", "Inventory.lua", "Plan.lua", "Order.lua", "QueueButton.lua", "SearchButton.lua", "Shopper.lua", "Poster.lua", "Crafter.lua", "OpenButton.lua", "Banker.lua", "Merchant.lua", "Auctions.lua", "History.lua", "Gold.lua", "Panel.lua", "ProductionPage.lua", "MinimapButton.lua", "Columns.lua", "TurnIns.lua", "BestCrafts.lua", "ProfessionCycle.lua", "BestPanel.lua", "HistoryPanel.lua", "PurchasePanel.lua", "GoldPanel.lua"])
+check("files loaded in toc order", FILES == ["Core.lua", "Events.lua", "AuctionHouse.lua", "ScrollBox.lua", "VendorPrices.lua", "VendorLine.lua", "Recipes.lua", "Route.lua", "RouteSection.lua", "Inventory.lua", "Plan.lua", "Order.lua", "QueueButton.lua", "SearchButton.lua", "Shopper.lua", "Poster.lua", "Crafter.lua", "OpenButton.lua", "Banker.lua", "Merchant.lua", "Auctions.lua", "History.lua", "Gold.lua", "Panel.lua", "ProductionPage.lua", "MinimapButton.lua", "Columns.lua", "TurnIns.lua", "BestCrafts.lua", "ProfessionCycle.lua", "BestPanel.lua", "HistoryPanel.lua", "PurchasePanel.lua", "GoldPanel.lua"])
 check("version read from the .toc", ev("VendorProfit.VERSION") == TOC_VERSION)
 check("the .toc keeps the placeholder; releases and deploys stamp the real version", TOC_VERSION == "@project-version@")
 check("not attached before the professions window opens", not ev("VendorProfit.IsAttached()"))
@@ -3144,14 +3144,16 @@ run('for i = 1, 4 do __stub.Fire("AUCTION_HOUSE_AUCTION_CREATED"); __stub.Advanc
 check("...a multisell (auctions created one at a time): once, after the last", ev("__stub.ah.ownedQueries") == 3)
 run('__stub.Advance(1)')
 check("...then read", ev("__stub.ah.ownedQueries") == 4)
+check("no hold on the auction house when nothing's posting", not ev("VendorProfit.AuctionHouse.IsHeld()"))
 run('''
-    __stub.__savedPosterStatus = VendorProfit.Poster.Status
-    VendorProfit.Poster.Status = function() return "posting" end
+    __stub.__held = true
+    VendorProfit.AuctionHouse.AddHold(function() return __stub.__held end)
     __stub.Fire("AUCTION_HOUSE_AUCTION_CREATED")
 ''')
 run('__stub.Advance(3)')
-check("...not while the Post step is posting (it needs the auction house's requests)", ev("__stub.ah.ownedQueries") == 4)
-run('VendorProfit.Poster.Status = __stub.__savedPosterStatus; __stub.Advance(1)')
+check("...not while something holds the auction house (the Post step posting needs its requests)",
+      ev("__stub.ah.ownedQueries") == 4)
+run('__stub.__held = false; __stub.Advance(1)')
 check("...but once it's done", ev("__stub.ah.ownedQueries") == 5)
 run(B + ".auctionsHeading:Click()")
 check("sort by AH: most up for auction first", [l.split(" | ")[0].split("|t ")[-1] for l in best()][:2] == ["Rough Bronze Cuirass", "Rough Bronze Shoulders"]
@@ -3175,8 +3177,8 @@ run('''
     __stub.ah.listings[2866] = { { unitPrice = 1300, quantity = 3 } }
     __stub.items["item:2865"].bind = 1
 ''')
-check("batches stay within the server's 100 item limit", ev("VendorProfit.BestCrafts.BATCH") <= 100)
-run("VendorProfit.BestCrafts.BATCH = 3")
+check("batches stay within the server's 100 item limit", ev("VendorProfit.AuctionHouse.BATCH") <= 100)
+run("VendorProfit.AuctionHouse.BATCH = 3")
 run('__stub.OpenAH()')
 check("scan on at the auction house", ev("" + B + ".scan:IsEnabled()"))
 run("" + B + ".scan:Click()")
@@ -3763,10 +3765,12 @@ run(POST + ':Click(); __stub.Advance(0.5)')
 run(POST + ':Click(); __stub.Advance(16)')
 check("a slow multisell, still going after 15 seconds: still posting, not cut short", ev("%s.Status()" % P) == "posting"
       and queue() == [(50012, 5)] and ev("__stub.bags[50012]") == 2)
+check("...holding the auction house while it posts", ev("VendorProfit.AuctionHouse.IsHeld()"))
 run('__stub.Advance(30)')
 check("...done once all 5 have left: posted as one, off the queue, not offered again to post 0",
       "Posted 5 Slow Sword" in " ".join(lines(ev)) and queue() == [] and ev("%s.Status()" % P) == "idle"
       and not any(h.startswith("1. Post") for h in headings(ev)))
+check("...and letting it go", not ev("VendorProfit.AuctionHouse.IsHeld()"))
 # A stray error mid-post (it may not even be about the post): if the rest
 # leaves anyway, that's the post done.
 run('''
@@ -4334,7 +4338,7 @@ check("no errors from Gold", ev("#__stub.errors") == 0)
 # written are on ALLOWED_BREAKS; it may only shrink. A file that's added must
 # be given its module here (and in the architecture document).
 MODULE_OF = {
-    "Core.lua": "Core", "Events.lua": "Core", "VendorPrices.lua": "Core", "Inventory.lua": "Core",
+    "Core.lua": "Core", "Events.lua": "Core", "AuctionHouse.lua": "Core", "VendorPrices.lua": "Core", "Inventory.lua": "Core",
     "Auctions.lua": "Core",
     "Panel.lua": "UI kit", "ScrollBox.lua": "UI kit", "Columns.lua": "UI kit", "MinimapButton.lua": "UI kit",
     "OpenButton.lua": "UI kit",
@@ -4355,10 +4359,9 @@ LAYER = {"Core": 0, "UI kit": 1, "Crafting": 2, "Crafting Screen": 3, "Productio
 ALLOWED_ACROSS = {"BestPanel.lua>Order.lua", "BestPanel.lua>History.lua", "Poster.lua>History.lua",
                   "QueueButton.lua>Order.lua"}
 ALLOWED_BREAKS = {
-    "Auctions.lua>Poster.lua", "Recipes.lua>BestPanel.lua", "TurnIns.lua>History.lua", "TurnIns.lua>Order.lua",
+    "Recipes.lua>BestPanel.lua", "TurnIns.lua>History.lua", "TurnIns.lua>Order.lua",
     "TurnIns.lua>Poster.lua", "BestCrafts.lua>Merchant.lua", "BestPanel.lua>HistoryPanel.lua",
     "BestPanel.lua>Merchant.lua", "History.lua>Merchant.lua", "History.lua>Poster.lua",
-    "Shopper.lua>BestCrafts.lua", "SearchButton.lua>BestCrafts.lua",
 }
 
 def module_calls():

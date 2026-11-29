@@ -86,7 +86,7 @@ Production's API. Want to know what sold? The Ledger's API.
 | **Gold** | Gold, GoldPanel | `gold`, `goldHidden` (account); `goldRange` | none needed yet | its own game watcher (`PLAYER_MONEY`) |
 | **Crafting Screen** | VendorLine, RouteSection, QueueButton, SearchButton | none | none needed yet | `RecipesChanged` |
 | **Crafting** | Recipes, Route, TurnIns | `professions` | `Recipes.Get/ForItem/ForProfession`, `Route.ForRecipe/UnitCost/TreeItems`, `TurnIns.Get` | none; sends `RecipesChanged`, `Crafted` (for turn-ins) |
-| **Core** | Core, VendorPrices, Inventory, Auctions; new: Events, auction house services, game watchers | `vendorPrices`, `auctions` | `L`, `FormatMoney`, prices, `Inventory.Count/Total`, `Auctions.Count/Owned`, `AH.LookUp`, `AH.SearchWait`, `AH.Hold`, `Events.Send/Listen` | none; sends the game events below |
+| **Core** | Core, Events, AuctionHouse, VendorPrices, Inventory, Auctions; new: game watchers | `vendorPrices`, `auctions` | `L`, `FormatMoney`, prices, `Inventory.Count/Total`, `Auctions.Count/Owned`, `AuctionHouse.LookUp/CanLookUp/IsLookingUp/OnChange`, `AuctionHouse.SearchWait/LastSearched`, `AuctionHouse.AddHold/IsHeld`, `Events.Send/Listen` | none; sends the game events below |
 | **UI kit** | Panel, ScrollBox, Columns, MinimapButton, OpenButton | `panel`; `minimap` (account) | `Panel.AddPage`, `Panel.AddCommand`, `ScrollBox`, `Columns`, buttons | none |
 
 The API names are a first sketch: settle each one when its module is
@@ -145,10 +145,13 @@ as it lands, and take its calls off the test's allow-list.
    tabs. A page names its own command (`/vprofit best`), and other files add
    theirs with `Panel.AddCommand` (`minimap`, `prices`, `stations`), so the
    shell calls no feature. Cleared 8.
-3. **Auction house services into Core.** The batch price lookup (from
-   BestCrafts; used by the Shopping List scan and Search), the search limit
-   (from Shopper; used by Poster) and holds (Auctions asking Poster whether
-   it's posting). Clears 3.
+3. **Done (2026-11-29).** Auction house services into Core
+   (`AuctionHouse.lua`): the batch price lookup (from BestCrafts; Best
+   Crafts' Scan, the Shopping List's scan and Search use it, and it reports
+   how it ended as an outcome each caller words for itself), the search limit
+   and the latest search (from Shopper; Poster uses it too), and holds:
+   Poster says when it's posting with `AddHold(fn)`, and Auctions waits
+   while `IsHeld()`. Cleared 3.
 4. **Game watchers into Core.** The mail, vendor and merchant capture leaves
    History and becomes watchers that send `AuctionSold`, `AuctionBought`,
    `AuctionReturned`, `VendorSold`, `VendorBought` and `BoughtBack`; the
@@ -174,6 +177,23 @@ as it lands, and take its calls off the test's allow-list.
 11. **One folder per module** inside `VendorProfit/` (`Core/`, `UI/`,
     `Crafting/`, `CraftingScreen/`, `Production/`, `BestCrafts/`, `Ledger/`,
     `Gold/`), and the README's file list grouped the same way.
+
+## Test in game when the refactor is done
+
+Josh tests once, after the last step, not between steps. Each step adds
+what it moved here; when something's wrong, `git bisect` over the step
+commits finds the one that broke it.
+
+- **Step 2, the Shopping List page:** every section, folding them, and each
+  To do button (Buy, Craft, take from the bank, Post); hovering Craft to open
+  a profession, then switching tabs while it's covered; every `/vprofit`
+  command (plain, `reset`, `best`, `history`, `purchases`, `gold`,
+  `minimap`, `prices`, `stations`).
+- **Step 3, the auction house:** Best Crafts' Scan (progress, its message,
+  live prices after), the professions window's Search (and Shift-click), the
+  Shopping List's Scan (its first batch lookup, then each item; the "waiting
+  for the search limit" note on a big order), posting a multisell and your
+  auction counts updating after it, and closing the auction house mid-scan.
 
 ## Choices made along the way
 

@@ -5,43 +5,23 @@
 -- Ranking uses Auctionator's prices straight away. At the auction house,
 -- Scan looks up live lowest prices for everything that matters to those
 -- professions: every recipe's tree (Route.TreeItems) merged into one list of
--- unique items, looked up in batches with C_AuctionHouse.SearchForItemKeys,
--- the same batch query the auction house uses for favorites. That's a few
--- requests instead of one per item. The results are browse results, which
--- Auctionator also saves to its own prices while the auction house is open.
--- Items with nothing listed have no auction price until the next scan.
---
--- The crafting screen's Search uses the same lookup for one recipe's tree.
+-- unique items, looked up with Core's batch lookup (AuctionHouse.lua): a few
+-- requests instead of one per item. Items with nothing listed have no
+-- auction price until the next scan.
 
 local ADDON_NAME, ns = ...
 local VendorProfit = ns.VendorProfit
 local Recipes = VendorProfit.Recipes
 local Route = VendorProfit.Route
+local AuctionHouse = VendorProfit.AuctionHouse
 local L = VendorProfit.L
 
 local BestCrafts = {}
 VendorProfit.BestCrafts = BestCrafts
 
-BestCrafts.BATCH = 100          -- items per lookup: the server's limit, more disconnects you
-BestCrafts.LOOKUP_TIMEOUT = 15  -- seconds
-BestCrafts.THROTTLE_POLL = 0.2
--- Browse results are shared with the auction house's own Browse tab and
--- other addons (TradeSkillMaster, Auctionator), which browse too, often as
--- the auction house opens. When their results replace ours, ours are sent
--- again this long after, rather than waiting out the timeout, at most
--- RESENDS times per batch. The same when the game drops a request.
-BestCrafts.RESEND_DELAY = 1
-BestCrafts.RESENDS = 2
--- Item info that never loads doesn't hold a lookup up longer than this.
-BestCrafts.LOAD_TIMEOUT = 5
-
-local BIND_ON_PICKUP = 1
-local SORTS = { { sortOrder = 0, reverseSort = false } } -- by price
-
 -- Live prices are per item, whichever professions' scan found them; covers
 -- says which professions' every item was looked up, for "Live prices from".
 local live         -- { prices = { [itemID] = lowest }, checked = { [itemID] = true }, covers = { [key] = true }, time }
-local scan         -- { professions (keys), batches, batch, results, waiting } while scanning
 local message, messageIsError
 
 local listeners = {}
@@ -71,8 +51,10 @@ local function Changed()
     end
 end
 
+-- Whether a batch lookup is running: Best Crafts' Scan, or someone else's
+-- (they share one).
 function BestCrafts.IsScanning()
-    return scan ~= nil
+    return AuctionHouse.IsLookingUp()
 end
 
 function BestCrafts.Message()
@@ -296,203 +278,17 @@ end
 
 -- Live lookup ------------------------------------------------------------------
 
-local function AuctionHouseOpen()
-    return AuctionHouseFrame ~= nil and AuctionHouseFrame:IsShown()
-end
-
 function BestCrafts.CanScan()
-    return scan == nil and AuctionHouseOpen() and C_AuctionHouse.SearchForItemKeys ~= nil
+    return AuctionHouse.CanLookUp()
 end
 
--- Ends the scan. A profession scan's outcome shows on Best Crafts; a lookup
--- for one recipe's tree (Search) reports to its caller instead.
-local function Finish(text, isError)
-    local current = scan
-    scan = nil
-    if current and current.onDone then
-        current.onDone(text, isError, current.live)
-    else
-        message, messageIsError = text, isError
-    end
-    Changed()
-end
-
-local SendBatch
-
-local function BatchDone()
-    local current = scan
-    for _, itemID in ipairs(current.batches[current.batch]) do
-        current.live.checked[itemID] = true
-    end
-    current.batch = current.batch + 1
-    current.resends = 0
-    if current.batch > #current.batches then
-        if current.professions then
-            -- Kept with what earlier scans found, so scanning one profession
-            -- doesn't drop another's live prices.
-            local merged = live or { prices = {}, checked = {}, covers = {} }
-            for itemID in pairs(current.live.checked) do
-                merged.checked[itemID] = true
-                merged.prices[itemID] = current.live.prices[itemID]
-            end
-            for _, key in ipairs(current.professions) do
-                merged.covers[key] = true
-            end
-            merged.time = time()
-            live = merged
-        end
-        Finish(L.BEST_SCANNED)
-        return
-    end
-    SendBatch()
-end
-
--- Adds browse results to the scan. Results for items outside this batch mean
--- they're someone else's (the auction house's own browsing): ignored.
-local function AddResults(results)
-    local current = scan
-    local inBatch = current.inBatch
-    for _, result in ipairs(results or {}) do
-        local itemID = result.itemKey and result.itemKey.itemID
-        if itemID == nil or not inBatch[itemID] then
-            return false
-        end
-    end
-    for _, result in ipairs(results or {}) do
-        local itemID = result.itemKey.itemID
-        if (result.totalQuantity or 0) > 0 and result.minPrice then
-            local prices = current.live.prices
-            prices[itemID] = math.min(prices[itemID] or result.minPrice, result.minPrice)
-        end
-    end
-    return true
-end
-
-function SendBatch()
-    local current = scan
-    if current == nil then
-        return
-    end
-    if not AuctionHouseOpen() then
-        Finish(L.BEST_AH_CLOSED, true)
-        return
-    end
-    if not C_AuctionHouse.IsThrottledMessageSystemReady() then
-        C_Timer.After(BestCrafts.THROTTLE_POLL, function()
-            if scan == current then SendBatch() end
-        end)
-        return
-    end
-    local items = current.batches[current.batch]
-    local keys, inBatch = {}, {}
-    for _, itemID in ipairs(items) do
-        keys[#keys + 1] = C_AuctionHouse.MakeItemKey(itemID)
-        inBatch[itemID] = true
-    end
-    current.inBatch = inBatch
-    current.waiting = true
-    current.sends = (current.sends or 0) + 1
-    local sent = current.sends
-    C_AuctionHouse.SearchForItemKeys(keys, SORTS)
-    C_Timer.After(BestCrafts.LOOKUP_TIMEOUT, function()
-        if scan == current and current.sends == sent and current.waiting then
-            Finish(L.BEST_SCAN_FAILED, true)
-        end
-    end)
-    Changed()
-end
-
--- Our results were replaced, or the request dropped: send the batch again
--- soon, unless an answer comes first.
-local function Resend()
-    local current = scan
-    if current == nil or not current.waiting or (current.resends or 0) >= BestCrafts.RESENDS then
-        return
-    end
-    current.resends = (current.resends or 0) + 1
-    local sent = current.sends
-    C_Timer.After(BestCrafts.RESEND_DELAY, function()
-        if scan == current and current.sends == sent and current.waiting then
-            SendBatch()
-        end
-    end)
-end
-
-local function OnResults(event, added)
-    local current = scan
-    if current == nil or not current.waiting then
-        return
-    end
-    local results = event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" and C_AuctionHouse.GetBrowseResults() or added
-    if not AddResults(results) then
-        -- Someone else's browse: it may have replaced ours.
-        Resend()
-        return
-    end
-    if C_AuctionHouse.HasFullBrowseResults and not C_AuctionHouse.HasFullBrowseResults() then
-        C_AuctionHouse.RequestMoreBrowseResults()
-        return
-    end
-    current.waiting = false
-    BatchDone()
-end
-
--- Looks up live lowest prices for itemIDs in batches. With professions (the
--- Scan button), they become Best Crafts' live prices; with onDone(text,
--- isError) instead, the caller hears how it went (Auctionator saves what's
--- found either way).
-local function LookUp(itemIDs, professions, onDone)
-    if professions then
-        message = nil
-    end
-    scan = { professions = professions, onDone = onDone, loading = true }
-    Changed()
-    local current = scan
-    local pending = #itemIDs
-    local function Start()
-        if scan ~= current or not current.loading then
-            return
-        end
-        -- Only items that can be listed.
-        local listable = {}
-        for _, itemID in ipairs(itemIDs) do
-            local bindType = select(14, C_Item.GetItemInfo(itemID))
-            if bindType ~= BIND_ON_PICKUP then
-                listable[#listable + 1] = itemID
-            end
-        end
-        if #listable == 0 then
-            Finish(current.professions and L.BEST_NOTHING_TO_SCAN or L.SEARCH_NOTHING, true)
-            return
-        end
-        current.batches = {}
-        for index = 1, #listable, BestCrafts.BATCH do
-            local batch = {}
-            for i = index, math.min(index + BestCrafts.BATCH - 1, #listable) do
-                batch[#batch + 1] = listable[i]
-            end
-            current.batches[#current.batches + 1] = batch
-        end
-        current.batch = 1
-        current.loading = false
-        current.live = { prices = {}, checked = {} }
-        SendBatch()
-    end
-    if pending == 0 then
-        Start()
-        return
-    end
-    for _, itemID in ipairs(itemIDs) do
-        Item:CreateFromItemID(itemID):ContinueOnItemLoad(function()
-            pending = pending - 1
-            if pending == 0 then
-                Start()
-            end
-        end)
-    end
-    -- Some item's info never came: go on without waiting for it.
-    C_Timer.After(BestCrafts.LOAD_TIMEOUT, Start)
-end
+-- What each way a Scan can end says on Best Crafts.
+local SCAN_TEXT = {
+    done = { L.BEST_SCANNED, false },
+    closed = { L.BEST_AH_CLOSED, true },
+    failed = { L.BEST_SCAN_FAILED, true },
+    nothing = { L.BEST_NOTHING_TO_SCAN, true },
+}
 
 -- Scan button: live lowest prices for the recipes of one or more
 -- professions (a key or a list).
@@ -504,55 +300,43 @@ function BestCrafts.Scan(professions)
     if #keys == 0 then
         return
     end
-    LookUp(BestCrafts.Items(keys), keys)
+    message = nil
+    AuctionHouse.LookUp(BestCrafts.Items(keys), function(outcome, found)
+        if outcome == "done" then
+            -- Kept with what earlier scans found, so scanning one profession
+            -- doesn't drop another's live prices.
+            local merged = live or { prices = {}, checked = {}, covers = {} }
+            for itemID in pairs(found.checked) do
+                merged.checked[itemID] = true
+                merged.prices[itemID] = found.prices[itemID]
+            end
+            for _, key in ipairs(keys) do
+                merged.covers[key] = true
+            end
+            merged.time = time()
+            live = merged
+        end
+        local text = SCAN_TEXT[outcome]
+        message, messageIsError = text[1], text[2]
+    end, "best")
 end
 
--- Looks up live prices for some items (one recipe's tree for Search, an
--- order's for the shopping scan), in one batch request rather than a search
--- per item. onDone(text, isError, live): live.prices[itemID] is the lowest
--- unit price listed, and live.checked[itemID] is true for every item looked
--- up (so checked but no price means nothing listed). live may be nil or
--- partial if the lookup failed.
-function BestCrafts.LookUpItems(itemIDs, onDone)
-    if not BestCrafts.CanScan() then
-        return false
-    end
-    LookUp(itemIDs, nil, onDone)
-    return true
-end
-
--- What's being scanned: "best" for the Scan button, "items" for
--- LookUpItems.
+-- What's being scanned: "best" for the Scan button, "items" for anyone
+-- else's lookup.
 function BestCrafts.Scanning()
-    return scan and (scan.professions and "best" or "items")
+    if AuctionHouse.IsLookingUp() then
+        return AuctionHouse.LookingUpFor() == "best" and "best" or "items"
+    end
 end
 
 -- Scan progress: batch, batches (nil while item info loads).
 function BestCrafts.Progress()
-    if scan and scan.batches then
-        return scan.batch, #scan.batches
-    end
+    return AuctionHouse.LookUpProgress()
 end
 
-local events = CreateFrame("Frame")
-for _, event in ipairs({ "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED",
-    "AUCTION_HOUSE_CLOSED", "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" }) do
-    pcall(events.RegisterEvent, events, event)
-end
-events:SetScript("OnEvent", function(_, event, ...)
-    if event == "AUCTION_HOUSE_CLOSED" then
-        if scan then
-            Finish(L.BEST_AH_CLOSED, true)
-        end
-        return
-    end
-    if event == "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" then
-        Resend()
-        return
-    end
-    local args = { ... }
-    xpcall(function() OnResults(event, args[1]) end, geterrorhandler())
-end)
+-- Every step of a lookup redraws Best Crafts (its Scan button and progress)
+-- and may bring new prices.
+AuctionHouse.OnChange(Changed)
 
 -- What tells the rankings prices changed: Auctionator's scans (its prices),
 -- vendors (Auctionator's vendor prices, and the ones this addon records:
