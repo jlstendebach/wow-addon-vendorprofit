@@ -390,12 +390,11 @@ VendorProfit.L = {
 -- prices for items it has seen at a vendor) and on the auction house.
 function VendorProfit.GetBuyPrices(itemID)
     local api = Auctionator.API.v1
-    -- What this character has seen a vendor charge (Merchant.lua: the
+    -- What this character has seen a vendor charge (VendorPrices.lua: the
     -- cheapest, reputation discounts and all); otherwise Auctionator's vendor
     -- price once it has seen a vendor sell the item; until then, the usual
-    -- price (VendorPrices.lua).
-    local recorded = VendorProfitCharDB and VendorProfitCharDB.vendorPrices
-    local vendor = recorded and recorded[itemID] or api.GetVendorPriceByItemID(ADDON_NAME, itemID)
+    -- price (VendorPrices.lua too).
+    local vendor = VendorProfit.VendorPrices.Recorded(itemID) or api.GetVendorPriceByItemID(ADDON_NAME, itemID)
     if vendor == nil and VendorProfit.KNOWN_VENDOR_PRICES then
         vendor = VendorProfit.KNOWN_VENDOR_PRICES[itemID]
     end

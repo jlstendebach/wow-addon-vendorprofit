@@ -86,7 +86,7 @@ Production's API. Want to know what sold? The Ledger's API.
 | **Gold** | Gold, GoldPanel | `gold`, `goldHidden` (account); `goldRange` | none needed yet | its own game watcher (`PLAYER_MONEY`) |
 | **Crafting Screen** | VendorLine, RouteSection, QueueButton, SearchButton | none | none needed yet | `RecipesChanged` |
 | **Crafting** | Recipes, Route, TurnIns | `professions` | `Recipes.Get/ForItem/ForProfession`, `Route.ForRecipe/UnitCost/TreeItems`, `TurnIns.Get` | none; sends `RecipesChanged`, `Crafted` |
-| **Core** | Core, Events, AuctionHouse, MailWatcher, VendorWatcher, VendorPrices, Inventory, Auctions | `vendorPrices`, `auctions` | `L`, `FormatMoney`, prices, `Inventory.Count/Total`, `Auctions.Count/Owned`, `AuctionHouse.LookUp/CanLookUp/IsLookingUp/OnChange`, `AuctionHouse.SearchWait/LastSearched`, `AuctionHouse.AddHold/IsHeld`, `Events.Send/Listen` | none; sends the game events below |
+| **Core** | Core, Events, AuctionHouse, MailWatcher, VendorWatcher, VendorPrices, Inventory, Auctions | `vendorPrices`, `auctions` | `L`, `FormatMoney`, prices, `VendorPrices.Recorded/Record`, `Inventory.Count/Total`, `Auctions.Count/Owned`, `AuctionHouse.LookUp/CanLookUp/IsLookingUp/OnChange`, `AuctionHouse.SearchWait/LastSearched`, `AuctionHouse.AddHold/IsHeld`, `Events.Send/Listen` | none; sends the game events below |
 | **UI kit** | Panel, ScrollBox, Columns, MinimapButton, OpenButton | `panel`; `minimap` (account) | `Panel.AddPage`, `Panel.AddCommand`, `ScrollBox`, `Columns`, buttons | none |
 
 The API names are a first sketch: settle each one when its module is
@@ -167,9 +167,14 @@ as it lands, and take its calls off the test's allow-list.
    what was made to post, or (a hand-in that wasn't queued) swaps what was
    waiting to be posted. Recipes sends `RecipesChanged`; Best Crafts
    redraws. Cleared 4.
-6. **Vendor prices owned by Core's VendorPrices.** Recording moves out of
-   Merchant, and `VendorPricesChanged` replaces Best Crafts listening to
-   Merchant. Ends the only saved data two modules share. Clears 2.
+6. **Done (2026-11-29).** Vendor prices owned by Core's VendorPrices:
+   `VendorPrices.Record(prices)` keeps the cheapest seen and sends
+   `VendorPricesChanged` when one changed; `VendorPrices.Recorded(item)`
+   reads them (GetBuyPrices). Merchant only reads an open merchant's prices
+   and hands them over. Best Crafts listens for `VendorPricesChanged`, and
+   for the merchant opening, changing or closing itself (Auctionator learns
+   vendor prices then), instead of listening to Merchant. Ended the only
+   saved data two modules shared. Cleared 2.
 7. **The Ledger's API for Best Crafts.** `SalesTooltip` and `SoldSince`
    replace Best Crafts borrowing the Profit History page's code. Clears the
    last one: the allow-list is empty.
@@ -211,6 +216,9 @@ commits finds the one that broke it.
   the queue (cost only), a turn-in queued and not queued (the shells swapped
   for arrows on the Post Queue), and Best Crafts updating after opening a
   profession or learning a recipe.
+- **Step 6, vendor prices:** opening a vendor that sells something cheaper
+  than recorded (Best Crafts and the Shopping List use the new price), and
+  Best Crafts redrawing at a vendor.
 
 ## Choices made along the way
 

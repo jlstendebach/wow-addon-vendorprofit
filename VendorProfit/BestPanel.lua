@@ -1742,7 +1742,14 @@ end
 -- for each made crafting stutter; the recipes saved after a craft redraw
 -- it once (Recipes.lua).
 Order.OnChange(BestPanel.Refresh)
-VendorProfit.Merchant.OnChange(BestPanel.Refresh)
+VendorProfit.Events.Listen("VendorPricesChanged", BestPanel.Refresh)
+-- A merchant opening, changing or closing: Auctionator learns its vendor
+-- prices then.
+local merchantEvents = CreateFrame("Frame")
+for _, event in ipairs({ "MERCHANT_SHOW", "MERCHANT_CLOSED", "MERCHANT_UPDATE" }) do
+    pcall(merchantEvents.RegisterEvent, merchantEvents, event)
+end
+merchantEvents:SetScript("OnEvent", function() BestPanel.Refresh() end)
 -- Sales (7d, hot): the history also changes with every craft (its costs),
 -- which 7d doesn't show, so only a sale added or taken back since the last
 -- redraw redraws.

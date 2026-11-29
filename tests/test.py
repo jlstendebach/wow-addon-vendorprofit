@@ -4404,8 +4404,7 @@ LAYER = {"Core": 0, "UI kit": 1, "Crafting": 2, "Crafting Screen": 3, "Productio
 ALLOWED_ACROSS = {"BestPanel.lua>Order.lua", "BestPanel.lua>History.lua", "Poster.lua>History.lua",
                   "QueueButton.lua>Order.lua"}
 ALLOWED_BREAKS = {
-    "BestCrafts.lua>Merchant.lua", "BestPanel.lua>HistoryPanel.lua",
-    "BestPanel.lua>Merchant.lua",
+    "BestPanel.lua>HistoryPanel.lua",
 }
 
 def module_calls():
@@ -4465,6 +4464,18 @@ run('''
     VendorProfit.Events.Send("Crafted")
 ''')
 check("a listener that stops listening hears nothing more", ev("__n") == 1)
+# Recorded vendor prices (VendorPrices.lua owns them): the cheapest seen,
+# VendorPricesChanged only when one changed, and they come first.
+run('''
+    __pricesChanged = 0
+    VendorProfit.Events.Listen("VendorPricesChanged", function() __pricesChanged = __pricesChanged + 1 end)
+    __first = VendorProfit.VendorPrices.Record({ [2320] = 9 })
+    __again = VendorProfit.VendorPrices.Record({ [2320] = 12 })
+''')
+check("a vendor price recorded: the cheapest kept, VendorPricesChanged sent only when one changed",
+      ev("__first") and not ev("__again") and ev("__pricesChanged") == 1 and ev("VendorProfit.VendorPrices.Recorded(2320)") == 9
+      and ev("VendorProfitCharDB.vendorPrices[2320]") == 9)
+check("...and it comes first", ev("(VendorProfit.GetBuyPrices(2320))") == 9)
 known = set(re.findall(r"^    (\w+) = true,", (ADDON / "Events.lua").read_text(), re.M))
 documented = set(re.findall(r"^\| `(\w+)` \|", (ADDON.parent / "docs" / "architecture.md").read_text(), re.M))
 check("the events the bus knows are the ones the architecture document lists", known == documented and len(known) == 10)

@@ -327,7 +327,7 @@ Files:
 | `MailWatcher.lua` | Auction sales, purchases and returned auctions from the mail, reported once they arrive |
 | `VendorWatcher.lua` | Selling to, buying from and buying back from vendors, reported as they happen |
 | `ScrollBox.lua` | The scroll boxes every list uses: shaded, padded, the scroll bar only when there's more than fits (`docs/ui-design.md`) |
-| `VendorPrices.lua` | Usual vendor prices, for items Auctionator hasn't seen a vendor sell yet; updated with `/vprofit prices` |
+| `VendorPrices.lua` | Vendor prices: what this character has seen vendors charge (recorded at a merchant), and usual prices for items Auctionator hasn't seen a vendor sell yet; updated with `/vprofit prices` |
 | `VendorLine.lua` | The Vendor Profit line |
 | `Recipes.lua` | Saving and looking up this character's recipes, and noticing when you craft one |
 | `Route.lua` | Finding the cheapest route |

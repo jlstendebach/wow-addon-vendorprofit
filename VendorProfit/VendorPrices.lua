@@ -1,3 +1,13 @@
+-- Vendor prices (Core, docs/architecture.md): what this character has seen
+-- vendors charge, and the usual prices for items it hasn't.
+--
+-- Recorded prices (VendorProfitCharDB.vendorPrices, owned here): for one of
+-- each item a vendor sells for gold without limit, the cheapest this
+-- character has seen (a vendor can charge less than the usual price:
+-- reputation discounts, which are the character's own). The merchant code
+-- records what an open merchant sells (Merchant.lua); prices come first
+-- everywhere (VendorProfit.GetBuyPrices). A change sends VendorPricesChanged.
+--
 -- Usual vendor prices: what vendors charge for one of each item they sell
 -- without limit, in copper. This addon's own list: it's used only when
 -- Auctionator hasn't recorded a vendor price for the item yet (Auctionator
@@ -14,6 +24,39 @@
 
 local _, ns = ...
 local VendorProfit = ns.VendorProfit
+
+local VendorPrices = {}
+VendorProfit.VendorPrices = VendorPrices
+
+local function Recorded()
+    VendorProfitCharDB = VendorProfitCharDB or {}
+    VendorProfitCharDB.vendorPrices = VendorProfitCharDB.vendorPrices or {}
+    return VendorProfitCharDB.vendorPrices
+end
+
+-- What this character has seen a vendor charge for one, or nil.
+function VendorPrices.Recorded(itemID)
+    local prices = VendorProfitCharDB and VendorProfitCharDB.vendorPrices
+    return prices and prices[itemID]
+end
+
+-- Records prices seen at a vendor ({ [itemID] = copper for one }), keeping
+-- the cheapest seen for each. Returns whether any changed, and if so sends
+-- VendorPricesChanged.
+function VendorPrices.Record(prices)
+    local recorded = Recorded()
+    local changed = false
+    for itemID, each in pairs(prices) do
+        if recorded[itemID] == nil or each < recorded[itemID] then
+            recorded[itemID] = each
+            changed = true
+        end
+    end
+    if changed then
+        VendorProfit.Events.Send("VendorPricesChanged")
+    end
+    return changed
+end
 
 VendorProfit.KNOWN_VENDOR_PRICES = {
     [159] = 25,

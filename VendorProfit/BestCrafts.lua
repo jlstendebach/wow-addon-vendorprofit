@@ -339,14 +339,14 @@ end
 AuctionHouse.OnChange(Changed)
 
 -- What tells the rankings prices changed: Auctionator's scans (its prices),
--- vendors (Auctionator's vendor prices, and the ones this addon records:
--- Merchant.lua).
+-- vendors (Auctionator learns vendor prices at a merchant; the ones this
+-- addon records send VendorPricesChanged).
 if Auctionator.API.v1.RegisterForDBUpdate then
     Auctionator.API.v1.RegisterForDBUpdate(ADDON_NAME, BestCrafts.PricesChanged)
 end
-VendorProfit.Merchant.OnChange(BestCrafts.PricesChanged)
+VendorProfit.Events.Listen("VendorPricesChanged", BestCrafts.PricesChanged)
 local priceEvents = CreateFrame("Frame")
-for _, event in ipairs({ "MERCHANT_SHOW", "MERCHANT_CLOSED" }) do
+for _, event in ipairs({ "MERCHANT_SHOW", "MERCHANT_CLOSED", "MERCHANT_UPDATE" }) do
     pcall(priceEvents.RegisterEvent, priceEvents, event)
 end
 priceEvents:SetScript("OnEvent", BestCrafts.PricesChanged)
