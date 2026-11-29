@@ -1,0 +1,166 @@
+# Architecture
+
+How the addon's code is divided into modules, what each one owns, and how
+modules may talk to each other. Read it before adding a file, moving code
+between files, or making one part of the addon use another.
+
+The UI and UX rules live in `ui-design.md`; why individual features are the
+way they are lives in `decisions.md`. This file is only about structure.
+
+## Why
+
+By 2026-11-29 the addon had grown to 31 files and 14,688 lines where any file
+could call any other. An audit found 18 of the 31 files in one loop of calls
+(each could reach every other), 79 links between files using 261 functions,
+and 20 calls that went the wrong way: up from shared code into a feature, or
+into another feature's internals. Several bugs came from exactly that: the
+ledger's mail code queuing auctions to post, Best Crafts borrowing the Profit
+History page's tooltip, the window shell holding the whole Shopping List page.
+
+The fix is modules with sealed insides and small public interfaces, so every
+change of one kind goes through one place: want to query or change the queue?
+Production's API. Want to know what sold? The Ledger's API.
+
+## Layers
+
+```
+ Features      Crafting Screen   Best Crafts   Production   Ledger   Gold
+                    |                |              |          |
+ Shared             +------ Crafting -------+       |          |
+                                            |       |          |
+ Foundation    Core (with the events bus)        UI kit
+```
+
+- **Features** are what a player sees and does: a tab, or the lines in the
+  professions window.
+- **Crafting** is shared knowledge about recipes and how to make things,
+  used by several features.
+- **Foundation**: Core (text, money, prices, inventory, your auctions, the
+  events bus, auction house services, game watchers) and the UI kit (window
+  shell, scroll boxes, columns, buttons).
+
+## The rules
+
+1. **Calls go down.** A module may call the public API of any module in a
+   lower layer. Nothing calls up.
+2. **Across only through an API, never in a circle.** One feature may call
+   another feature's public API. Feature-to-feature calls must not form a
+   loop. Allowed today:
+   - Best Crafts → Production (what's queued; queue and unqueue)
+   - Best Crafts → Ledger (sales for the 7d column, heat, tooltip)
+   - Production → Ledger (what an item cost, for the posting floor)
+   - Crafting Screen → Production (queue a craft)
+
+   A new one needs a line here, and must not close a loop.
+3. **News goes up as events.** When a lower layer, or a feature with no API
+   relationship, needs to tell others something (an auction came back, a
+   craft finished, recipes changed), it sends an event on the bus. The sender
+   doesn't know or care who listens.
+4. **Each module owns its saved data.** Only the owning module reads or
+   writes its keys of `VendorProfitCharDB` and `VendorProfitDB` (see the
+   table below). Others ask through its API.
+5. **Insides are sealed.** A module keeps its internals as file-local
+   `local`s and exports one table: its public API. Module tables live in the
+   addon's private namespace (`ns`), not in the global `VendorProfit`.
+6. **Pages belong to their feature.** The window shell only hosts tabs; each
+   feature registers its own page and draws it from its own module and the
+   APIs it may use.
+7. **Tests go through the API.** A test may reach internals only through the
+   module's marked test hook, `Module._test`, never by reading saved data or
+   private tables directly.
+8. **The rules are tested.** A test scans every file for calls into other
+   modules and checks each against these rules. Calls that break them are
+   listed in an allow-list that may only shrink; once it's empty, it stays
+   empty.
+
+## Modules
+
+| Module | Files (today) | Owns saved data | Public API (sketch) | Listens to |
+|---|---|---|---|---|
+| **Production** | Order, Plan, Shopper, Poster, Crafter, Banker, Merchant; the Shopping List page (now in Panel.lua) | `order`, `postQueue`, `postDurations` | `Queued(recipe)`, `Queue(recipe, n, exact)`, `Unqueue(recipe, n)`, `QueuedToPost(item)` | `Crafted`, `AuctionBought`, `AuctionReturned`, `VendorBought` |
+| **Best Crafts** | BestCrafts, BestPanel, ProfessionCycle | `bestFilters`, `bestMinimums`, `bestMinimumsAny`, `bestSort`, `bestFavorites`, `bestExact`, `bestRows` | none needed yet | `RecipesChanged`, `AuctionsChanged`, `VendorPricesChanged` |
+| **Ledger** | History (minus mail and vendor capture), HistoryPanel, PurchasePanel | `history`, `historyRange`, `historySalesSort`, `bestSellersSort`, `purchasesSort` | `UnitCost(item)`, `SoldSince(item, time)`, `Heat(item)`, `SalesTooltip(tooltip, item)` | `AuctionSold`, `AuctionBought`, `Crafted`, `VendorSold`, `VendorBought`, `BoughtBack` |
+| **Gold** | Gold, GoldPanel | `gold`, `goldHidden` (account); `goldRange` | none needed yet | its own game watcher (`PLAYER_MONEY`) |
+| **Crafting Screen** | VendorLine, RouteSection, QueueButton, SearchButton | none | none needed yet | `RecipesChanged` |
+| **Crafting** | Recipes, Route, TurnIns | `professions` | `Recipes.Get/ForItem/ForProfession`, `Route.ForRecipe/UnitCost/TreeItems`, `TurnIns.Get` | none; sends `RecipesChanged`, `Crafted` (for turn-ins) |
+| **Core** | Core, VendorPrices, Inventory, Auctions; new: Events, auction house services, game watchers | `vendorPrices`, `auctions` | `L`, `FormatMoney`, prices, `Inventory.Count/Total`, `Auctions.Count/Owned`, `AH.LookUp`, `AH.SearchWait`, `AH.Hold`, `Events.Send/Listen` | none; sends the game events below |
+| **UI kit** | Panel (the shell part), ScrollBox, Columns, MinimapButton, OpenButton | `panel`, `collapsed`; `minimap` (account) | `Window.AddPage`, `ScrollBox`, `Columns`, buttons | none |
+
+The API names are a first sketch: settle each one when its module is
+refactored, and update this table.
+
+`buyTrace` (Shopper, temporary diagnostics) is Production's until it's removed.
+
+## Events
+
+Names are past tense: something that happened. Delivery is immediate: `Send`
+calls every listener before it returns, in the order they started listening.
+A listener's error is reported and doesn't stop the others. Arguments are
+plain values (item IDs, counts, copper), never a module's internal tables.
+
+| Event | Sent by | Arguments | Means |
+|---|---|---|---|
+| `AuctionSold` | Core (mail watcher) | item, n, copper | a sale's gold arrived from the mail |
+| `AuctionBought` | Core (mail watcher) | item, n, copper | a purchase's items arrived from the mail |
+| `AuctionReturned` | Core (mail watcher) | item, n | an expired or cancelled auction's items arrived |
+| `VendorSold` | Core (vendor watcher) | item, n, copper | sold to a vendor |
+| `VendorBought` | Core (vendor watcher) | item, n, copper | bought from a vendor |
+| `BoughtBack` | Core (vendor watcher) | item, n | bought back from a vendor |
+| `Crafted` | Core (cast watcher), Crafting (turn-ins) | recipe, item, n | a craft or turn-in finished |
+| `RecipesChanged` | Crafting | profession | a profession's recipes were read again |
+| `AuctionsChanged` | Core (Auctions) | none | your auction counts changed |
+| `VendorPricesChanged` | Core (VendorPrices) | none | a vendor price was recorded |
+
+Add an event here when you add one; a listener for an event that isn't in this
+table is a mistake.
+
+## Core's shared services
+
+Some code is shared by features but lived inside one of them. It moves to Core:
+
+- **Auction house services**: the batch price lookup (from BestCrafts, also
+  used by the Shopping List scan and the professions window's Search), the
+  search limit (from Shopper, also used by Poster), and holds ("posting: hold
+  your queries", which Auctions used to learn by asking Poster).
+- **Game watchers**: the mail, vendor and merchant capture (from History),
+  which turn what the game does into the events above. They record nothing
+  themselves.
+
+## Order of work
+
+Each step is its own `refactor` branch with no change in behaviour, all tests
+passing after it. Moving or adding files means restarting WoW, not `/reload`.
+
+1. The events bus, and the rule-checking test with today's 20 calls that
+   break the rules on its allow-list.
+2. Split `Panel.lua`: the window shell into the UI kit, the Shopping List page
+   into Production. Clears 8.
+3. Auction house services into Core. Clears 3.
+4. Game watchers into Core, sending events; Ledger and Production listen.
+   Clears 2.
+5. Turn-ins and recipe changes as events. Clears 4.
+6. The Ledger API for Best Crafts, and vendor-price changes as an event.
+   Clears the last 3.
+7. Module tables into `ns`; tests moved onto APIs and `_test` hooks (171
+   direct reads of saved data today); then one folder per module.
+
+Mark each step done here as it lands.
+
+## Choices made along the way
+
+Defaults chosen while planning, recorded so they can be changed on purpose:
+
+- **Production** is the module behind the Shopping List tab: it runs the whole
+  buy, craft and post pipeline. Whether the tab is renamed is a UI question,
+  left open.
+- **Crafting Screen** is its own feature module, so QueueButton queues crafts
+  through Production's API instead of calling up from shared code.
+- **Profit and Purchase History are one module, the Ledger**: purchases give
+  items their costs, crafts carry them, sales use them up. Two modules would
+  have to share that across a boundary on every step.
+- **Recipes and routes are shared (Crafting)**, not owned by Best Crafts:
+  Production plans orders with them too.
+- **The global `VendorProfit`** stays only while tests still need it during
+  the move (step 7).
+- **Folders per module come last**, so the refactors aren't mixed up with
+  file moves.

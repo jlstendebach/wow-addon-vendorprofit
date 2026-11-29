@@ -8,6 +8,9 @@ keeps a profit and purchase history. `README.md` describes every feature and
 file; read it before changing anything. `docs/decisions.md` says why things
 are the way they are, including ideas tried and dropped: read it before
 changing a feature, so a rejected idea isn't tried again by accident.
+`docs/architecture.md` sets out the modules, what each owns and how they may
+call each other: read it before adding a file or making one part of the addon
+use another, and keep it up to date.
 
 ## Rules
 
