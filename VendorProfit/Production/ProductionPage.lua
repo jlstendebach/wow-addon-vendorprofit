@@ -847,6 +847,20 @@ local function CraftTitle(crafts)
     return string.format(L.STEP_CRAFT_TIME, math.max(1, math.floor(seconds / 60 + 0.5)))
 end
 
+-- About how long one craft step's casts take: seconds under a minute, else
+-- to the nearest minute; nil when the game gives no cast time.
+local function StepTime(step)
+    local cast = VendorProfit.CastSeconds(step.recipeID)
+    if cast == nil then
+        return nil
+    end
+    local seconds = cast * step.crafts
+    if seconds < 59.5 then
+        return string.format(L.STEP_SECONDS, math.max(1, math.floor(seconds + 0.5)))
+    end
+    return string.format(L.STEP_MINUTES, math.floor(seconds / 60 + 0.5))
+end
+
 -- The To do checklist, in the order you'd do it: buy (prices can change, so
 -- first), collect purchases from the mailbox, take things from the bank, then
 -- craft. Each step shows only while it has something left in it, numbered in
@@ -918,10 +932,12 @@ local function AddToDo(plan)
         craftRow = Step("craft", CraftTitle(plan.crafts), Count(#plan.crafts, L.TODO_RECIPE, L.TODO_RECIPES), craftButton)
         local items = {}
         for _, step in ipairs(plan.crafts) do
-            local detail = string.format(step.crafts == 1 and L.CRAFTS_ONE or L.CRAFTS, step.crafts)
-            if step.profession then
-                detail = step.profession .. ", " .. detail
-            end
+            -- Where, and how long it takes (how many crafts is on the
+            -- Craft button's tooltip).
+            local parts = {}
+            parts[#parts + 1] = step.profession
+            parts[#parts + 1] = StepTime(step)
+            local detail = table.concat(parts, ", ")
             local label = ItemLabel(step.itemID, step.crafts * step.makes)
             if step == nextStep then
                 label = NORMAL_FONT_COLOR:WrapTextInColorCode(L.NEXT_MARK) .. " " .. label
