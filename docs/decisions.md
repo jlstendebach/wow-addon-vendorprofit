@@ -777,6 +777,16 @@ opens.
   nothing, or as slot 1's stack again, which never arrived in full: 18
   Transformers, 2 Scopes and 17 Workbenches weren't queued to post. Now
   the slot being taken is read (every slot for AutoLootMailItem).
+- **Items that land are shared out, not matched whole** (2026-11-30): a
+  take asked for twice left one waiting for nothing of its own, and it
+  took the next mail's first items as its own; that mail's take then never
+  saw its whole stack and was dropped: 38 Transformers came back and 36 were
+  queued (unconfirmed which takes it was, but the tests reproduce it). Now
+  arriving items go to the waiting takes oldest first, as many as each
+  lacks, and a take is reported when it's complete or, short, when it's
+  dropped after 10s with what it got. Every item that arrives is counted
+  once; at worst, a doubled purchase take puts one stack down at the other
+  mail's price.
 - **Vendor sells are hooked as well as read from the buyback list.** The
   list holds 12, and once it's full of one stack, selling another like it
   pushes off its twin: the list reads the same, and 13+ identical stacks in

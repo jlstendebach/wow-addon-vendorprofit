@@ -3560,6 +3560,24 @@ for slot in range(1, 8):
 run('AutoLootMailItem(1); __stub.Advance(1.5)')
 check("several attachments in one returned mail, taken slot by slot or all at once: every one queued",
       sorted(queue()) == [(10548, 7), (18631, 38), (279989, 12)])
+# A take asked for twice (Open All and TradeSkillMaster can both ask): the
+# second brings nothing, but while it waited it took the next mail's first
+# items as its own, so that mail's take never saw all of its stack and its
+# items weren't queued (38 Truesilver Transformers back, 36 queued).
+run('''
+    VendorProfit.Poster._test.SetQueue({})
+    __stub.bags[18631] = 0
+    __stub.invoiceMails = {
+        { subject = "Auction expired: Truesilver Transformer", attachments = { { itemID = 18631, n = 2 } } },
+        { subject = "Auction expired: Truesilver Transformer",
+          attachments = { { itemID = 18631, n = 20 }, { itemID = 18631, n = 16 } } },
+    }
+    __stub.Fire("MAIL_INBOX_UPDATE")
+''')
+run('TakeInboxItem(1, 1); TakeInboxItem(1, 1); __stub.Advance(0.3)')
+run('TakeInboxItem(1, 1); __stub.Advance(0.2); TakeInboxItem(1, 2); __stub.Advance(12)')
+check("a take asked for twice, then more of the same item: everything that came back queued, no more",
+      ev("__stub.bags[18631]") == 38 and queue() == [(18631, 38)])
 
 # No answer: asked again after 3 seconds, then gives up for a click.
 run('''

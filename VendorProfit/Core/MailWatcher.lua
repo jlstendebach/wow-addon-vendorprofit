@@ -29,6 +29,15 @@ VendorProfit.MailWatcher = MailWatcher
 -- game refused: bags full) is dropped after PENDING_TIMEOUT. Identical
 -- mails (a purchase of several stacks comes as one mail per stack, the same
 -- invoice on each) each bring their own, so each is recorded.
+--
+-- Items that land go to the takes waiting for them oldest first, as many as
+-- each still lacks, so every item that arrives is counted once. A request
+-- made twice leaves a take that waits for nothing of its own: it takes the
+-- next mail's first items as its own, and that mail's take is short by as
+-- many. Each take is reported when it has all it asked for, or, short, when
+-- it's dropped, with what it got. (Matched only whole, the short one waited
+-- for items that never came: 2 of 38 Truesilver Transformers back by mail
+-- weren't queued to post again.)
 MailWatcher.PENDING_TIMEOUT = 10
 
 local inbox = {}        -- what each mail held at the last inbox update
@@ -95,7 +104,7 @@ end
 
 -- What takes are waiting for: sales for their gold ({ name, n, sold,
 -- money, time }), purchases and auctions back for their items ({ kind,
--- itemID, n, total, time }), oldest first. For items: each item's bag count
+-- itemID, n, total, time, got: how many have come }), oldest first. For items: each item's bag count
 -- when the first of its takes was made, and how many have been matched
 -- since, so what's arrived is what's more than that.
 local pendingSales, pendingItems = {}, {}
@@ -108,6 +117,19 @@ local function Expire(list)
         if now - list[index].time > MailWatcher.PENDING_TIMEOUT then
             table.remove(list, index)
         end
+    end
+end
+
+-- What a take got, as its event: a purchase's cost is its share of the
+-- invoice for the items that came.
+local function Report(take)
+    if take.got <= 0 then
+        return
+    end
+    if take.kind == "purchase" then
+        Events.Send("AuctionBought", take.itemID, take.got, take.total * take.got / take.n)
+    else
+        Events.Send("AuctionReturned", take.itemID, take.got)
     end
 end
 
@@ -160,9 +182,17 @@ local function CheckMoney()
 end
 
 -- Items landed: the purchases and auctions back they're for, oldest first,
--- each once all of its stack is in.
+-- each as many as it still lacks; a take is reported once it has all it
+-- asked for, or when it's dropped with only some.
 local function CheckItems()
-    Expire(pendingItems)
+    local now = GetTime()
+    for index = #pendingItems, 1, -1 do
+        local take = pendingItems[index]
+        if now - take.time > MailWatcher.PENDING_TIMEOUT then
+            table.remove(pendingItems, index)
+            Report(take)
+        end
+    end
     local waiting = {}
     for _, take in ipairs(pendingItems) do
         waiting[take.itemID] = true
@@ -177,14 +207,14 @@ local function CheckItems()
         local take = pendingItems[index]
         local base = itemBase[take.itemID]
         local arrived = InBags(take.itemID) - base.count - base.matched
-        if arrived >= take.n then
-            base.matched = base.matched + take.n
+        if arrived > 0 then
+            local use = math.min(arrived, take.n - take.got)
+            base.matched = base.matched + use
+            take.got = take.got + use
+        end
+        if take.got >= take.n then
             table.remove(pendingItems, index)
-            if take.kind == "purchase" then
-                Events.Send("AuctionBought", take.itemID, take.n, take.total)
-            else
-                Events.Send("AuctionReturned", take.itemID, take.n)
-            end
+            Report(take)
         else
             index = index + 1
         end
@@ -224,10 +254,12 @@ local function TakeMail(index, takingItem, takingMoney, slot)
         if itemBase[itemID] == nil then
             itemBase[itemID] = { count = InBags(itemID), matched = 0 }
         end
-        pendingItems[#pendingItems + 1] = { kind = kind, itemID = itemID, n = n, total = total, time = now }
+        pendingItems[#pendingItems + 1] = { kind = kind, itemID = itemID, n = n, total = total, time = now, got = 0 }
         -- Checked again once it's had time to land, in case no bag update
-        -- comes for it.
+        -- comes for it, and once it's due to be dropped (reported then, if
+        -- it got some).
         C_Timer.After(1, CheckItems)
+        C_Timer.After(MailWatcher.PENDING_TIMEOUT + 0.5, CheckItems)
     end
     if mail.invoiceType == "buyer" and takingItem then
         for _, item in ipairs(Taken(mail, slot)) do
