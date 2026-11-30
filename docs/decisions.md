@@ -777,11 +777,14 @@ opens.
   nothing, or as slot 1's stack again, which never arrived in full: 18
   Transformers, 2 Scopes and 17 Workbenches weren't queued to post. Now
   the slot being taken is read (every slot for AutoLootMailItem).
-- **Items that land are shared out, not matched whole** (2026-11-30): a
-  take asked for twice left one waiting for nothing of its own, and it
-  took the next mail's first items as its own; that mail's take then never
-  saw its whole stack and was dropped: 38 Transformers came back and 36 were
-  queued (unconfirmed which takes it was, but the tests reproduce it). Now
+- **Items that land are shared out, not matched whole** (2026-11-30): 38
+  Transformers came back by mail (the game's own Open All; Josh no longer
+  uses TradeSkillMaster) and 36 were queued. A take was matched only once
+  all of its stack was in, so any take noted for items that wouldn't come
+  (a request made twice, or one for a slot already taken) took the next
+  mail's first items as its own, and that mail's take never saw its whole
+  stack and was dropped. Which take it was is unconfirmed (the game's Open
+  All code isn't here to read); the tests reproduce it with a doubled take. Now
   arriving items go to the waiting takes oldest first, as many as each
   lacks, and a take is reported when it's complete or, short, when it's
   dropped after 10s with what it got. Every item that arrives is counted

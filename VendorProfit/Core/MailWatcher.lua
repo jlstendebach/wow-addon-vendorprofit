@@ -17,10 +17,9 @@ local MailWatcher = {}
 VendorProfit.MailWatcher = MailWatcher
 
 -- Recorded from what actually arrives, not from the request to take a mail.
--- A request can be made twice for one mail and the game pays out once:
--- TradeSkillMaster holds a take back until the buyer's name has loaded,
--- Open All asks again meanwhile, and the name loading refreshes the inbox.
--- (Recording the requests put one Lionheart Helm sale down twice.) So
+-- A request can be made twice for one mail and the game pays out once
+-- (seen with TradeSkillMaster's mail and the game's Open All together:
+-- recording the requests put one Lionheart Helm sale down twice). So
 -- taking a mail only notes what it should bring, and
 --   * a sale is recorded when its gold arrives (PLAYER_MONEY: the mail's
 --     money, the sale less the cut and the deposit back), matched by amount;
@@ -31,13 +30,14 @@ VendorProfit.MailWatcher = MailWatcher
 -- invoice on each) each bring their own, so each is recorded.
 --
 -- Items that land go to the takes waiting for them oldest first, as many as
--- each still lacks, so every item that arrives is counted once. A request
--- made twice leaves a take that waits for nothing of its own: it takes the
--- next mail's first items as its own, and that mail's take is short by as
--- many. Each take is reported when it has all it asked for, or, short, when
--- it's dropped, with what it got. (Matched only whole, the short one waited
--- for items that never came: 2 of 38 Truesilver Transformers back by mail
--- weren't queued to post again.)
+-- each still lacks, so every item that arrives is counted once, whatever
+-- the takes expected. A take that waits for nothing of its own (a request
+-- made twice, or one noted for a slot already emptied) would otherwise
+-- take the next mail's first items as its own, leaving that mail's take
+-- short. Each take is reported when it has all it asked for, or, short,
+-- when it's dropped, with what it got. (Matched only whole, a short take
+-- waited for items that never came: 2 of 38 Truesilver Transformers back
+-- by mail, taken with the game's own Open All, weren't queued to post.)
 MailWatcher.PENDING_TIMEOUT = 10
 
 local inbox = {}        -- what each mail held at the last inbox update

@@ -3560,10 +3560,10 @@ for slot in range(1, 8):
 run('AutoLootMailItem(1); __stub.Advance(1.5)')
 check("several attachments in one returned mail, taken slot by slot or all at once: every one queued",
       sorted(queue()) == [(10548, 7), (18631, 38), (279989, 12)])
-# A take asked for twice (Open All and TradeSkillMaster can both ask): the
-# second brings nothing, but while it waited it took the next mail's first
-# items as its own, so that mail's take never saw all of its stack and its
-# items weren't queued (38 Truesilver Transformers back, 36 queued).
+# A take noted for items that won't come (here, one asked for twice): it
+# took the next mail's first items as its own, so that mail's take never saw
+# all of its stack and its items weren't queued (38 Truesilver Transformers
+# back with the game's Open All, 36 queued).
 run('''
     VendorProfit.Poster._test.SetQueue({})
     __stub.bags[18631] = 0
