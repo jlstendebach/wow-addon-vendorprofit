@@ -1,7 +1,6 @@
 -- Vendor Profit for Auctionator: what every part of the addon shares. The
 -- in-game text (L), prices from Auctionator, money and number formatting,
--- redrawing lists once item info arrives, and a few drawing helpers. What
--- the addon adds to the professions window is CraftingScreen/CraftingInfo.lua.
+-- redrawing lists once item info arrives, and a few drawing helpers.
 
 local ADDON_NAME, ns = ...
 
@@ -15,37 +14,10 @@ ns.VendorProfit = VendorProfit
 VendorProfit.VERSION = C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version")
 
 VendorProfit.L = {
-    VENDOR_PROFIT = "Vendor Profit:",
-    TO_CRAFT = "To Craft:",
-    PROFIT_COLON = "Profit:",
-    NO_SELL_PRICE = "can't be sold to vendors",
     NO_AUCTION_PRICE = "no auction price",
-    MISSING_PRICES = "(missing reagent prices)",
-    ROUTE_TITLE = "Cheapest Route",
-    SOURCE_VENDOR = "buy (vendor)",
-    SOURCE_AUCTION = "buy (auction)",
-    SOURCE_CRAFT = "craft",
-    MAKES = "makes %d",
-    SAVES_STEP = "saves %s",
     SOURCE_NONE = "no price",
-    AUCTIONATOR_COST = "Auctionator's To Craft",
-    SAVES = "Saves",
-    RECIPES_FROM = "Uses your recipes from: %s.",
-    NO_RECIPES = "No recipes saved yet.",
-    OPEN_PROFESSIONS = "Open each profession once to add its recipes.",
-
-    -- Search button
-    SEARCH_TREE = "Search",
-    SEARCH_TREE_HELP = "Looks up live lowest prices for every item in this recipe's crafting tree (the item, its reagents and everything they could be crafted from) in one request. Auctionator saves them, so the Cheapest Route updates.",
-    SEARCH_TREE_SHIFT = "Shift-click to list them in Auctionator's search instead.",
-    SEARCH_BUSY = "Looking up prices...",
-    SEARCH_NOTHING = "Nothing in this recipe's tree can be listed on the auction house.",
-    SEARCH_FAILED = "|cffffd100Vendor Profit:|r %s",
-    SEARCH_NO_ANSWER = "The auction house didn't answer. Try Search again.",
 
     -- Best Crafts
-    BEST_BUTTON = "Vendor Profit",
-    BEST_BUTTON_HELP = "Shows your best crafts from every profession you've opened (the Filter menu picks which), each along its cheapest route, in the Vendor Profit window. Your shopping list is on its other tab.",
     BEST_TITLE = "Best Crafts: %s",
     BEST_TITLE_ALL = "Best Crafts",
     BEST_TAB_VENDOR = "Vendor",
@@ -130,10 +102,7 @@ VendorProfit.L = {
     BEST_LIVE_PRICES = "Live prices from %s.",
     BEST_AUCTIONATOR_PRICES = "Prices from Auctionator's last scan.",
 
-    -- Queue button
-    QUEUE = "Queue",
-    QUEUE_HELP = "Adds %d crafts of this recipe (the number in the Create box) to your shopping order, along the Cheapest Route: reagents are crafted yourself where that's cheaper.",
-    QUEUE_EXACT_HELP = "Adds %d crafts of this recipe (the number in the Create box) to your shopping order as it is: its reagents are bought or taken from what you have, never crafted.",
+    -- Queuing a recipe
     QUEUED = "|cffffd100Vendor Profit:|r queued %d x %s. Shop for it on the Shopping List (/vprofit).",
 
     -- Shopping panel
@@ -247,7 +216,7 @@ VendorProfit.L = {
     HEAD_BAGS = "Already in your bags",
     HEAD_PROFIT = "Profit",
     EMPTY_PROFIT = "What the queued crafts sell for, cost and make. Shows once something's queued.",
-    EMPTY_QUEUED = "Recipes to craft. Queue one with + on Best Crafts, or Queue in a recipe's Cheapest Route section in the professions window.",
+    EMPTY_QUEUED = "Recipes to craft. Queue one with + on Best Crafts.",
     EMPTY_POST_QUEUE = "Items to post at the auction house. What the queue crafts comes here, and so do auctions that come back by mail.",
     EMPTY_TODO = "Steps to buy, craft, hand in and post, in order. Shows once something's queued.",
     EMPTY_BAGS = "What the order uses from your bags. Shows once something's queued.",
@@ -385,22 +354,10 @@ function VendorProfit.GetBuyPrices(itemID)
     return vendor, api.GetAuctionPriceByItemID(ADDON_NAME, itemID)
 end
 
--- Price of one reagent the way Auctionator prices reagents: the vendor price
--- if there is one, otherwise the auction price.
-function VendorProfit.GetReagentPrice(itemID)
-    local vendor, auction = VendorProfit.GetBuyPrices(itemID)
-    return vendor or auction
-end
-
 -- What a seller keeps of an auction sale: Auctionator's figure, or 95%.
 function VendorProfit.GetAfterAHCut()
     local constants = Auctionator.Constants
     return constants and constants.AfterAHCut or 0.95
-end
-
--- Auctionator's auction price for a crafted item, or nil.
-function VendorProfit.GetOutputAuctionPrice(itemLink)
-    return Auctionator.API.v1.GetAuctionPriceByItemLink(ADDON_NAME, itemLink)
 end
 
 -- Item info -------------------------------------------------------------------

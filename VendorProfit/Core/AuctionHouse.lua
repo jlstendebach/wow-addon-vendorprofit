@@ -13,8 +13,8 @@
 --     hold is on.
 --   * The batch lookup: live lowest prices for many items at once, with
 --     C_AuctionHouse.SearchForItemKeys (the batch query the auction house
---     uses for favorites), BATCH items a request. Best Crafts' Scan, the
---     professions window's Search and the Shopping List's scan all use it;
+--     uses for favorites), BATCH items a request. Best Crafts' Scan and the
+--     Shopping List's scan both use it;
 --     one runs at a time. The results are browse results, which Auctionator
 --     also saves to its own prices while the auction house is open.
 

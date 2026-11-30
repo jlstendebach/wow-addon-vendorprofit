@@ -1,24 +1,12 @@
 # Vendor Profit for Auctionator
 
-An addon for World of Warcraft: Forever that adds to Auctionator's crafting info in the professions window, leaving Auctionator's own **To Craft** and **Profit** lines as they are:
+An addon for World of Warcraft: Forever that works out which of your crafts make money, buys what they need, crafts them and posts them, using Auctionator's prices. Everything is in one window, opened with the minimap button or `/vprofit`:
 
-```
-To Craft: 12s 39c                  <- Auctionator
-Profit: -6s                        <- Auctionator: sell on the auction house
-Vendor Profit: -10s 92c            <- sell to a vendor instead
-[Queue]                            <- queue the recipe as it is
------------- Cheapest Route ------------
-To Craft: 4s 38c         [Search]  <- crafting reagents yourself where that's cheaper
-Profit: 7s 97c                     <- ...sold on the auction house
-Vendor Profit: -2s 91c             <- ...sold to a vendor
-[Queue]                            <- queue it along the cheapest route
-```
+- **Best Crafts:** every recipe of every profession you've opened, ranked by profit per craft, sold at auction or to a vendor, each priced along its cheapest route (crafting reagents yourself where that's cheaper than buying them) or as the exact recipe.
+- **Shopping List:** queue crafts with **+** on Best Crafts, and the window plans them with what you already have, scans the auction house, checks the order is still profitable at live prices, buys what's missing one confirmed purchase at a time, crafts the steps in order and posts what they made.
+- **Profit History**, **Purchase History** and **Gold:** what your sales made, what you bought, and every character's gold over time.
 
-- **Vendor Profit:** what you make by crafting the item and selling it to a vendor, at Auctionator's To Craft cost.
-- **Cheapest Route:** the same three numbers when every reagent is got the cheapest way, crafting reagents yourself where that's cheaper than buying them, all the way down. Hover the section to see the route.
-- **Search** (at the auction house) looks up live prices for every item in the crafting tree in one request.
-- **Vendor Profit** in the professions window's title bar opens the Vendor Profit window on its **Best Crafts** tab: every recipe of the profession, most profitable first.
-- **Queue** adds the recipe to a shopping order: under the Cheapest Route, along that route; under Auctionator's lines, the exact recipe, its reagents bought as they are and never crafted. The window's **Shopping List** tab then plans it with what you already have, scans the auction house, checks the order is still profitable at live prices, buys what's missing one confirmed purchase at a time, and crafts the steps in order.
+Nothing is added to the professions window or to Auctionator's lines.
 
 Requires [Auctionator](https://www.curseforge.com/wow/addons/auctionator).
 
@@ -49,74 +37,41 @@ set "ADDONS=D:\Games\World of Warcraft\_forever_\Interface\AddOns"
 
 `update.bat` brings the branch you're on up to date with `main`, fetches the release tags, and runs `deploy.bat`. Run it after a pull request is merged. It deploys whatever your branch has, so work not yet merged comes along; if merging `main` hits a conflict, it stops without deploying.
 
-## Vendor Profit
+## How crafts are priced
 
-**Vendor Profit = vendor sell price x number made - cost to craft**
+**Vendor profit** = vendor sell price x number made - cost to craft. **Auction profit** = auction price x number made x 0.95 (the auction house cut) - cost to craft.
 
 - **Vendor sell price** comes from the game's item info, so it's always known. Bind-on-pickup results count too, since vendors buy those.
 - **Number made** is the recipe's guaranteed minimum, the same count Auctionator's Profit line uses.
-- **Cost to craft** is Auctionator's own figure, the one on the To Craft line. Auctionator prices each reagent at what a vendor sells it for (if it has seen that item at a vendor) or else at its last auction scan price.
-- There's no auction house cut, since nothing is listed.
+- **Auction price** is Auctionator's for the crafted item.
 
-What the line shows:
+**The cheapest route.** Auctionator prices a Bronze Bar at what a Bronze Bar costs. The addon also checks whether smelting it from Copper and Tin Bars is cheaper, and whether those bars are cheaper to smelt from ore, and takes the cheapest option at every step. For each reagent, the cheapest of:
 
-- **White:** a profit. **Red with a minus:** a loss.
-- **(missing reagent prices)** in red: Auctionator has no price for at least one required reagent and counts it as free, so the real profit is lower. Scan the auction house, or visit the vendor that sells it.
-- **can't be sold to vendors** in grey: the item has no vendor price.
-- No line: the recipe doesn't make an item (enchants, for example), or Auctionator's crafting info is hidden.
-
-## Cheapest Route
-
-Auctionator prices a Bronze Bar at what a Bronze Bar costs. This section also checks whether smelting it from Copper and Tin Bars is cheaper, and whether those bars are cheaper to smelt from ore, and takes the cheapest option at every step.
-
-For each reagent, the cheapest of:
-
-- **buy (vendor):** what a vendor sells it for, if Auctionator has seen it at a vendor
-- **buy (auction):** its auction price from Auctionator's last scan
+- **buy (vendor):** what a vendor sells it for (see **Vendors**, under Shopping)
+- **buy (auction):** its auction price from Auctionator's last scan, or the live price after a scan
 - **craft:** one of your recipes, its reagents priced the same way
 
-- **To Craft** = the route's cost for one craft
-- **Profit** = auction price x number made x 0.95 (the auction house cut) - route cost
-- **Vendor Profit** = vendor sell price x number made - route cost
+The **exact** recipe is priced as Auctionator does: its direct reagents bought (vendor or auction, the cheaper), never crafted.
 
-Profit uses Auctionator's auction price for the crafted item, like Auctionator's own Profit line, but isn't rounded down to the silver. **(missing reagent prices)** after To Craft means something on the route has no price and is counted as free.
-
-**Your recipes.** The game only shares recipe details for the profession window that's open, so the addon saves each profession's learned recipes when you open it, per character. **Open each of your professions once** (Smelting included) so routes can use them. Until then, those reagents can only be bought. The tooltip lists which professions are saved. Each window updates its saved recipes whenever you open it. Only professions you still have count: drop one (unlearn Mining, say) and routes stop crafting with it and Best Crafts stops listing its recipes, straight away. Its saved recipes are kept, and count again if you learn it again.
-
-**The tooltip** (hover anywhere on the section) shows the route as a tree. Each crafted item has what goes into it indented under it, with where to get it and what it costs. Below the tree: Auctionator's To Craft cost and how much the route saves.
-
-```
-Cheapest Route
-Rough Bronze Cuirass x1                                  4s 38c
-    Bronze Bar x7      craft (Mining, makes 2)           4s 38c   saves 8s 1c
-        Copper Bar x3.5    craft (Mining)                1s 75c   saves 70c
-            Copper Ore x3.5    buy (auction)             1s 75c
-        Tin Bar x3.5       buy (auction)                 2s 63c
-```
-
-**Search.** At the auction house, **Search** at the top right of the section (where Auctionator puts its own) looks up live lowest prices for every item in the crafting tree: the item, its reagents, and everything your saved recipes could make them from, including options the current route doesn't use, since any of those prices can change it. Items that bind on pickup are left out. It's the same batch lookup as Best Crafts' Scan: one request for the whole tree instead of a search per item, so it takes about a second. Auctionator saves the lowest price of anything the lookup returns (browse results, which it records while the auction house is open), so the section updates from what it finds. **Shift-click** runs Auctionator's own search for every item instead, when you want to see the listings.
-
-**saves** on a crafted step is how much crafting it saves over buying that many outright, with everything under it done the cheapest way. It's what skipping that step would cost: here, buying Copper Bars instead of smelting them costs 70c more per cuirass. Steps that can't be bought show no saving.
+**Your recipes.** The game only shares recipe details for the profession window that's open, so the addon saves each profession's learned recipes when you open it, per character. **Open each of your professions once** (Smelting included) so routes can use them; Best Crafts' **Professions** button does it in a few clicks. Until then, those reagents can only be bought. Each window updates its saved recipes whenever you open it. Only professions you still have count: drop one (unlearn Mining, say) and routes stop crafting with it and Best Crafts stops listing its recipes, straight away. Its saved recipes are kept, and count again if you learn it again.
 
 How costs are worked out:
 
-- **Per item, averaged over what a craft makes.** A smelt that makes 2 Bronze Bars from 1 Copper Bar and 1 Tin Bar costs half of that per bar, so 7 bars show 3.5 of each. In practice you'd smelt 4 times and keep a spare bar, which the cost treats as worth what it cost to make.
-- **A complete price beats a cheaper one with a gap.** A route that counts a reagent as free (no price anywhere) is only used when nothing else has a price, and then the line warns with **(missing reagent prices)**.
-- If vendors won't buy the item, the line says **can't be sold to vendors**, and the tooltip still shows the route and its cost.
+- **Per item, averaged over what a craft makes.** A smelt that makes 2 Bronze Bars from 1 Copper Bar and 1 Tin Bar costs half of that per bar, so 7 bars cost 3.5 of each. In practice you'd smelt 4 times and keep a spare bar, which the cost treats as worth what it cost to make. (The Shopping List plans in whole crafts.)
+- **A complete price beats a cheaper one with a gap.** A route that counts a reagent as free (no price anywhere) is only used when nothing else has a price, and Best Crafts then says which item has no price.
 - **Loops are skipped.** An item is never made from itself, such as a Greater Essence made from Lesser Essences made from a Greater Essence.
 - On a tie, buying wins over crafting.
 
-What it can't know:
+What it can't know from Auctionator's prices alone:
 
-- **How many are listed.** Auctionator keeps the lowest auction price, not how many are up at that price, so buying a lot can cost more.
-- **What you already have.** Reagents in your bags are priced at their market value, since you could sell them instead.
+- **How many are listed.** Auctionator keeps the lowest auction price, not how many are up at that price, so buying a lot can cost more. The Shopping List's **Scan** reads every listing before buying.
 - **Recipes in professions you haven't opened** on this character, or on your other characters.
 
-**Money** is shown with silver and copper always two digits after a larger coin, like a clock: **5s 07c**, so it can't be misread as 5s 70c. A zero silver still shows between gold and copper: **1g 00s 38c**, not 1g 38c, which reads as 1g 38s at a glance. That's everywhere this addon shows money; Auctionator's own lines are left as they are.
+**Money** is shown with silver and copper always two digits after a larger coin, like a clock: **5s 07c**, so it can't be misread as 5s 70c. A zero silver still shows between gold and copper: **1g 00s 38c**, not 1g 38c, which reads as 1g 38s at a glance.
 
 ## Best Crafts
 
-The **Vendor Profit** button in the professions window's title bar (left of TradeSkillMaster's, if you have it), or `/vprofit best`, opens the Vendor Profit window on its **Best Crafts** tab: every saved recipe of every profession you've opened, ranked together by profit per craft, each along its cheapest route. It works with the professions window closed: a profession's recipes are saved the first time you open it (and again whenever its list changes), so open each of your professions once. The **Filter** menu picks which professions are shown (all of them to start with); with just one, the title names it. The list shows 14 at a time and scrolls for the rest; drag the size grip in the window's bottom right corner up or down to show fewer or more (a whole row at a time, never shorter than the side tabs need or past the bottom of the screen; saved per character). The window keeps that height however many recipes are listed, so it doesn't jump as you search or filter. Clicking the title-bar button again closes the window.
+The **Best Crafts** tab (`/vprofit best`) lists every saved recipe of every profession you've opened, ranked together by profit per craft, each along its cheapest route. It works with the professions window closed: a profession's recipes are saved the first time you open it (and again whenever its list changes), so open each of your professions once. The **Filter** menu picks which professions are shown (all of them to start with); with just one, the title names it. The list shows 14 at a time and scrolls for the rest; drag the size grip in the window's bottom right corner up or down to show fewer or more (a whole row at a time, never shorter than the side tabs need or past the bottom of the screen; saved per character). The window keeps that height however many recipes are listed, so it doesn't jump as you search or filter. `/vprofit best` again closes the window.
 
 ```
 Best Crafts: Blacksmithing                                 [ Scan ]
@@ -154,7 +109,7 @@ Prices from Auctionator's last scan.
 
 ## Shopping
 
-**1. Queue.** Set the number in the professions window's Create box (say 10) and click **Queue** under the Cheapest Route section's Vendor Profit line, to craft reagents yourself where that's cheaper. Or click the **Queue** under Auctionator's lines (below the first Vendor Profit line) for the exact recipe, as Auctionator prices it: its reagents are bought (or taken from what you have), never crafted. An exact one is marked *(exact)* in the Crafting Queue, and its tooltip prices it that way. Queuing a recipe already in the order the same way adds to it; queued the other way, it's a separate entry. A chat line confirms it; the order is on the Vendor Profit window's Shopping List tab, which `/vprofit` opens (the window never opens by itself).
+**1. Queue.** On Best Crafts, **+** adds a craft of a recipe to the order (five with **Shift-click**), along its cheapest route or as the exact recipe, as the list is priced; **Ctrl-click +** queues it the other way. An exact one is marked *(exact)* in the Crafting Queue, and its tooltip prices it that way: its reagents are bought (or taken from what you have), never crafted. Queuing a recipe already in the order the same way adds to it; queued the other way, it's a separate entry. A chat line confirms it.
 
 **2. The plan.** The panel works out, in whole numbers, what the order needs, using what you already have (bags and bank) first:
 
@@ -310,11 +265,8 @@ Each character's gold is saved when it changes, at most once a minute, from its 
 
 ## How it works
 
-- Auctionator makes its crafting info frame (`AuctionatorCraftingInfoProfessionsFrame`) the first time the professions window opens. The addon hooks the function that makes it, attaches right after, and retries on the next frame in case it sees the event first.
-- It adds its lines to that frame, anchored under Auctionator's text, so they show and hide with Auctionator's lines. A mouse-enabled frame over the Cheapest Route section shows its tooltip.
-- It post-hooks the frame's `UpdateTotal`, which Auctionator calls whenever the recipe, reagents or prices change, and refreshes right after. Saving a profession's recipes refreshes too.
-- Prices come from Auctionator's public API (`Auctionator.API.v1`). Vendor Profit's cost to craft calls `Auctionator.CraftingInfo.CalculateCraftCost` so it matches To Craft exactly, with its own reagent total as a fallback.
-- It only reads from Auctionator. It never changes Auctionator's text, settings or data, and an error in this addon is reported without breaking Auctionator's refresh.
+- Prices come from Auctionator's public API (`Auctionator.API.v1`), and live auction prices from the addon's own scans.
+- It only reads from Auctionator. It never changes Auctionator's text, settings or data, and adds nothing to its windows or the professions window.
 - Recipes are read with `C_TradeSkillUI` when your own profession window is ready. Linked, guild and NPC crafting windows aren't saved. If the game can't list every recipe at once, the window's (possibly filtered) list is added to what's saved instead of replacing it.
 
 Files, one folder per module (`docs/architecture.md`), in `VendorProfit/`:
@@ -342,23 +294,13 @@ Files, one folder per module (`docs/architecture.md`), in `VendorProfit/`:
 | `MinimapButton.lua` | The minimap button |
 | `OpenButton.lua` | Opening another profession from the Craft button |
 
-**`Crafting/`**: recipes and routes, shared by the crafting screen, the Shopping List and Best Crafts.
+**`Crafting/`**: recipes and routes, shared by the Shopping List and Best Crafts.
 
 | File | What it does |
 | --- | --- |
 | `Recipes.lua` | Saving and looking up this character's recipes, and noticing when you craft one |
 | `Route.lua` | Finding the cheapest route |
 | `TurnIns.lua` | NPC turn-ins priced like recipes (Thorium Shells for Thorium Headed Arrows) |
-
-**`CraftingScreen/`**: what the addon adds to the professions window.
-
-| File | What it does |
-| --- | --- |
-| `CraftingInfo.lua` | Attaching to Auctionator's crafting info, working out the recipe shown, and refreshing the lines |
-| `VendorLine.lua` | The Vendor Profit line |
-| `RouteSection.lua` | The Cheapest Route section and its tooltip |
-| `QueueButton.lua` | The Queue button |
-| `SearchButton.lua` | The Search button: the whole crafting tree in Auctionator |
 
 **`Production/`**: the Shopping List, buying, crafting and posting an order.
 
@@ -378,7 +320,7 @@ Files, one folder per module (`docs/architecture.md`), in `VendorProfit/`:
 | File | What it does |
 | --- | --- |
 | `BestCrafts.lua` | Ranking a profession's recipes, and Best Crafts' Scan |
-| `BestPanel.lua` | The Best Crafts tab, and the button in the professions window's title bar |
+| `BestPanel.lua` | The Best Crafts tab |
 | `ProfessionCycle.lua` | Best Crafts' Professions button: opening each profession in turn |
 
 **`Ledger/`**, the Ledger: Profit and Purchase History.

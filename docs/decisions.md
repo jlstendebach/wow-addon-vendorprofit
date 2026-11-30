@@ -683,6 +683,17 @@ opens.
 
 ## Crafting
 
+- **Nothing in the professions window** (2026-11-29), Josh's choice: he no
+  longer used what the addon added there (the Vendor Profit line and the
+  Cheapest Route section under Auctionator's lines, their Queue buttons,
+  Search, and the Vendor Profit button in the title bar), so it all went and
+  everything lives in the addon's window. Best Crafts covers it: its Vendor
+  and Auction tabs price every recipe, cheapest or exact, + queues one, and
+  Scan looks up a profession's whole tree. Recipes are still saved when a
+  profession opens; the route tooltip's tree went with the section. Entries
+  below that mention the crafting screen, the route tooltip or Search are
+  history.
+
 - **Only professions you still have**: a dropped profession (Mining
   unlearned) kept its saved recipes and routes went on smelting bars you
   could no longer make, so the "cheapest" route wasn't one you could

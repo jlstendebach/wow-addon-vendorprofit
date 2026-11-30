@@ -1,10 +1,11 @@
 # Vendor Profit for Auctionator
 
 A World of Warcraft: Forever addon (Interface 16001, a modern client with the
-retail APIs: `C_TradeSkillUI`, `ProfessionsFrame`, `C_AuctionHouse`). It adds
-vendor-sale profit to Auctionator's crafting info, works out the cheapest
-crafting route, shops for an order, ranks a profession's best crafts and
-keeps a profit and purchase history. `README.md` describes every feature and
+retail APIs: `C_TradeSkillUI`, `ProfessionsFrame`, `C_AuctionHouse`). In one
+window of its own, it ranks a profession's best crafts (sold at auction or
+to a vendor, along the cheapest crafting route), shops, crafts and posts for
+an order, and keeps a profit, purchase and gold history. It adds nothing to
+the professions window. `README.md` describes every feature and
 file; read it before changing anything. `docs/decisions.md` says why things
 are the way they are, including ideas tried and dropped: read it before
 changing a feature, so a rejected idea isn't tried again by accident.

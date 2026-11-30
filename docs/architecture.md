@@ -24,15 +24,16 @@ Production's API. Want to know what sold? The Ledger's API.
 ## Layers
 
 ```
- Features      Crafting Screen   Best Crafts   Production   Ledger   Gold
-                    |                |              |          |
- Shared             +------ Crafting -------+       |          |
-                                            |       |          |
+ Features      Best Crafts   Production   Ledger   Gold
+                    |            |          |        |
+ Shared             +- Crafting -+          |        |
+                         |                  |        |
  Foundation    Core (with the events bus)        UI kit
 ```
 
-- **Features** are what a player sees and does: a tab, or the lines in the
-  professions window.
+- **Features** are what a player sees and does: a tab of the addon's
+  window. Nothing is added to the professions window (it was until
+  2026-11-29: see "Choices made along the way").
 - **Crafting** is shared knowledge about recipes and how to make things,
   used by several features.
 - **Foundation**: Core (text, money, prices, inventory, your auctions, the
@@ -49,7 +50,6 @@ Production's API. Want to know what sold? The Ledger's API.
    - Best Crafts → Production (what's queued; queue and unqueue)
    - Best Crafts → Ledger (sales for the 7d column, heat, tooltip)
    - Production → Ledger (what an item cost, for the posting floor)
-   - Crafting Screen → Production (queue a craft)
 
    A new one needs a line here, and must not close a loop. Which names count
    as a module's API is listed under "Public APIs" below.
@@ -90,7 +90,6 @@ Production's API. Want to know what sold? The Ledger's API.
 | **Best Crafts** | `BestCrafts/`: BestCrafts, BestPanel, ProfessionCycle | `bestFilters`, `bestMinimums`, `bestMinimumsAny`, `bestSort`, `bestFavorites`, `bestExact`, `bestRows` | `RecipesChanged`, `VendorPricesChanged` |
 | **Ledger** | `Ledger/`: History, HistoryPanel, PurchasePanel | `history`, `historyRange`, `historySalesSort`, `bestSellersSort`, `purchasesSort` | `AuctionSold`, `AuctionBought`, `VendorSold`, `VendorBought`, `BoughtBack`, `Crafted`, `InventoryReady` |
 | **Gold** | `Gold/`: Gold, GoldPanel | `gold`, `goldHidden` (account); `goldRange` | none (watches `PLAYER_MONEY` itself) |
-| **Crafting Screen** | `CraftingScreen/`: CraftingInfo (attaching to Auctionator's frame, the recipe shown, refreshing the lines), VendorLine, RouteSection, QueueButton, SearchButton | none | `RecipesChanged` |
 | **Crafting** | `Crafting/`: Recipes, Route, TurnIns | `professions` | none; sends `RecipesChanged`, `Crafted` |
 | **Core** | `Core/`: Core, Events, AuctionHouse, MailWatcher, VendorWatcher, VendorPrices, Inventory, Auctions | `vendorPrices`, `auctions` | none; sends the game events below |
 | **UI kit** | `UI/`: Panel, ScrollBox, Columns, MinimapButton, OpenButton | `panel`; `minimap` (account) | none |
@@ -104,14 +103,13 @@ when another module needs it, after checking it belongs in the API (a
 question about the module's data, or an action on it) rather than reaching
 into how the module works. `Table.*` means every field of a table of data.
 
-- **Core**: `AuctionHouse.AddHold`, `AuctionHouse.CanLookUp`, `AuctionHouse.ForgetLastSearch`, `AuctionHouse.IsLookingUp`, `AuctionHouse.LastSearched`, `AuctionHouse.LookUp`, `AuctionHouse.LookUpProgress`, `AuctionHouse.LookingUpFor`, `AuctionHouse.OnChange`, `AuctionHouse.SEARCH_LIMIT`, `AuctionHouse.SearchWait`, `Auctions.Count`, `Auctions.OnChange`, `Auctions.Owned`, `Events.Listen`, `Events.Send`, `Events.Unlisten`, `Inventory.Count`, `Inventory.ForCrafting`, `Inventory.IsReady`, `Inventory.Total`, `VendorPrices.Record`, `VendorPrices.Recorded`, `VendorProfit.CastSeconds`, `VendorProfit.COINS`, `VendorProfit.FormatCoins`, `VendorProfit.FormatMoney`, `VendorProfit.FormatROI`, `VendorProfit.GetAfterAHCut`, `VendorProfit.GetBuyPrices`, `VendorProfit.GetOutputAuctionPrice`, `VendorProfit.GetReagentPrice`, `VendorProfit.HairLine`, `VendorProfit.KNOWN_VENDOR_PRICES`, `VendorProfit.L`, `VendorProfit.QueueStep`, `VendorProfit.RedrawWhenLoaded`, `VendorProfit.SetNameTooltipOwner`, `VendorProfit.SetRowTooltipOwner`
-- **UI kit**: `Columns.Count`, `Columns.Date`, `Columns.Heading`, `Columns.Highlight`, `Columns.Layout`, `Columns.Measure`, `Columns.Money`, `Columns.NextSort`, `Columns.Percent`, `Columns.ROW_HEIGHT`, `Columns.ShowSort`, `Columns.Span`, `Columns.Track`, `OpenButton.Cover`, `OpenButton.HasMouse`, `OpenButton.Hide`, `OpenButton.IsOpening`, `OpenButton.Opened`, `OpenButton.Uncover`, `Panel.ActiveTab`, `Panel.AddCommand`, `Panel.AddPage`, `Panel.IsShown`, `Panel.MinHeight`, `Panel.Refresh`, `Panel.Toggle`, `Panel.WIDTH`, `ScrollBox.Create`, `ScrollBox.EXTRA_HEIGHT`, `ScrollBox.EXTRA_WIDTH`, `ScrollBox.Hide`, `ScrollBox.PADDING`, `ScrollBox.Place`
-- **Crafting**: `Recipes.ForItem`, `Recipes.ForProfession`, `Recipes.Get`, `Recipes.LastScan`, `Recipes.OpenProfession`, `Recipes.PlayerProfessions`, `Recipes.ProfessionNames`, `Recipes.Professions`, `Recipes.ReagentsFromSchematic`, `Recipes.Show`, `Recipes.SkillUp`, `Recipes.Station`, `Recipes.Version`, `Recipes.WindowOpen`, `Route.ForRecipe`, `Route.ForResult`, `Route.TreeItems`, `Route.UnitCost`, `TurnIns.Get`, `TurnIns.KEY`, `TurnIns.Recipes`
-- **Production**: `Order.Add`, `Order.AddRecipe`, `Order.Entries`, `Order.OnChange`, `Order.Remove`, `Order.SetCrafts`
+- **Core**: `AuctionHouse.AddHold`, `AuctionHouse.CanLookUp`, `AuctionHouse.ForgetLastSearch`, `AuctionHouse.IsLookingUp`, `AuctionHouse.LastSearched`, `AuctionHouse.LookUp`, `AuctionHouse.LookUpProgress`, `AuctionHouse.LookingUpFor`, `AuctionHouse.OnChange`, `AuctionHouse.SEARCH_LIMIT`, `AuctionHouse.SearchWait`, `Auctions.Count`, `Auctions.OnChange`, `Auctions.Owned`, `Events.Listen`, `Events.Send`, `Events.Unlisten`, `Inventory.Count`, `Inventory.ForCrafting`, `Inventory.IsReady`, `Inventory.Total`, `VendorPrices.Record`, `VendorPrices.Recorded`, `VendorProfit.CastSeconds`, `VendorProfit.COINS`, `VendorProfit.FormatCoins`, `VendorProfit.FormatMoney`, `VendorProfit.FormatROI`, `VendorProfit.GetAfterAHCut`, `VendorProfit.GetBuyPrices`, `VendorProfit.HairLine`, `VendorProfit.KNOWN_VENDOR_PRICES`, `VendorProfit.L`, `VendorProfit.QueueStep`, `VendorProfit.RedrawWhenLoaded`, `VendorProfit.SetNameTooltipOwner`, `VendorProfit.SetRowTooltipOwner`
+- **UI kit**: `Columns.Count`, `Columns.Date`, `Columns.Heading`, `Columns.Highlight`, `Columns.Layout`, `Columns.Measure`, `Columns.Money`, `Columns.NextSort`, `Columns.Percent`, `Columns.ROW_HEIGHT`, `Columns.ShowSort`, `Columns.Span`, `Columns.Track`, `OpenButton.Cover`, `OpenButton.HasMouse`, `OpenButton.Hide`, `OpenButton.IsOpening`, `OpenButton.Opened`, `OpenButton.Uncover`, `Panel.ActiveTab`, `Panel.AddCommand`, `Panel.AddPage`, `Panel.IsShown`, `Panel.MinHeight`, `Panel.Refresh`, `Panel.WIDTH`, `ScrollBox.Create`, `ScrollBox.EXTRA_HEIGHT`, `ScrollBox.EXTRA_WIDTH`, `ScrollBox.Hide`, `ScrollBox.PADDING`, `ScrollBox.Place`
+- **Crafting**: `Recipes.ForItem`, `Recipes.ForProfession`, `Recipes.Get`, `Recipes.LastScan`, `Recipes.OpenProfession`, `Recipes.PlayerProfessions`, `Recipes.Professions`, `Recipes.Show`, `Recipes.SkillUp`, `Recipes.Station`, `Recipes.Version`, `Recipes.WindowOpen`, `Route.ForRecipe`, `Route.TreeItems`, `Route.UnitCost`, `TurnIns.Get`, `TurnIns.KEY`, `TurnIns.Recipes`
+- **Production**: `Order.AddRecipe`, `Order.Entries`, `Order.OnChange`, `Order.Remove`, `Order.SetCrafts`
 - **Ledger**: `History.AddSalesLines`, `History.AllTime`, `History.Heat`, `History.OnChange`, `History.Sale`, `History.SaleCount`, `History.SoldCount`, `History.UnitCost`
 - **Best Crafts**: none
 - **Gold**: none
-- **Crafting Screen**: none
 
 `VendorProfit.X` is a name on the addon's own table rather than a module
 table: Core's shared helpers (text, money, prices). Only Core puts names
@@ -146,7 +144,7 @@ table is a mistake.
 Some code is shared by features but lived inside one of them. It moves to Core:
 
 - **Auction house services**: the batch price lookup (from BestCrafts, also
-  used by the Shopping List scan and the professions window's Search), the
+  used by the Shopping List scan), the
   search limit (from Shopper, also used by Poster), and holds ("posting: hold
   your queries", which Auctions used to learn by asking Poster).
 - **Game watchers**: the mail, vendor and merchant capture (from History),
@@ -254,7 +252,7 @@ commits finds the one that broke it.
   command (plain, `reset`, `best`, `history`, `purchases`, `gold`,
   `minimap`, `prices`, `stations`).
 - **Step 3, the auction house:** Best Crafts' Scan (progress, its message,
-  live prices after), the professions window's Search (and Shift-click), the
+  live prices after), the
   Shopping List's Scan (its first batch lookup, then each item; the "waiting
   for the search limit" note on a big order), posting a multisell and your
   auction counts updating after it, and closing the auction house mid-scan.
@@ -281,10 +279,10 @@ commits finds the one that broke it.
   list at startup). The addon loads with no Lua errors and every tab opens;
   the Gold graph still has its line and dots (its textures stayed in
   `Media/`).
-- **Step 12, the crafting screen:** restart WoW (a new file). The Vendor
-  Profit line, the Cheapest Route section, Queue and Search show and update
-  as before when you pick recipes; opening a profession for the first time
-  (saving its recipes) updates the Cheapest Route at once.
+- **After step 12, the professions window additions removed:** restart
+  WoW (files went). Nothing of the addon's shows in the professions window
+  or under Auctionator's lines; opening a profession still saves its
+  recipes (Best Crafts lists them, and the Shopping List plans with them).
 - **Step 10, test-only helpers:** nothing new in game; the addon loads with
   no Lua errors, and the Gold tab's graph and ranges work (its unused Range
   helper went).
@@ -296,8 +294,13 @@ Defaults chosen while planning, recorded so they can be changed on purpose:
 - **Production** is the module behind the Shopping List tab: it runs the whole
   buy, craft and post pipeline. Whether the tab is renamed is a UI question,
   left open.
-- **Crafting Screen** is its own feature module, so QueueButton queues crafts
-  through Production's API instead of calling up from shared code.
+- **Crafting Screen** was its own feature module, so QueueButton queued
+  crafts through Production's API instead of calling up from shared code.
+  **Removed (2026-11-29)**, Josh's choice: he no longer used what the addon
+  added to the professions window (the Vendor Profit line, the Cheapest
+  Route section, Queue, Search, the title bar button), and everything now
+  lives in the addon's window. Best Crafts covers it: its Vendor and
+  Auction tabs price every recipe, cheapest or exact, and + queues one.
 - **Profit and Purchase History are one module, the Ledger**: purchases give
   items their costs, crafts carry them, sales use them up. Two modules would
   have to share that across a boundary on every step.

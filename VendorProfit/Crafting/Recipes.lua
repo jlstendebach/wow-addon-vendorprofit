@@ -288,20 +288,6 @@ function Recipes.SkillUp(recipe, openKey)
     return recipe.skillUp, recipe.skillUp ~= nil
 end
 
--- Names of the professions saved for this character, sorted.
-function Recipes.ProfessionNames()
-    local names = {}
-    if db then
-        for key, profession in pairs(db.professions) do
-            if Has(key, profession) then
-                names[#names + 1] = profession.name
-            end
-        end
-    end
-    table.sort(names)
-    return names
-end
-
 -- Whether the open profession window shows this character's own recipes
 -- and has finished loading them.
 local function IsOwnProfessionReady()
@@ -449,7 +435,7 @@ function Recipes.Scan(light)
         return true
     end
     RebuildIndex(unchanged)
-    -- The crafting screen's routes and Best Crafts use every saved recipe.
+    -- Best Crafts lists every saved recipe.
     VendorProfit.Events.Send("RecipesChanged")
     return true
 end

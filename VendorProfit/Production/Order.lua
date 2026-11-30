@@ -98,20 +98,6 @@ function Order.AddRecipe(fields, crafts)
     return entry
 end
 
--- Queues crafts of the recipe in a CraftingInfo.Calculate result: along the
--- cheapest route, or with exact as it is (reagents bought, never crafted).
-function Order.Add(result, crafts, profession, exact)
-    return Order.AddRecipe({
-        itemID = result.itemID,
-        recipeID = result.recipeSchematic.recipeID,
-        profession = profession,
-        count = result.count,
-        reagents = VendorProfit.Recipes.ReagentsFromSchematic(result.recipeSchematic),
-        sellPrice = result.sellPrice,
-        exact = exact,
-    }, crafts)
-end
-
 -- Changes how many times an entry is crafted; at least once (Remove takes
 -- it off the order).
 function Order.SetCrafts(index, crafts)

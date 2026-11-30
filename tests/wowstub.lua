@@ -668,20 +668,23 @@ function stub.SetRecipe(r)
     end
 end
 
--- Hovers the route line: returns the tooltip's lines as "left | right".
-function stub.HoverRoute()
-    local hover = AuctionatorCraftingInfoProfessionsFrame.VendorProfitRoute.hover
-    hover.__scripts.OnEnter(hover)
-    local out = {}
-    for _, l in ipairs(GameTooltip.lines) do
-        out[#out + 1] = l.right and (l.left .. " | " .. l.right) or l.left
-    end
-    return table.concat(out, "\n")
+-- Queues crafts of the recipe shown (stub.recipe) straight onto the order,
+-- along its cheapest route or exact, as Best Crafts' + does for a recipe.
+-- (The tests queued with the professions window's Queue button until it was
+-- removed; this queues the same way.)
+function stub.Queue(crafts, exact)
+    local r = stub.recipe
+    local itemID = tonumber(r.itemLink:match("item:(%d+)"))
+    local schematic = C_TradeSkillUI.GetRecipeSchematic(r.recipeID, false)
+    VendorProfit.Order.AddRecipe({
+        itemID = itemID, recipeID = r.recipeID,
+        profession = stub.profession and stub.profession.professionName,
+        count = math.max(r.quantityMin or 1, 1),
+        reagents = VendorProfit.Recipes.ReagentsFromSchematic(schematic),
+        sellPrice = select(11, C_Item.GetItemInfo(itemID)),
+        exact = exact,
+    }, crafts)
 end
-
--- Professions window Create box.
-stub.createCount = 1
-ProfessionsFrame.CraftingPage.CreateMultipleInputBox = { GetValue = function() return stub.createCount end }
 
 -- Auction house --------------------------------------------------------------
 -- ah.listings[itemID] = { { unitPrice, quantity, own }, ... } for stackable items;

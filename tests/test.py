@@ -102,10 +102,9 @@ CUIRASS = """{
 }"""
 
 run, ev = client()
-LINE = "AuctionatorCraftingInfoProfessionsFrame.VendorProfitLine"
 
-# --- Loading and attaching ---------------------------------------------------
-check("files loaded in toc order", FILES == ["Core/Core.lua", "Core/Events.lua", "Core/AuctionHouse.lua", "Core/MailWatcher.lua", "Core/VendorWatcher.lua", "UI/ScrollBox.lua", "Core/VendorPrices.lua", "CraftingScreen/CraftingInfo.lua", "CraftingScreen/VendorLine.lua", "Crafting/Recipes.lua", "Crafting/Route.lua", "CraftingScreen/RouteSection.lua", "Core/Inventory.lua", "Production/Plan.lua", "Production/Order.lua", "CraftingScreen/QueueButton.lua", "CraftingScreen/SearchButton.lua", "Production/Shopper.lua", "Production/Poster.lua", "Production/Crafter.lua", "UI/OpenButton.lua", "Production/Banker.lua", "Production/Merchant.lua", "Core/Auctions.lua", "Ledger/History.lua", "Gold/Gold.lua", "UI/Panel.lua", "Production/ProductionPage.lua", "UI/MinimapButton.lua", "UI/Columns.lua", "Crafting/TurnIns.lua", "BestCrafts/BestCrafts.lua", "BestCrafts/ProfessionCycle.lua", "BestCrafts/BestPanel.lua", "Ledger/HistoryPanel.lua", "Ledger/PurchasePanel.lua", "Gold/GoldPanel.lua"])
+# --- Loading ---------------------------------------------------------------------
+check("files loaded in toc order", FILES == ["Core/Core.lua", "Core/Events.lua", "Core/AuctionHouse.lua", "Core/MailWatcher.lua", "Core/VendorWatcher.lua", "UI/ScrollBox.lua", "Core/VendorPrices.lua", "Crafting/Recipes.lua", "Crafting/Route.lua", "Core/Inventory.lua", "Production/Plan.lua", "Production/Order.lua", "Production/Shopper.lua", "Production/Poster.lua", "Production/Crafter.lua", "UI/OpenButton.lua", "Production/Banker.lua", "Production/Merchant.lua", "Core/Auctions.lua", "Ledger/History.lua", "Gold/Gold.lua", "UI/Panel.lua", "Production/ProductionPage.lua", "UI/MinimapButton.lua", "UI/Columns.lua", "Crafting/TurnIns.lua", "BestCrafts/BestCrafts.lua", "BestCrafts/ProfessionCycle.lua", "BestCrafts/BestPanel.lua", "Ledger/HistoryPanel.lua", "Ledger/PurchasePanel.lua", "Gold/GoldPanel.lua"])
 on_disk = sorted(f.relative_to(ADDON).as_posix() for f in ADDON.rglob("*.lua"))
 check("the .toc loads every file in the addon's folders, and only those", on_disk == sorted(FILES))
 # The README's file list, one table per folder, has every file under its own.
@@ -115,110 +114,19 @@ listed = {"%s/%s" % (folder, f) for folder, table in re.findall(r"^\*\*`(\w+)/`\
 check("the README lists every file under its folder", listed == set(FILES))
 check("version read from the .toc", ev("VendorProfit.VERSION") == TOC_VERSION)
 check("the .toc keeps the placeholder; releases and deploys stamp the real version", TOC_VERSION == "@project-version@")
-check("not attached before the professions window opens", not ev("VendorProfit.CraftingInfo.IsAttached()"))
-run('__stub.Fire("TRADE_SKILL_SHOW")')
-check("attached when Auctionator makes its frame", ev("VendorProfit.CraftingInfo.IsAttached()"))
-check("line added to Auctionator's frame", ev(LINE) is not None)
-check("line anchored under Auctionator's text",
-      ev(LINE + ".__point[2] == AuctionatorCraftingInfoProfessionsFrame.Total"))
-run('__stub.Fire("TRADE_SKILL_SHOW")')
-check("opening again causes no errors", ev("#__stub.errors") == 0)
-
-# --- Loss: Rough Bronze Cuirass ---------------------------------------------
-run('__stub.items["item:2866"] = { sellPrice = 147, cached = true }')
-run('__stub.auctionPrices[2841] = 177')  # Bronze Bar, 1s 77c each -> 12s 39c
-run('__stub.SetRecipe(%s)' % CUIRASS)
-check("line shown", ev(LINE + ":IsShown()"))
-text = ev(LINE + ":GetText()")
-check("loss shown in red as -10s 92c", text == "Vendor Profit: |cffff2020-10s 92c|r")
-check("Auctionator's own lines untouched",
-      ev("AuctionatorCraftingInfoProfessionsFrame.Total:GetText()") == "To Craft: x\nProfit: y")
-r = ev("VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm)")
-check("result: sell 147 x 1 - cost 1239", r.sellPrice == 147 and r.count == 1 and r.cost == 1239 and r.profit == -1092)
-
-# --- Profit, several made ----------------------------------------------------
-run('__stub.items["item:3470"] = { sellPrice = 30, cached = true }')
-run('__stub.vendorPrices[2835] = 8')
-run('''__stub.SetRecipe({
-    recipeID = 3320, itemLink = "item:3470", quantityMin = 3,
-    reagents = { { itemID = 2835, quantity = 2 } },
-})''')
-check("profit counts every item made: 30 x 3 - 16 = 74c",
-      ev(LINE + ":GetText()") == "Vendor Profit: |cffffffff74c|r")
-
-# --- Uses Auctionator's craft cost, so it matches To Craft -------------------
-run('__stub.craftCostOverride = 50')
-run('AuctionatorCraftingInfoProfessionsFrame:UpdateTotal()')
-check("cost comes from Auctionator's CalculateCraftCost", ev("VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm).cost") == 50)
-check("line follows Auctionator's refresh", ev(LINE + ":GetText()") == "Vendor Profit: |cffffffff40c|r")
-run('__stub.craftCostOverride = nil')
-
-# --- Missing reagent prices --------------------------------------------------
-run('''__stub.SetRecipe({
-    recipeID = 3321, itemLink = "item:3470", quantityMin = 1,
-    reagents = { { itemID = 2835, quantity = 1 }, { itemID = 9999, quantity = 1 } },
-})''')
-check("warns when a reagent has no price",
-      ev(LINE + ":GetText()") == "Vendor Profit: |cffffffff22c|r |cffff2020(missing reagent prices)|r")
-run('''__stub.SetRecipe({
-    recipeID = 3322, itemLink = "item:3470", quantityMin = 1,
-    reagents = { { itemID = 2835, quantity = 1 }, { itemID = 9999, quantity = 1, optional = true } },
-})''')
-check("optional reagents without a price don't warn", "missing" not in ev(LINE + ":GetText()"))
-
-# --- Items vendors won't buy -------------------------------------------------
-run('__stub.items["item:5000"] = { sellPrice = 0, cached = true }')
-run('__stub.SetRecipe({ recipeID = 4000, itemLink = "item:5000", quantityMin = 1, reagents = { { itemID = 2835, quantity = 1 } } })')
-check("no vendor price says so in grey",
-      ev(LINE + ":GetText()") == "Vendor Profit: |cff808080can't be sold to vendors|r")
-
-# --- Recipes that make no item -------------------------------------------------
-run('__stub.SetRecipe({ recipeID = 4001, itemLink = nil, quantityMin = 1, reagents = { { itemID = 2835, quantity = 1 } } })')
-check("no item made: line hidden", not ev(LINE + ":IsShown()"))
-run('__stub.SetRecipe({ recipeID = 4002, itemLink = "item:3470", isEnchant = true, quantityMin = 1, reagents = { { itemID = 2835, quantity = 1 } } })')
-check("enchant: line hidden", not ev(LINE + ":IsShown()"))
-
-# --- Item info not cached yet ------------------------------------------------
-run('__stub.items["item:6000"] = { sellPrice = 500, cached = false }')
-run('__stub.SetRecipe({ recipeID = 4003, itemLink = "item:6000", quantityMin = 1, reagents = { { itemID = 2835, quantity = 1 } } })')
-check("uncached item: hidden while loading", not ev(LINE + ":IsShown()"))
-run('AuctionatorCraftingInfoProfessionsFrame:UpdateTotal()')
-check("only one load request per item", ev('#__stub.loadCallbacks["item:6000"]') == 1)
-run('__stub.LoadItem("item:6000")')
-check("shown once the item loads", ev(LINE + ":GetText()") == "Vendor Profit: |cffffffff4s 92c|r" and ev(LINE + ":IsShown()"))
-
-run('__stub.items["item:6001"] = { sellPrice = 100, cached = false }')
-run('__stub.SetRecipe({ recipeID = 4004, itemLink = "item:6001", quantityMin = 1, reagents = { { itemID = 2835, quantity = 1 } } })')
-run('__stub.SetRecipe(%s)' % CUIRASS)
-run('__stub.LoadItem("item:6001")')
-check("a late load for another recipe still shows the current one", "-10s 92c" in ev(LINE + ":GetText()"))
-
-# --- Hidden frame and errors -------------------------------------------------
-run('__stub.SetRecipe(nil)')
-check("hidden Auctionator frame: refresh does nothing", ev("(function() VendorProfit.CraftingInfo.Refresh() return #__stub.errors end)()") == 0)
-run('__stub.SetRecipe(%s)' % CUIRASS)
-run('C_TradeSkillUI.GetRecipeSchematic = function() error("boom") end')
-ok = ev("(function() return pcall(AuctionatorCraftingInfoProfessionsFrame.UpdateTotal, AuctionatorCraftingInfoProfessionsFrame) end)()")
-check("an error in VendorProfit doesn't break Auctionator's refresh", ok)
-check("...but it is still reported", ev("#__stub.errors") == 1 and "boom" in ev("__stub.errors[1]"))
-check("no errors other than the forced one", ev("#__stub.errors") == 1)
-
-# --- Attach order --------------------------------------------------------------
-# VendorProfit sees TRADE_SKILL_SHOW before Auctionator and Auctionator's init
-# function has been renamed: the next-frame retry still attaches.
-run2, ev2 = client('''
-    __stub.renamedInit = Auctionator.CraftingInfo.InitializeProfessionsFrame
-    Auctionator.CraftingInfo.InitializeProfessionsFrame = nil
-''')
-run2('''
-    local f = CreateFrame("Frame")
-    f:RegisterEvent("TRADE_SKILL_SHOW")
-    f:SetScript("OnEvent", function() __stub.renamedInit() end)
-''')
-run2('__stub.Fire("TRADE_SKILL_SHOW")')
-check("not attached yet when VendorProfit handles the event first", not ev2("VendorProfit.CraftingInfo.IsAttached()"))
-run2('__stub.RunTimers()')
-check("attached on the next frame", ev2("VendorProfit.CraftingInfo.IsAttached()"))
+# Everything is in the addon's own window: nothing is added to the
+# professions window or to Auctionator's crafting info.
+run('__stub.Fire("TRADE_SKILL_SHOW"); __stub.SetRecipe(%s); __stub.RunTimers()' % CUIRASS)
+check("nothing added to the professions window or Auctionator's crafting info", ev('''(function()
+    for key in pairs(AuctionatorCraftingInfoProfessionsFrame) do
+        if type(key) == "string" and key:find("^VendorProfit") then return false end
+    end
+    for _, name in ipairs({ "VendorProfitProfessionsButton", "VendorProfitQueueButton", "VendorProfitSearchButton" }) do
+        if _G[name] then return false end
+    end
+    return true
+end)()'''))
+check("opening a profession causes no errors", ev("#__stub.errors") == 0)
 
 # =============================================================================
 # Vendor Profit (route)
@@ -234,8 +142,10 @@ MINING = """{
 }"""
 NAMES = {COPPER_ORE: "Copper Ore", TIN_ORE: "Tin Ore", COPPER_BAR: "Copper Bar", TIN_BAR: "Tin Bar",
          BRONZE_BAR: "Bronze Bar", CUIRASS_ID: "Rough Bronze Cuirass"}
-SECTION = "AuctionatorCraftingInfoProfessionsFrame.VendorProfitRoute"
-ROUTE = SECTION + ".vendor"
+import math
+rnd = lambda x: int(math.floor(x + 0.5))   # as the addon rounds copper
+# The cheapest route for one Rough Bronze Cuirass, from its saved recipe.
+CUIRASS_ROUTE = "VendorProfit.Route.ForRecipe(2866, VendorProfit.Recipes.Get(2670).reagents)"
 
 
 def route_client(before_load=""):
@@ -262,43 +172,24 @@ run, ev = route_client()
 # --- Before Mining has been opened ------------------------------------------
 run('__stub.OpenProfession(164, "Blacksmithing", { %s })' % CUIRASS)
 run('__stub.SetRecipe(%s)' % CUIRASS)
-EXACT = "AuctionatorCraftingInfoProfessionsFrame.VendorProfitExactQueueButton"
-check("route line shown under the vendor line (and its Queue button)",
-      ev(ROUTE + ":IsShown()") and ev(SECTION + ".separator.__point[2] == " + EXACT)
-      and ev(EXACT + ".__point[2] == AuctionatorCraftingInfoProfessionsFrame.VendorProfitLine"))
-check("separator titled Cheapest Route, with a gap above",
-      ev(SECTION + ".separator.Label:GetText()") == "Cheapest Route" and ev(SECTION + ".separator.__point[5]") < -2
-      and ev(SECTION + ".separator:IsShown()"))
-check("section lines in order: To Craft, Profit, Vendor Profit",
-      ev(SECTION + ".toCraft.__point[2] == " + SECTION + ".separator")
-      and ev(SECTION + ".profit.__point[2] == " + SECTION + ".toCraft")
-      and ev(SECTION + ".vendor.__point[2] == " + SECTION + ".profit"))
-r = ev("VendorProfit.RouteSection.Calculate(VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))")
-check("without Mining saved, bronze bars are bought: same cost as Auctionator", r.cost == 1239)
-check("vendor line unchanged by routes", ev(LINE + ":GetText()") == "Vendor Profit: |cffff2020-10s 92c|r")
+check("without Mining saved, bronze bars are bought: 7 x 1s 77c", rnd(ev(CUIRASS_ROUTE).cost) == 1239)
 
 # --- Mining opened: saved and used ------------------------------------------
 run('__stub.OpenProfession(186, "Mining", %s)' % MINING)
 check("Mining's learned recipes saved",
       ev('(function() local n = 0 for _ in pairs(VendorProfitCharDB.professions[186].recipes) do n = n + 1 end return n end)()') == 3)
 check("unlearned recipes not saved", ev("VendorProfitCharDB.professions[186].recipes[9999]") is None)
-check("both professions listed", list(ev("VendorProfit.Recipes.ProfessionNames()").values()) == ["Blacksmithing", "Mining"])
+check("both professions listed", [p.name for p in ev("VendorProfit.Recipes.Professions()").values()] == ["Blacksmithing", "Mining"])
 
-run('__stub.OpenProfession(164, "Blacksmithing", { %s })' % CUIRASS)
-run('__stub.SetRecipe(%s)' % CUIRASS)
-r = ev("VendorProfit.RouteSection.Calculate(VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))")
-check("route cost: 7 bronze bars at 62.5c = 438c", r.cost == 438)
-check("vendor profit: 147 - 438 = -291", r.vendorProfit == -291)
-check("route To Craft: 438", ev(SECTION + ".toCraft:GetText()") == "To Craft: |cffffffff4s 38c|r")
-check("route Profit: 1300 x 0.95 - 438 = 797", ev(SECTION + ".profit:GetText()") == "Profit: |cffffffff7s 97c|r")
-check("route Vendor Profit: 147 - 438", ev(ROUTE + ":GetText()") == "Vendor Profit: |cffff2020-2s 91c|r")
-
-bronze = r.route.children[1].node
+r = ev(CUIRASS_ROUTE)
+check("route cost: 7 bronze bars at 62.5c = 438c", rnd(r.cost) == 438)
+bronze = r.children[1].node
 check("bronze bars crafted", bronze.source == "craft" and bronze.itemID == BRONZE_BAR)
 kids = {c.node.itemID: c.node for c in bronze.children.values()}
 check("copper bars crafted (50c beats 70c)", kids[COPPER_BAR].source == "craft")
 check("tin bars bought (75c beats 80c)", kids[TIN_BAR].source == "auction")
 check("half a copper bar per bronze bar", abs(bronze.children[1].perUnit - 0.5) < 1e-9)
+check("crafted steps know their buy price", bronze.buyCost == 177)
 
 # --- A profession dropped: its recipes stop counting ---------------------------
 run2, ev2 = route_client()
@@ -306,101 +197,33 @@ run2('__stub.playerProfessions = { { name = "Blacksmithing", skillLine = 164 }, 
 run2('__stub.Fire("SKILL_LINES_CHANGED")')
 run2('__stub.OpenProfession(186, "Mining", %s)' % MINING)
 run2('__stub.OpenProfession(164, "Blacksmithing", { %s })' % CUIRASS)
-run2('__stub.SetRecipe(%s)' % CUIRASS)
-CALC = "VendorProfit.RouteSection.Calculate(VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))"
-check("with Mining: bronze bars smelted", ev2(CALC).cost == 438)
+check("with Mining: bronze bars smelted", rnd(ev2(CUIRASS_ROUTE).cost) == 438)
 run2('__stub.playerProfessions = { { name = "Blacksmithing", skillLine = 164 } }; __stub.Fire("SKILL_LINES_CHANGED")')
 check("Mining dropped: its recipes don't count, so bronze bars are bought (same as never saved)",
-      ev2(CALC).cost == 1239 and ev2(SECTION + ".toCraft:GetText()") == "To Craft: |cffffffff12s 39c|r"
-      and ev2("#VendorProfit.Recipes.ForItem(2841)") == 0
-      and list(ev2("VendorProfit.Recipes.ProfessionNames()").values()) == ["Blacksmithing"]
+      rnd(ev2(CUIRASS_ROUTE).cost) == 1239 and ev2("#VendorProfit.Recipes.ForItem(2841)") == 0
       and [p.name for p in ev2("VendorProfit.Recipes.Professions()").values()] == ["Blacksmithing"])
 check("...its saved recipes are kept", ev2("VendorProfitCharDB.professions[186].recipes[2659]") is not None)
 run2('__stub.playerProfessions = { { name = "Blacksmithing", skillLine = 164 }, { name = "Mining", skillLine = 186 } }; __stub.Fire("SKILL_LINES_CHANGED")')
-check("...and count again if it's learned again", ev2(CALC).cost == 438)
-# Saving a profession's recipes redraws the crafting screen: it hears
-# RecipesChanged (Recipes doesn't reach up to redraw it).
-run3, ev3 = route_client()
-run3('__stub.playerProfessions = { { name = "Blacksmithing", skillLine = 164 }, { name = "Mining", skillLine = 186 } }')
-run3('__stub.Fire("SKILL_LINES_CHANGED")')
-run3('__stub.OpenProfession(164, "Blacksmithing", { %s })' % CUIRASS)
-run3('__stub.SetRecipe(%s)' % CUIRASS)
-before = ev3(SECTION + ".toCraft:GetText()")
-run3('__stub.OpenProfession(186, "Mining", %s)' % MINING)
-check("recipes saved: the Cheapest Route shown updates at once", before == "To Craft: |cffffffff12s 39c|r"
-      and ev3(SECTION + ".toCraft:GetText()") == "To Craft: |cffffffff4s 38c|r")
+check("...and count again if it's learned again", rnd(ev2(CUIRASS_ROUTE).cost) == 438)
 run2('__stub.playerProfessions = {}; __stub.Fire("PLAYER_ENTERING_WORLD")')
-check("the game not listing professions yet (just after logging in): every saved one counts", ev2(CALC).cost == 438)
+check("the game not listing professions yet (just after logging in): every saved one counts", rnd(ev2(CUIRASS_ROUTE).cost) == 438)
 check("no errors from dropped professions", ev2("#__stub.errors") == 0)
-
-# --- Tooltip -----------------------------------------------------------------
-tip = ev("__stub.HoverRoute()")
-check("tooltip titled", tip.startswith("Cheapest Route"))
-check("tooltip root: the crafted item and route cost", "Rough Bronze Cuirass x1 | |cffffffff4s 38c|r" in tip)
-check("tooltip: bronze bars crafted in Mining, 2 per craft",
-      "    |Ticon2841:0|t Bronze Bar x7 | |cff20ff20craft (Mining, makes 2)|r  |cffffffff4s 38c|r  |cff20ff20saves 8s 01c|r" in tip)
-check("tooltip: copper bars nested under bronze bars",
-      "        |Ticon2840:0|t Copper Bar x3.5 | |cff20ff20craft (Mining)|r  |cffffffff1s 75c|r  |cff20ff20saves 70c|r" in tip)
-check("tooltip: copper ore nested under copper bars",
-      "            |Ticon2770:0|t Copper Ore x3.5 | buy (auction)  |cffffffff1s 75c|r" in tip)
-check("tooltip: tin bars bought, no saving shown", "        |Ticon3576:0|t Tin Bar x3.5 | buy (auction)  |cffffffff2s 63c|r\n" in tip)
-r_ = ev("VendorProfit.RouteSection.Calculate(VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))")
-check("crafted steps know their buy price", r_.route.children[1].node.buyCost == 177)
-check("tooltip doesn't repeat the section's numbers", "Crafting cost" not in tip and "Vendor profit" not in tip)
-check("tooltip: Auctionator's cost and the saving",
-      "Auctionator's To Craft | |cffffffff12s 39c|r" in tip and "Saves | |cffffffff8s 01c|r" in tip)
-check("tooltip: which professions it used", "Uses your recipes from: Blacksmithing, Mining." in tip)
-run('__stub.auctionPrices[2840] = nil; AuctionatorCraftingInfoProfessionsFrame:UpdateTotal()')
-check("crafted item with no buy price: no saving shown",
-      "        |Ticon2840:0|t Copper Bar x3.5 | |cff20ff20craft (Mining)|r  |cffffffff1s 75c|r\n" in ev("__stub.HoverRoute()"))
-run('__stub.auctionPrices[2840] = 70; AuctionatorCraftingInfoProfessionsFrame:UpdateTotal()')
-run(SECTION + '.hover.__scripts.OnLeave()')
-check("tooltip hides on leave", not ev("GameTooltip.shown"))
 
 # --- Prices change: the route follows ---------------------------------------
 run('__stub.auctionPrices[2840] = 40')  # Copper Bar now cheaper to buy than craft
-run('AuctionatorCraftingInfoProfessionsFrame:UpdateTotal()')
-r = ev("VendorProfit.RouteSection.Calculate(VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))")
-check("cheaper copper bars bought instead", r.route.children[1].node.children[1].node.source == "auction")
-check("route cost: 7 x (40 + 75) / 2 = 402.5 -> 403", r.cost == 403)
+r = ev(CUIRASS_ROUTE)
+check("cheaper copper bars bought instead", r.children[1].node.children[1].node.source == "auction")
+check("route cost: 7 x (40 + 75) / 2 = 402.5 -> 403", rnd(r.cost) == 403)
 run('__stub.auctionPrices[2840] = 70')
-
-# --- Profit and items vendors won't buy ----------------------------------------
-run('__stub.items["item:2866"].sellPrice = 500')
-run('AuctionatorCraftingInfoProfessionsFrame:UpdateTotal()')
-check("route profit in white: 500 - 438 = 62c", ev(ROUTE + ":GetText()") == "Vendor Profit: |cffffffff62c|r")
-run('__stub.items["item:2866"].sellPrice = 0')
-run('AuctionatorCraftingInfoProfessionsFrame:UpdateTotal()')
-check("can't be vendored: says so", ev(ROUTE + ":GetText()") == "Vendor Profit: |cff808080can't be sold to vendors|r")
-check("...and the route tooltip still works", "Rough Bronze Cuirass x1 | |cffffffff4s 38c|r" in ev("__stub.HoverRoute()"))
-run('__stub.auctionPrices[2866] = nil; AuctionatorCraftingInfoProfessionsFrame:UpdateTotal()')
-check("no auction price: route Profit says so", ev(SECTION + ".profit:GetText()") == "Profit: |cff808080no auction price|r")
-run('__stub.auctionPrices[2866] = 1300')
-run('__stub.items["item:2866"].sellPrice = 147')
 
 # --- Missing prices ------------------------------------------------------------
 run('__stub.auctionPrices[2771] = nil; __stub.auctionPrices[3576] = nil')  # no tin prices at all
-run('AuctionatorCraftingInfoProfessionsFrame:UpdateTotal()')
-r = ev("VendorProfit.RouteSection.Calculate(VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))")
-check("bronze bar has a price, so buying beats a route with a free reagent", r.route.children[1].node.source == "auction")
-check("...and the route is complete", not r.route.missing)
+r = ev(CUIRASS_ROUTE)
+check("bronze bar has a price, so buying beats a route with a free reagent", r.children[1].node.source == "auction")
+check("...and the route is complete", not r.missing)
 run('__stub.auctionPrices[2841] = nil')  # and no bronze price either
-run('AuctionatorCraftingInfoProfessionsFrame:UpdateTotal()')
-check("only route left counts tin as free and warns on To Craft", "(missing reagent prices)" in ev(SECTION + ".toCraft:GetText()"))
-check("tooltip marks the item with no price", "no price" in ev("__stub.HoverRoute()"))
+check("only route left counts tin as free, and says a price is missing", ev(CUIRASS_ROUTE).missing)
 run('__stub.auctionPrices[2771] = 80; __stub.auctionPrices[3576] = 75; __stub.auctionPrices[2841] = 177')
-
-# --- Item names load late ------------------------------------------------------
-run('__stub.items["item:2770"].cached = false')
-tip = ev("__stub.HoverRoute()")
-check("unloaded name shown as a placeholder", "item 2770 x3.5" in tip)
-run('__stub.LoadItem("item:2770")')
-check("tooltip redrawn once the name loads", "Copper Ore x3.5" in ev("__stub.HoverRoute()"))
-
-# --- Hidden with the vendor line ---------------------------------------------
-run('__stub.SetRecipe({ recipeID = 4001, itemLink = nil, quantityMin = 1, reagents = { { itemID = 2835, quantity = 1 } } })')
-check("no item made: route line and hover hidden",
-      not ev(ROUTE + ":IsShown()") and not ev(SECTION + ".hover:IsShown()") and not ev(SECTION + ".separator:IsShown()"))
 check("no errors from routes", ev("#__stub.errors") == 0)
 
 # --- Scanning rules ---------------------------------------------------------------
@@ -453,8 +276,7 @@ dump = run('''
 check("saved data holds only plain recipe fields", "profession" not in dump.replace("professions", ""))
 run3, ev3 = route_client("VendorProfitCharDB = " + dump)
 check("saved recipes load in a new session", len(list(ev3("VendorProfit.Recipes.ForItem(2841)").values())) == 1)
-run3('__stub.SetRecipe(%s)' % CUIRASS)
-check("and the route uses them without opening Mining", "-2s 91c" in ev3(ROUTE + ":GetText()"))
+check("and the route uses them without opening Mining", rnd(ev3(CUIRASS_ROUTE).cost) == 438)
 
 # --- Loops ---------------------------------------------------------------------
 # Lesser <-> Greater essence: 3 lesser make 1 greater, 1 greater makes 3 lesser.
@@ -462,7 +284,6 @@ run4, ev4 = route_client()
 run4('''
     __stub.items["item:10998"] = { name = "Lesser Astral Essence", cached = true, sellPrice = 1 }
     __stub.items["item:11082"] = { name = "Greater Astral Essence", cached = true, sellPrice = 1 }
-    __stub.items["item:7777"] = { name = "Thing", cached = true, sellPrice = 900 }
     __stub.auctionPrices[10998] = 100
     __stub.auctionPrices[11082] = 200   -- cheaper than 3 lesser (300)
     __stub.OpenProfession(333, "Enchanting", {
@@ -470,23 +291,17 @@ run4('''
         { recipeID = 13362, itemLink = "item:10998", quantityMin = 3, reagents = { { itemID = 11082, quantity = 1 } } },
     })
 ''')
-run4('__stub.SetRecipe({ recipeID = 5000, itemLink = "item:7777", quantityMin = 1, reagents = { { itemID = 10998, quantity = 3 } } })')
-r = ev4("VendorProfit.RouteSection.Calculate(VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))")
-check("loop: lesser essence made from a greater (200 / 3 each)", abs(r.route.cost - 200) < 1e-9)
+r = ev4("VendorProfit.Route.ForRecipe(7777, { { items = { 10998 }, quantity = 3 } })")
+check("loop: lesser essence made from a greater (200 / 3 each)", abs(r.cost - 200) < 1e-9)
 check("loop: the greater is bought, not made from lesser again",
-      r.route.children[1].node.children[1].node.source == "auction")
+      r.children[1].node.children[1].node.source == "auction")
 check("loop: no errors", ev4("#__stub.errors") == 0)
 
 # --- Reagent slots with several options --------------------------------------------
-run('''__stub.SetRecipe({
-    recipeID = 5001, itemLink = "item:2866", quantityMin = 1,
-    reagents = { { itemID = 2840, quantity = 2, options = { 3576 } } },
-})''')
-r = ev("VendorProfit.RouteSection.Calculate(VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))")
+r = ev("VendorProfit.Route.ForRecipe(2866, { { items = { 2840, 3576 }, quantity = 2 } })")
 check("slot with options uses the cheapest option (copper bar crafted at 50c)",
-      r.route.children[1].node.itemID == COPPER_BAR and r.cost == 100)
-check("no errors in the route section", ev("#__stub.errors") == 0)
-
+      r.children[1].node.itemID == COPPER_BAR and rnd(r.cost) == 100)
+check("no errors in routes with options", ev("#__stub.errors") == 0)
 
 # =============================================================================
 # Queue, plan and shopping
@@ -564,20 +379,11 @@ def click(run, name):
         raise ValueError(name)
 
 
-QUEUE = "AuctionatorCraftingInfoProfessionsFrame.VendorProfitQueueButton"
 run, ev = shop_client()
 
-# --- Queue button --------------------------------------------------------------
-check("queue a little below the Vendor Profit line", ev(QUEUE + ".__point[5]") == -10)
-check("queue button below the route's Vendor Profit line", ev(QUEUE + ":IsShown()") and ev(QUEUE + ".__point[2] == " + ROUTE)
-      and ev(QUEUE + ".__point[1]") == "TOPLEFT" and ev(QUEUE + ".__point[3]") == "BOTTOMLEFT")
-check("queue button above the tooltip area so it can be clicked",
-      ev(QUEUE + ":GetFrameLevel()") > ev(SECTION + ".hover:GetFrameLevel()"))
-run('__stub.createCount = 10')
-run('VendorProfit.Panel.Hide()')
-run(QUEUE + ':Click()')
-check("queued 10 from the Create box", ev("VendorProfit.Order.Entries()[1].crafts") == 10)
-check("Queue leaves the window shut: it only opens when you open it", not ev("VendorProfit.Panel.IsShown()"))
+# --- Queuing ---------------------------------------------------------------------
+run('VendorProfit.Panel.Hide(); __stub.Queue(10)')
+check("queued 10", ev("VendorProfit.Order.Entries()[1].crafts") == 10)
 run('VendorProfit.Panel.Show("shopping")')
 check("a window of its own: centered near the top, by its top left, not docked", ev("VendorProfitPanel.__point[1]") == "TOPLEFT" and ev("VendorProfitPanel.__point[2] == UIParent") and ev("VendorProfitPanel.__point[3]") == "TOP")
 
@@ -643,10 +449,7 @@ check("Open AH says prices are Auctionator's until you scan", "Auctionator's las
 check("buy button waits for the auction house",
       ev(BUY + ".__text") == "Open AH" and not ev(BUY + ":IsEnabled()") and ev(BUY + ".tooltip").startswith("Talk to an auctioneer to buy."))
 
-run('VendorProfit.Panel.Show("best")')
-run(QUEUE + ':Click()')
-check("queuing leaves the window on its tab", ev("VendorProfit.Panel.ActiveTab()") == "best")
-run('VendorProfit.Panel.Show("shopping")')
+run('__stub.Queue(10)')
 check("queuing again adds to the same entry", ev("#VendorProfit.Order.Entries()") == 1 and ev("VendorProfit.Order.Entries()[1].crafts") == 20)
 run('VendorProfit.Order.Entries()[1].crafts = 10; VendorProfit.Order.Changed()')
 
@@ -763,7 +566,7 @@ check("clear empties the order and its record", ev("VendorProfit.Order.IsEmpty()
 
 # --- Queued rows: -, +, show, remove; red when nothing makes money; hover -------------
 run, ev = shop_client()
-run('__stub.createCount = 2'); run(QUEUE + ':Click()')
+run('__stub.Queue(2)')
 Q = 'VendorProfit.ProductionPage._test.FindRow("Rough Bronze Cuirass x2")'
 check("queued row: cancel, +, - from the right; no Remove button",
       ev(Q + ".icons[1].icon.__texture") == "Interface\\RaidFrame\\ReadyCheck-NotReady"
@@ -805,7 +608,7 @@ check("no errors", ev("#__stub.errors") == 0)
 
 # --- Already in your bags: collapsible -------------------------------------------------
 run, ev = shop_client()
-run('__stub.createCount = 10'); run(QUEUE + ':Click()')
+run('__stub.Queue(10)')
 BAGS = 'VendorProfit.ProductionPage._test.FindRow("Already in your bags")'
 check("expanded to start, with a minus sign", section(ev, "Already in your bags") == ["|Ticon2840:0|t Copper Bar x3", "|Ticon2841:0|t Bronze Bar x12"]
       and "UI-MinusButton-Up" in ev(BAGS + ".left:GetText()"))
@@ -858,13 +661,13 @@ for name in ["Crafting Queue", "Profit", "To do"]:
     fold(name)
 check("all open again", headings(ev)[:5] == ["Shopping List", "Profit", "Crafting Queue", "Post Queue", "To do"] and section(ev, "Take from bank") is not None)
 run2, ev2 = shop_client(before_load="VendorProfitCharDB = { bagsCollapsed = true }")
-run2('__stub.createCount = 10'); run2(QUEUE + ':Click()')
+run2('__stub.Queue(10)')
 check("saved before every section folded: the bags fold carries over", ev2("VendorProfitCharDB.collapsed.bags") == True
       and ev2("VendorProfitCharDB.bagsCollapsed") is None and not has_line(ev2, "Bronze Bar x12"))
 
 # --- Not profitable at live prices --------------------------------------------
 run, ev = shop_client(sell=450)
-run('__stub.createCount = 10'); run(QUEUE + ':Click()')
+run('__stub.Queue(10)')
 check("profitable on Auctionator's prices", ev("VendorProfit.Shopper.Summary().profit") > 0)
 run('''
     __stub.ah.listings[2770] = { { unitPrice = 90, quantity = 100 } }
@@ -893,7 +696,7 @@ check("a new scan asks again", ev(BUY + ".__text") == "Buy anyway")
 
 # --- Live prices change the route ------------------------------------------------
 run, ev = shop_client()
-run('__stub.createCount = 10'); run(QUEUE + ':Click()')
+run('__stub.Queue(10)')
 run('''
     __stub.ah.listings[2770] = { { unitPrice = 50, quantity = 100 } }
     __stub.ah.listings[3576] = { { unitPrice = 200, quantity = 100 } }  -- tin bars now dear
@@ -907,7 +710,7 @@ check("tin bar step added", has_line(ev, "Tin Bar x29", "Mining, 29 crafts"))
 
 # --- Purchases that go to the mailbox -------------------------------------------
 run, ev = shop_client()
-run('__stub.createCount = 10'); run(QUEUE + ':Click()')
+run('__stub.Queue(10)')
 run('''
     __stub.ah.toMail = true
     __stub.ah.listings[2770] = { { unitPrice = 50, quantity = 100 } }
@@ -934,7 +737,7 @@ check("mailbox shows they're gone (used as they arrived): no longer counted, nee
 
 # --- Things going wrong -----------------------------------------------------------
 run, ev = shop_client()
-run('__stub.createCount = 10'); run(QUEUE + ':Click()')
+run('__stub.Queue(10)')
 run('''
     __stub.ah.listings[2770] = { { unitPrice = 50, quantity = 3, own = 3 }, { unitPrice = 52, quantity = 10, own = 2 }, { unitPrice = 60, quantity = 100 } }
     __stub.ah.listings[3576] = { { unitPrice = 75, quantity = 100 } }
@@ -986,7 +789,7 @@ check("no errors when things go wrong", ev("#__stub.errors") == 0)
 
 # Not enough listed; more results; things that don't stack.
 run, ev = shop_client()
-run('__stub.createCount = 10'); run(QUEUE + ':Click()')
+run('__stub.Queue(10)')
 run('''
     __stub.ah.pageSize = 1
     __stub.ah.listings[2770] = { { unitPrice = 50, quantity = 5 }, { unitPrice = 51, quantity = 5 } }
@@ -1003,7 +806,7 @@ check("item that doesn't stack, nothing up with a buyout: not left to buy yourse
 
 # --- Nothing listed: planned another way, and remembered after leaving -----------
 run, ev = shop_client()
-run('__stub.createCount = 10'); run(QUEUE + ':Click()')
+run('__stub.Queue(10)')
 # Auctionator's last price makes bronze bars cheapest to buy...
 run('__stub.auctionPrices[2841] = 10; VendorProfit.Order.Changed()')
 buying = lambda: [(l.itemID, l.source) for l in ev("VendorProfit.Shopper.Summary().plan.buyOrder").values()]
@@ -1025,7 +828,7 @@ check("no errors from kept scans", ev("#__stub.errors") == 0)
 
 # --- Items that don't stack: single auctions, one click each -----------------------
 run, ev = shop_client()
-run('__stub.createCount = 4; __stub.bags[2840] = 20; __stub.auctionPrices[3576] = 80'); run(QUEUE + ':Click()')
+run('__stub.bags[2840] = 20; __stub.auctionPrices[3576] = 80; __stub.Queue(4)')
 run('''
     __stub.ah.nonCommodity[3576] = true
     __stub.ah.auctions[3576] = {
@@ -1094,7 +897,7 @@ check("no errors buying single auctions", ev("#__stub.errors") == 0)
 # The game groups identical auctions into one row: quantity auctions of one
 # item each, buyoutAmount the price of one (not of the row).
 run, ev = shop_client()
-run('__stub.createCount = 4; __stub.bags[2840] = 20; __stub.auctionPrices[3576] = 80'); run(QUEUE + ':Click()')
+run('__stub.bags[2840] = 20; __stub.auctionPrices[3576] = 80; __stub.Queue(4)')
 run('''
     __stub.ah.nonCommodity[3576] = true
     __stub.ah.auctions[3576] = { { auctionID = 201, buyout = 70, quantity = 3 }, { auctionID = 202, buyout = 90, quantity = 9 } }
@@ -1117,7 +920,7 @@ check("no errors buying grouped auctions", ev("#__stub.errors") == 0)
 
 # How the game says a single auction is bought varies: every way counts, once.
 run, ev = shop_client()
-run('__stub.createCount = 4; __stub.bags[2840] = 20; __stub.auctionPrices[3576] = 80'); run(QUEUE + ':Click()')
+run('__stub.bags[2840] = 20; __stub.auctionPrices[3576] = 80; __stub.Queue(4)')
 run('''
     __stub.ah.nonCommodity[3576] = true
     __stub.ah.auctions[3576] = { { auctionID = 401, buyout = 70, quantity = 9 } }
@@ -1158,7 +961,7 @@ check("no errors with every way of saying it's bought", ev("#__stub.errors") == 
 # Said only by the auction going (AUCTION_CANCELED), the rest of the row
 # under a new ID: bought, and the next buy uses the new ID.
 run, ev = shop_client()
-run('__stub.createCount = 4; __stub.bags[2840] = 20; __stub.auctionPrices[3576] = 80'); run(QUEUE + ':Click()')
+run('__stub.bags[2840] = 20; __stub.auctionPrices[3576] = 80; __stub.Queue(4)')
 run('''
     __stub.ah.nonCommodity[3576] = true
     __stub.ah.auctions[3576] = { { auctionID = 401, buyout = 70, quantity = 9 } }
@@ -1211,28 +1014,19 @@ run('__stub.ah.ready = true; __stub.Advance(0.5)')
 check("...and comes back once it isn't", ev(BUY + ":IsEnabled()"))
 check("no errors reading the auction at the click", ev("#__stub.errors") == 0)
 
-# --- Queue the exact recipe (under Auctionator's Vendor Profit line) ---------------
+# --- Queue the exact recipe ---------------------------------------------------------
 run, ev = shop_client()
-check("exact Queue under the Vendor Profit line, a small gap below it", ev(EXACT + ":IsShown()")
-      and ev(EXACT + ".__point[2] == AuctionatorCraftingInfoProfessionsFrame.VendorProfitLine")
-      and ev(EXACT + ".__point[5]") == -6 and ev(EXACT + ":GetHeight()") == 20 and ev(EXACT + ".__text") == "Queue")
-run(EXACT + ':GetScript("OnEnter")(' + EXACT + ')')
-check("its tooltip says it's the recipe as it is", "as it is" in ev("GameTooltip.lines[2].left")
-      and "never crafted" in ev("GameTooltip.lines[2].left"))
-run(QUEUE + ':GetScript("OnEnter")(' + QUEUE + ')')
-check("...and the Cheapest Route one says it crafts where cheaper", "Cheapest Route" in ev("GameTooltip.lines[2].left"))
-run("GameTooltip:Hide()")
-run('__stub.createCount = 4; __stub.bags[2841] = 0'); run(EXACT + ':Click()')
+run('__stub.bags[2841] = 0; __stub.Queue(4, true)')
 entry = ev("VendorProfit.Order.Entries()[1]")
 check("queues the exact recipe", entry.exact == True and entry.crafts == 4 and entry.recipeID == 2670)
 plan = ev("VendorProfit.Order.Plan()")
 check("...buying its reagents as they are: Bronze Bars, not smelted", plan.buy[2841] is not None
       and plan.buy[2841].quantity == 28 and plan.buy[2841].source == "auction"
       and [s.itemID for s in plan.crafts.values()] == [2866])
-run(QUEUE + ':Click()')
-check("the cheapest-route Queue adds its own entry", ev("#VendorProfit.Order.Entries()") == 2
+run('__stub.Queue(4)')
+check("the cheapest-route one adds its own entry", ev("#VendorProfit.Order.Entries()") == 2
       and ev("VendorProfit.Order.Entries()[2].exact") is None)
-run(EXACT + ':Click()')
+run('__stub.Queue(4, true)')
 check("queuing the exact recipe again adds to its own entry", ev("#VendorProfit.Order.Entries()") == 2
       and ev("VendorProfit.Order.Entries()[1].crafts") == 8)
 check("the exact one is marked in the Queued list", has_line(ev, "Rough Bronze Cuirass x8", "(exact)")
@@ -1240,19 +1034,11 @@ check("the exact one is marked in the Queued list", has_line(ev, "Rough Bronze C
 run('VendorProfit.ProductionPage._test.FindRow("Rough Bronze Cuirass x8").hit:GetScript("OnEnter")(VendorProfit.ProductionPage._test.FindRow("Rough Bronze Cuirass x8").hit)')
 check("...its tooltip prices the exact recipe", any(l.left == "Cost (exact recipe)" for l in ev("GameTooltip.lines").values()))
 run("GameTooltip:Hide(); VendorProfit.Order.Clear()")
-run('__stub.items["item:2866"].sellPrice = 0; AuctionatorCraftingInfoProfessionsFrame:UpdateTotal()')
-check("nothing a vendor buys: hidden, folded so no gap is left", not ev(EXACT + ":IsShown()")
-      and ev(EXACT + ":GetHeight()") < 0.01 and ev(EXACT + ".__point[5]") == 0)
-run('__stub.items["item:2866"].sellPrice = 600; AuctionatorCraftingInfoProfessionsFrame:UpdateTotal()')
-check("...and back", ev(EXACT + ":IsShown()") and ev(EXACT + ":GetHeight()") == 20)
 check("no errors queuing exact recipes", ev("#__stub.errors") == 0)
 
 # --- Queue rules and saving -------------------------------------------------------
 run, ev = shop_client()
-run('__stub.items["item:2866"].sellPrice = 0; AuctionatorCraftingInfoProfessionsFrame:UpdateTotal()')
-check("no queue button for items vendors won't buy", not ev(QUEUE + ":IsShown()"))
-run('__stub.items["item:2866"].sellPrice = 600; AuctionatorCraftingInfoProfessionsFrame:UpdateTotal()')
-run('__stub.createCount = 3'); run(QUEUE + ':Click()')
+run('__stub.Queue(3)')
 dump = run('''
     local function dump(v)
         if type(v) == "table" then
@@ -1295,7 +1081,7 @@ def craft(run, recipe_id, used, made):
 
 run, ev = shop_client()
 run('__stub.bags[2841] = 0; __stub.bags[2840] = 0; __stub.bank[2840] = 0')
-run('__stub.createCount = 2'); run(QUEUE + ':Click()')
+run('__stub.Queue(2)')
 run('''
     __stub.ah.listings[2770] = { { unitPrice = 50, quantity = 100 } }
     __stub.ah.listings[3576] = { { unitPrice = 75, quantity = 100 } }
@@ -1322,7 +1108,7 @@ check("plan works from what's left: 1 bronze bar, 3 ore, 3 tin bars", ev("__stub
 check("nothing more to buy", old_buy == {})
 
 run('VendorProfit.Order.Clear()')
-run('__stub.createCount = 1'); run(QUEUE + ':Click()')
+run('__stub.Queue(1)')
 fresh = ev("VendorProfit.Shopper.Summary()")
 check("same profit as clearing and queuing again", abs(fresh.profit - old_profit) < 1e-6)
 check("same shopping list as queuing again", {l.itemID: l.quantity for l in fresh.plan.buyOrder.values()} == old_buy)
@@ -1359,7 +1145,7 @@ check("old snapshot and purchase record dropped", ev6("VendorProfitCharDB.order.
 # --- Opening a profession: one click ------------------------------------------------
 run, ev = shop_client()
 run('__stub.bags[2841] = 0; __stub.bags[2840] = 0; __stub.bank[2840] = 0')
-run('__stub.createCount = 2'); run(QUEUE + ':Click()')
+run('__stub.Queue(2)')
 OPEN = "VendorProfitOpenProfessionButton"
 COVERED = OPEN + " ~= nil and " + OPEN + ":IsShown()"
 # The mouse onto the Craft button.
@@ -1400,7 +1186,7 @@ check("no errors", ev("#__stub.errors") == 0)
 # ore) and 7 tin; Blacksmithing is open, so the Craft step opens Mining.
 run, ev = shop_client()
 run('__stub.bags[2841] = 0; __stub.bank[2840] = 0')
-run('__stub.createCount = 2'); run(QUEUE + ':Click()')
+run('__stub.Queue(2)')
 OPEN = "VendorProfitOpenProfessionButton"
 COVERED = OPEN + " ~= nil and " + OPEN + ":IsShown()"
 run('__stub.Advance(1); __stub.mouseFocus = ' + BUY)
@@ -1417,7 +1203,7 @@ check("no errors from steps moving", ev("#__stub.errors") == 0)
 # --- Craft button ------------------------------------------------------------------
 run, ev = shop_client()
 run('__stub.bags[2841] = 0; __stub.bags[2840] = 0; __stub.bank[2840] = 0')
-run('__stub.createCount = 2'); run(QUEUE + ':Click()')
+run('__stub.Queue(2)')
 OPEN = "VendorProfitOpenProfessionButton"
 COVERED = OPEN + " ~= nil and " + OPEN + ":IsShown()"
 check("blacksmithing open, first step is mining: offers to open it",
@@ -1573,68 +1359,18 @@ check("the game silent about it: its station is known, being at it isn't", stati
 check("no errors from stations", ev("#__stub.errors") == 0)
 
 
-# --- Search button -------------------------------------------------------------------
+# --- The crafting tree ----------------------------------------------------------------
+# Every item on a recipe's possible routes, for looking up its prices at once.
 run, ev = shop_client()
-SEARCH = "AuctionatorCraftingInfoProfessionsFrame.VendorProfitSearchButton"
-check("search hidden while the auction house is closed", not ev(SEARCH + ":IsShown()"))
-run('__stub.OpenAH()')
-check("search shown at the auction house, top right of the section",
-      ev(SEARCH + ":IsShown()") and ev(SEARCH + ".__point[1]") == "TOPRIGHT" and ev(SEARCH + ".__point[2] == " + SECTION + ".separator"))
-check("search sized like Auctionator's: same template, 22 high, as wide as its text",
-      ev(SEARCH + ".__h") == 22 and ev(SEARCH + ".__w") == 6 * 6 + 40)
-check("search clickable over the tooltip area", ev(SEARCH + ":GetFrameLevel()") > ev(SECTION + ".hover:GetFrameLevel()"))
-tree = list(ev("VendorProfit.Route.TreeItems(2866, VendorProfit.Recipes.ReagentsFromSchematic(VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm).recipeSchematic))").values())
+tree = list(ev("VendorProfit.Route.TreeItems(2866, VendorProfit.Recipes.Get(2670).reagents)").values())
 check("tree: the item, then reagents before what they're made from, including options the route doesn't use",
       tree == [CUIRASS_ID, BRONZE_BAR, COPPER_BAR, TIN_BAR, COPPER_ORE, TIN_ORE])
-run('__stub.items["item:2866"].bind = 1')  # the cuirass binds on pickup
-run('''
-    __stub.ah.listings[2841] = { { unitPrice = 40, quantity = 50 } }
-    __stub.ah.listings[2840] = { { unitPrice = 70, quantity = 50 } }
-    __stub.ah.auctionatorSaves = true
-''')
-toCraftBefore = ev(SECTION + ".toCraft:GetText()")
-run(SEARCH + ':Click()')
-check("click: looking up, button off until done", ev("VendorProfit.BestCrafts.Scanning()") == "items" and not ev(SEARCH + ":IsEnabled()"))
-run('__stub.Advance(1)')
-lookups = [list(x.values()) for x in ev("__stub.ah.itemKeySearches").values()]
-check("one batch request for the whole tree, not a search per item",
-      lookups == [[BRONZE_BAR, COPPER_BAR, TIN_BAR, COPPER_ORE, TIN_ORE]] and ev("__stub.searched") is None
-      and ev("#__stub.ah.searches") == 0)
-check("bind-on-pickup items left out", CUIRASS_ID not in lookups[0])
-check("done: button back on", not ev("VendorProfit.BestCrafts.IsScanning()") and ev(SEARCH + ":IsEnabled()"))
-check("route updates from the prices Auctionator saved", ev(SECTION + ".toCraft:GetText()") != toCraftBefore)
-check("Best Crafts' message untouched", ev("VendorProfit.BestCrafts.Message() == nil"))
-run('__stub.ah.auctionatorSaves = false')
-run(SEARCH + ':GetScript("OnEnter")(' + SEARCH + ')')
-check("tooltip says shift-click lists them in Auctionator", any("Shift-click" in (l.left or "") for l in ev("GameTooltip.lines").values()))
-
-# No answer: says so in chat.
-run('__stub.ah.dropBrowse = true; ' + SEARCH + ':Click(); __stub.Advance(16); __stub.ah.dropBrowse = false')
-check("no answer: stops, button back on, says so", not ev("VendorProfit.BestCrafts.IsScanning()") and ev(SEARCH + ":IsEnabled()")
-      and any("Try Search again" in str(m) for m in ev("__stub.printed or {}").values()))
-
-# Shift-click: Auctionator's own search, listing every item.
-run('__stub.shift = true')
-run(SEARCH + ':Click()')
-names = [t.searchString for t in ev("__stub.searched").values()]
-check("shift-click searches Auctionator for every item in the tree, exact names", names == ["Bronze Bar", "Copper Bar", "Tin Bar", "Copper Ore", "Tin Ore"]
-      and all(t.isExact for t in ev("__stub.searched").values()))
-check("...leaving out bind-on-pickup items", "Rough Bronze Cuirass" not in names)
-run('__stub.items["item:2771"].cached = false; __stub.searched = nil')
-run(SEARCH + ':Click()')
-check("waits for item names to load", ev("__stub.searched") is None)
-run('__stub.LoadItem("item:2771")')
-check("...then searches", len(list(ev("__stub.searched").values())) == 5)
-run('__stub.shift = false')
-run('__stub.CloseAH()')
-check("search hides when the auction house closes", not ev(SEARCH + ":IsShown()"))
-check("no errors from searching", ev("#__stub.errors") == 0)
 
 
 # --- Buy before scanning: scans, then goes on to buy ----------------------------------
 run, ev = shop_client()
 run('__stub.SetRecipe(%s)' % CUIRASS)
-run('__stub.createCount = 10'); run(QUEUE + ':Click()')
+run('__stub.Queue(10)')
 run('''
     __stub.ah.listings[2770] = { { unitPrice = 50, quantity = 10 }, { unitPrice = 55, quantity = 20 }, { unitPrice = 80, quantity = 100 } }
     __stub.ah.listings[3576] = { { unitPrice = 75, quantity = 10 }, { unitPrice = 78, quantity = 30 } }
@@ -1666,7 +1402,7 @@ check("no errors", ev("#__stub.errors") == 0)
 def batch_client():
     run, ev = shop_client()
     run('__stub.SetRecipe(%s)' % CUIRASS)
-    run('__stub.createCount = 10'); run(QUEUE + ':Click()')
+    run('__stub.Queue(10)')
     run('''
         __stub.ah.listings[2770] = { { unitPrice = 50, quantity = 10 }, { unitPrice = 55, quantity = 20 }, { unitPrice = 80, quantity = 100 } }
         __stub.ah.listings[3576] = { { unitPrice = 75, quantity = 10 }, { unitPrice = 78, quantity = 30 } }
@@ -2415,7 +2151,7 @@ run('__stub.items["item:2880"] = { name = "Weak Flux", cached = true, sellPrice 
 run('__stub.vendorPrices[2880] = 100')
 run('__stub.OpenProfession(164, "Blacksmithing", { %s, %s })' % (CUIRASS, SHIELD))
 run('__stub.SetRecipe(%s)' % SHIELD)
-run('__stub.createCount = 3'); run(QUEUE + ':Click()')
+run('__stub.Queue(3)')
 check("flux to buy from a vendor", section(ev, "Buy") == ["|Ticon2880:0|t Weak Flux x3 | vendor  |cffffffff3s|r"])
 check("away from vendors: says to find one, not the auction house",
       ev(BUY + ".__text") == "Buy" and not ev(BUY + ":IsEnabled()") and "sold by vendors" in ev(BUY + ".tooltip"))
@@ -2476,7 +2212,7 @@ run('__stub.CloseMerchant()')
 # Something planned from the auction house that a vendor sells for less.
 run('__stub.Advance(0.1); __stub.bags[2880] = 5; VendorProfit.Order.Clear()')
 run('__stub.SetRecipe(%s)' % CUIRASS)
-run('__stub.createCount = 10'); run(QUEUE + ':Click()')
+run('__stub.Queue(10)')
 run('__stub.OpenMerchant({ { itemID = 3576, price = 60 }, { itemID = 2770, price = 99 } })')
 check("vendor sells tin bars cheaper than the auction house: bought here; copper ore dearer: left for the AH",
       ev(BUY + ".tooltip").startswith("Buy from this vendor: 29 Tin Bar,") and "Tin Bar" in ev(BUY + ".tooltip")
@@ -2501,7 +2237,7 @@ run('''
     __stub.PutInBank(7, 4, 2840, 10)
     __stub.PutInBank(8, 1, 3576, 10)
 ''')
-run('__stub.createCount = 2'); run(QUEUE + ':Click()')
+run('__stub.Queue(2)')
 check("bank section lists what to fetch", section(ev, "Take from bank") == ["|Ticon2840:0|t Copper Bar x7", "|Ticon3576:0|t Tin Bar x7"])
 TAKE = 'VendorProfit.ProductionPage._test.RowButton("Take from bank")'
 check("take button on the bank heading, off until the bank opens",
@@ -2571,7 +2307,7 @@ check("no errors from bank edge cases", ev("#__stub.errors") == 0)
 
 # --- Auction profit without an auction price; dividers ------------------------------
 run, ev = shop_client()
-run('__stub.createCount = 10'); run(QUEUE + ':Click()')
+run('__stub.Queue(10)')
 run('__stub.auctionPrices[2866] = nil; VendorProfit.Order.Changed()')
 check("no auction price for the item: auction price and profit say so",
       has_line(ev, "Auction price", "no auction price") and has_line(ev, "Auction profit", "no auction price"))
@@ -2579,7 +2315,7 @@ check("no auction price for the item: auction price and profit say so",
 
 # --- Profit as a sum; Clear on Queued; one craft -------------------------------------
 run, ev = shop_client()
-run('__stub.createCount = 1'); run(QUEUE + ':Click()')
+run('__stub.Queue(1)')
 prof = section(ev, "Profit")
 check("profit rows in order",
       [l.split(" | ")[0] for l in prof[:7]] == ["Vendor price", "Auction price", "Items you have", "Items to buy",
@@ -2610,17 +2346,11 @@ run('__stub.auctionPrices[2865] = 700; __stub.auctionPrices[2867] = 300')
 run('__stub.OpenProfession(186, "Mining", %s)' % MINING)
 run('__stub.OpenProfession(164, "Blacksmithing", { %s, %s, %s })' % (CUIRASS, SHOULDERS, VEST))
 run('__stub.SetRecipe(%s)' % CUIRASS)
-TITLEBTN = "VendorProfitProfessionsButton"
 B = "VendorProfit.BestPanel._test.Frame()"
-check("no Best Crafts button on the recipe", ev("AuctionatorCraftingInfoProfessionsFrame.VendorProfitBestButton") is None)
-check("Vendor Profit button in the professions title bar, left of the close button (and TSM's)",
-      ev(TITLEBTN + ".__text") == "Vendor Profit" and ev(TITLEBTN + ".__point[2] == ProfessionsFrame")
-      and ev(TITLEBTN + ".__point[1]") == "TOPRIGHT" and ev(TITLEBTN + ".__point[4]") == -111)
-check("...above the window's border art", ev(TITLEBTN + ":GetFrameLevel()") >= 502)
 # Mining is saved too (routes smelt bars with it), so every profession shows
 # at first; Blacksmithing alone, from here, is Mining unticked in Filter.
 run('VendorProfit.BestPanel._test.SetFilter("prof:186", true)')
-run(TITLEBTN + ":Click()")
+run('VendorProfit.Panel.Toggle("best")')
 check("opens the Vendor Profit window on its Best Crafts tab",
       ev("VendorProfit.Panel.IsShown()") and ev("VendorProfit.Panel.ActiveTab()") == "best"
       and ev("VendorProfit.BestPanel.IsShown()") and ev("VendorProfitPanel.__title") == "Vendor Profit"
@@ -2640,11 +2370,11 @@ check("short page: the window is still tall enough for both side tabs",
 check("Shopping List back to its own width", ev("VendorProfitPanel:GetWidth()") == 380)
 check("Shopping List tab switches pages", ev("VendorProfit.Panel.ActiveTab()") == "shopping" and not ev(B + ":IsShown()")
       and ev("VendorProfitPanel.tabs.shopping:GetChecked()") and not ev("VendorProfit.BestPanel.IsShown()"))
-run(TITLEBTN + ":Click()")
-check("title button on another tab: switches to Best Crafts", ev("VendorProfit.Panel.ActiveTab()") == "best" and ev("VendorProfit.Panel.IsShown()"))
-run(TITLEBTN + ":Click()")
+run('VendorProfit.Panel.Toggle("best")')
+check("Best Crafts asked for on another tab: switches to it", ev("VendorProfit.Panel.ActiveTab()") == "best" and ev("VendorProfit.Panel.IsShown()"))
+run('VendorProfit.Panel.Toggle("best")')
 check("...and again: closes the window", not ev("VendorProfit.Panel.IsShown()"))
-run(TITLEBTN + ":Click()")
+run('VendorProfit.Panel.Toggle("best")')
 best = lambda: list(ev("VendorProfit.BestPanel._test.Lines()").values())
 check("auction tab first, left of vendor", ev("VendorProfit.BestPanel._test.Tab()") == "auction"
       and ev(B + ".tabs.auction.__point[1]") == "TOPLEFT" and ev(B + ".tabs.vendor.__point[2] == " + B + ".tabs.auction"))
@@ -3895,7 +3625,7 @@ check("no errors from posting", ev("#__stub.errors") == 0)
 # Posting early, with steps still to do: the prices go first in To do's box,
 # titled with the item.
 run, ev = shop_client()
-run('__stub.createCount = 4'); run(QUEUE + ':Click()')
+run('__stub.Queue(4)')
 run('''
     __stub.items["item:50020"] = { name = "Early Thing", cached = true, sellPrice = 1 }
     __stub.PutInBags(0, 10, 50020, 3)
@@ -4434,15 +4164,14 @@ check("no errors from Gold", ev("#__stub.errors") == 0)
 # APIs, read from the architecture document. A file that's added must be given
 # its module by its folder; a folder that's added needs its module here (and in
 # the architecture document).
-MODULE_FOLDER = {"Core": "Core", "UI": "UI kit", "Crafting": "Crafting", "CraftingScreen": "Crafting Screen",
+MODULE_FOLDER = {"Core": "Core", "UI": "UI kit", "Crafting": "Crafting",
                  "Production": "Production", "BestCrafts": "Best Crafts", "Ledger": "Ledger", "Gold": "Gold"}
 MODULE_OF = {name: MODULE_FOLDER[name.split("/")[0]] for name in FILES
              if "/" in name and name.split("/")[0] in MODULE_FOLDER}
-LAYER = {"Core": 0, "UI kit": 1, "Crafting": 2, "Crafting Screen": 3, "Production": 3, "Best Crafts": 3,
+LAYER = {"Core": 0, "UI kit": 1, "Crafting": 2, "Production": 3, "Best Crafts": 3,
          "Ledger": 3, "Gold": 3}
 # Feature to feature (the architecture document's rule 2).
-ALLOWED_ACROSS = {("Best Crafts", "Production"), ("Best Crafts", "Ledger"), ("Production", "Ledger"),
-                  ("Crafting Screen", "Production")}
+ALLOWED_ACROSS = {("Best Crafts", "Production"), ("Best Crafts", "Ledger"), ("Production", "Ledger")}
 ARCHITECTURE = (ADDON.parent / "docs" / "architecture.md").read_text()
 
 def public_apis():

@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Vendor Profit for Auctionator
-## Notes: Shows what a craft is worth sold to a vendor, also along the cheapest crafting route, and shops the auction house for it. Unofficial: not made by Auctionator's authors.
+## Notes: Ranks your most profitable crafts, sold at auction or to a vendor, along the cheapest crafting route, then shops, crafts and posts them. Unofficial: not made by Auctionator's authors.
 ## Author: Josh
 ## Version: @project-version@
 ## Dependencies: Auctionator
@@ -17,16 +17,11 @@ Core\MailWatcher.lua
 Core\VendorWatcher.lua
 UI\ScrollBox.lua
 Core\VendorPrices.lua
-CraftingScreen\CraftingInfo.lua
-CraftingScreen\VendorLine.lua
 Crafting\Recipes.lua
 Crafting\Route.lua
-CraftingScreen\RouteSection.lua
 Core\Inventory.lua
 Production\Plan.lua
 Production\Order.lua
-CraftingScreen\QueueButton.lua
-CraftingScreen\SearchButton.lua
 Production\Shopper.lua
 Production\Poster.lua
 Production\Crafter.lua
