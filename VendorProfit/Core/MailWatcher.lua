@@ -42,6 +42,49 @@ MailWatcher.PENDING_TIMEOUT = 10
 
 local inbox = {}        -- what each mail held at the last inbox update
 
+-- Temporary, to find why items back from expired auctions still sometimes
+-- aren't queued to post (2 Field Repair Bots, 2026-11-30): what the mail
+-- watcher sees and does while the mailbox is open and for a while after,
+-- and what the Post Queue does with it (MailWatcher.Trace), in
+-- VendorProfitCharDB.mailTrace (the last TRACE_MAX lines), read from the
+-- saved file after a /reload. Not shown in game.
+MailWatcher.TRACE_MAX = 400
+MailWatcher.TRACE_WINDOW = 60
+local mailOpen, mailClosedAt = false, -math.huge
+
+function MailWatcher.Trace(...)
+    if not mailOpen and GetTime() - mailClosedAt > MailWatcher.TRACE_WINDOW then
+        return
+    end
+    local parts = { string.format("%.2f", GetTime()) }
+    for index = 1, select("#", ...) do
+        parts[#parts + 1] = tostring((select(index, ...)))
+    end
+    VendorProfitCharDB = VendorProfitCharDB or {}
+    local trace = VendorProfitCharDB.mailTrace
+    if type(trace) ~= "table" then
+        trace = {}
+        VendorProfitCharDB.mailTrace = trace
+    end
+    trace[#trace + 1] = table.concat(parts, " ")
+    while #trace > MailWatcher.TRACE_MAX do
+        table.remove(trace, 1)
+    end
+end
+local Trace = MailWatcher.Trace
+
+-- A mail's attachments as text, for the trace: "18232x1,18232x1".
+local function Items(attachments)
+    local parts = {}
+    for slot = 1, ATTACHMENTS_MAX_RECEIVE or 16 do
+        local a = attachments and attachments[slot]
+        if a then
+            parts[#parts + 1] = slot .. ":" .. tostring(a.itemID) .. "x" .. tostring(a.n)
+        end
+    end
+    return "[" .. table.concat(parts, ",") .. "]"
+end
+
 -- Whether a mail's subject is the game's for an auction that came back:
 -- "Auction expired: %s" or "Auction cancelled: %s", matched from the
 -- game's own text (so in any language), or the English if it hasn't any.
@@ -123,6 +166,7 @@ end
 -- What a take got, as its event: a purchase's cost is its share of the
 -- invoice for the items that came.
 local function Report(take)
+    Trace("report", take.kind, take.itemID, "n=" .. take.n, "got=" .. take.got)
     if take.got <= 0 then
         return
     end
@@ -207,6 +251,8 @@ local function CheckItems()
         local take = pendingItems[index]
         local base = itemBase[take.itemID]
         local arrived = InBags(take.itemID) - base.count - base.matched
+        Trace("check", take.kind, take.itemID, "bags=" .. InBags(take.itemID), "base=" .. base.count,
+            "matched=" .. base.matched, "n=" .. take.n, "got=" .. take.got)
         if arrived > 0 then
             local use = math.min(arrived, take.n - take.got)
             base.matched = base.matched + use
@@ -243,6 +289,9 @@ end
 local function TakeMail(index, takingItem, takingMoney, slot)
     local mail = ReadMail(index)
     local before = inbox[index]
+    Trace("take", index, tostring(slot), "item=" .. tostring(takingItem), "money=" .. tostring(takingMoney),
+        "live=" .. (mail and (mail.invoiceType .. Items(mail.attachments)) or "nil"),
+        "snap=" .. (before and (before.invoiceType .. Items(before.attachments)) or tostring(before)))
     if before and (mail == nil or (mail.key == before.key and takingItem and #Taken(mail, slot) == 0)) then
         mail = before
     end
@@ -255,6 +304,7 @@ local function TakeMail(index, takingItem, takingMoney, slot)
             itemBase[itemID] = { count = InBags(itemID), matched = 0 }
         end
         pendingItems[#pendingItems + 1] = { kind = kind, itemID = itemID, n = n, total = total, time = now, got = 0 }
+        Trace("expect", kind, itemID, "n=" .. n, "bags=" .. InBags(itemID), "base=" .. itemBase[itemID].count)
         -- Checked again once it's had time to land, in case no bag update
         -- comes for it, and once it's due to be dropped (reported then, if
         -- it got some).
@@ -301,15 +351,37 @@ if AutoLootMailItem then
 end
 
 local events = CreateFrame("Frame")
-for _, event in ipairs({ "MAIL_SHOW", "MAIL_INBOX_UPDATE", "PLAYER_MONEY", "BAG_UPDATE_DELAYED" }) do
+for _, event in ipairs({ "MAIL_SHOW", "MAIL_INBOX_UPDATE", "PLAYER_MONEY", "BAG_UPDATE_DELAYED",
+        "MAIL_CLOSED", "MAIL_SUCCESS", "MAIL_FAILED", "UI_ERROR_MESSAGE" }) do
     pcall(events.RegisterEvent, events, event)
 end
-events:SetScript("OnEvent", function(_, event)
+events:SetScript("OnEvent", function(_, event, ...)
+    if event == "MAIL_CLOSED" then
+        if mailOpen then
+            mailOpen, mailClosedAt = false, GetTime()
+            Trace("closed")
+        end
+        return
+    elseif event == "MAIL_SUCCESS" or event == "MAIL_FAILED" or event == "UI_ERROR_MESSAGE" then
+        Trace(event, ...)
+        return
+    end
     if event == "MAIL_SHOW" or event == "MAIL_INBOX_UPDATE" then
         if event == "MAIL_SHOW" then
             lastMoney = GetMoney()
+            mailOpen = true
+            Trace("open")
         end
         SnapshotInbox()
+        if event == "MAIL_INBOX_UPDATE" then
+            local parts = {}
+            for index, mail in ipairs(inbox) do
+                if mail then
+                    parts[#parts + 1] = index .. "=" .. mail.invoiceType .. Items(mail.attachments)
+                end
+            end
+            Trace("inbox", #inbox, table.concat(parts, " "))
+        end
     elseif event == "PLAYER_MONEY" then
         CheckMoney()
     elseif event == "BAG_UPDATE_DELAYED" then

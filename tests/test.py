@@ -3578,6 +3578,20 @@ run('TakeInboxItem(1, 1); TakeInboxItem(1, 1); __stub.Advance(0.3)')
 run('TakeInboxItem(1, 1); __stub.Advance(0.2); TakeInboxItem(1, 2); __stub.Advance(12)')
 check("a take asked for twice, then more of the same item: everything that came back queued, no more",
       ev("__stub.bags[18631]") == 38 and queue() == [(18631, 38)])
+# A temporary trace of the mailbox, to find the next missed item.
+run('''
+    VendorProfit.Poster._test.SetQueue({}); VendorProfitCharDB.mailTrace = nil
+    __stub.items["item:18232"] = { name = "Field Repair Bot 74A", cached = true, sellPrice = 1 }
+    __stub.invoiceMails = { { subject = "Auction expired: Field Repair Bot 74A", attachments = { { itemID = 18232, n = 1 } } } }
+    __stub.Fire("MAIL_SHOW"); __stub.Fire("MAIL_INBOX_UPDATE")
+''')
+run('TakeInboxItem(1, 1); __stub.Advance(1.5); __stub.Fire("MAIL_CLOSED")')
+trace = list((ev("VendorProfitCharDB.mailTrace") or {}).values())
+check("mail traced while the mailbox is open: each take, what came, what was queued",
+      queue() == [(18232, 1)] and any(" take 1 1 " in l and "18232x1" in l for l in trace)
+      and any(" report returned 18232 n=1 got=1" in l for l in trace) and any(" queued 18232 +1 now=1" in l for l in trace))
+run('__stub.Advance(61); VendorProfit.MailWatcher.Trace("later")')
+check("...and not long after it closes", not any("later" in l for l in ev("VendorProfitCharDB.mailTrace").values()))
 
 # No answer: asked again after 3 seconds, then gives up for a click.
 run('''

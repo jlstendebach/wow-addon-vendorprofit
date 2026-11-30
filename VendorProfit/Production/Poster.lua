@@ -174,6 +174,8 @@ end
 -- (from the mail watcher's AuctionReturned, once they're in your bags).
 function Poster.Returned(itemID, n)
     Poster.Add(itemID, n or 1)
+    local _, entry = Find(itemID)
+    VendorProfit.MailWatcher.Trace("queued", itemID, "+" .. tostring(n), "now=" .. tostring(entry and entry.count))
 end
 VendorProfit.Events.Listen("AuctionReturned", Poster.Returned)
 
@@ -674,6 +676,7 @@ function Poster.Trim()
         local settled = GetTime() - (queuedAt[entry.itemID] or -math.huge) >= Poster.SETTLE
         local bags = InBags(entry.itemID)
         if settled and not posting and bags < entry.count then
+            VendorProfit.MailWatcher.Trace("trim", entry.itemID, entry.count .. "->" .. bags)
             changed = true
             if bags > 0 then
                 entry.count = bags
