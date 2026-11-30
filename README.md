@@ -224,9 +224,9 @@ The auction house is shared with its own Browse tab and other addons (Auctionato
 - **Not enough gold, no reply, a failed purchase:** nothing is recorded, the panel says what happened, and the item is scanned again. A purchase that gets no reply but goes through later is still recorded when the success arrives.
 - **Items that don't stack** (gear and the like): auctions with no buyout (bid only) and your own are skipped; the panel never bids. If someone else buys an auction before your click, the game says so, nothing is recorded, and **Buy** goes on to the next cheapest.
 
-**Vendors.** Opening a vendor's window records what it charges for each item it sells for gold without a stock limit, per character, keeping the cheapest seen: a vendor can charge less than the usual price with a reputation discount (Heavy Stock for 18s instead of 20s), and that's what you'll pay. Recorded prices come first everywhere: the Shopping List, routes and Best Crafts. Items you haven't seen at a vendor yet use Auctionator's recorded vendor price, and failing that the item's usual price from the addon's own list (`VendorPrices.lua`), so a new install doesn't plan Coarse Thread from the auction house just because you haven't visited a trade-goods vendor yet.
+**Vendors.** Opening a vendor's window records what it charges for each item it sells for gold without a stock limit, per character, keeping the cheapest seen: a vendor can charge less than the usual price with a reputation discount (Heavy Stock for 18s instead of 20s), and that's what you'll pay. Recorded prices come first everywhere: the Shopping List, routes and Best Crafts. Items you haven't seen at a vendor yet use Auctionator's recorded vendor price, and failing that the item's usual price from the addon's own list (`Core/VendorPrices.lua`), so a new install doesn't plan Coarse Thread from the auction house just because you haven't visited a trade-goods vendor yet.
 
-The list is maintained here, by hand: one item per line, `[itemID] = copper for one,`. To update it, talk to a vendor and type `/vprofit prices`: a box lists that vendor's prices in the same format, sorted, marking items that are new or whose price differs from the list. Copy the lines you want (Ctrl+C) into `VendorPrices.lua`.
+The list is maintained here, by hand: one item per line, `[itemID] = copper for one,`. To update it, talk to a vendor and type `/vprofit prices`: a box lists that vendor's prices in the same format, sorted, marking items that are new or whose price differs from the list. Copy the lines you want (Ctrl+C) into `Core/VendorPrices.lua`.
 
 Items the plan gets from a vendor (Weak Flux, thread, vials) are bought at a vendor. Talk to one that sells any of them and, with the window open, **Buy** is on the **Buy** step (hover it: *Buy from this vendor: 3 Weak Flux, for 2s 70c*). One click buys all of it: exactly what's needed, or whole batches for items sold several at a time, and only for gold. It also buys anything planned from the auction house that this vendor sells for no more. If you run short of gold it buys what it can and says what's missing. After a purchase, the button shows **Buying...** until the items reach your bags (or 10 seconds pass), so a double click can't buy twice. Away from vendors, with only vendor items left, the button is off and says to find a vendor.
 
@@ -317,7 +317,9 @@ Each character's gold is saved when it changes, at most once a minute, from its 
 - It only reads from Auctionator. It never changes Auctionator's text, settings or data, and an error in this addon is reported without breaking Auctionator's refresh.
 - Recipes are read with `C_TradeSkillUI` when your own profession window is ready. Linked, guild and NPC crafting windows aren't saved. If the game can't list every recipe at once, the window's (possibly filtered) list is added to what's saved instead of replacing it.
 
-Files:
+Files, one folder per module (`docs/architecture.md`), in `VendorProfit/`:
+
+**`Core/`**: what every part of the addon shares (prices, events, the auction house, mail and vendors, your bags).
 
 | File | What it does |
 | --- | --- |
@@ -326,38 +328,74 @@ Files:
 | `AuctionHouse.lua` | What several features share at the auction house: the search limit, holds, and the batch price lookup |
 | `MailWatcher.lua` | Auction sales, purchases and returned auctions from the mail, reported once they arrive |
 | `VendorWatcher.lua` | Selling to, buying from and buying back from vendors, reported as they happen |
-| `ScrollBox.lua` | The scroll boxes every list uses: shaded, padded, the scroll bar only when there's more than fits (`docs/ui-design.md`) |
 | `VendorPrices.lua` | Vendor prices: what this character has seen vendors charge (recorded at a merchant), and usual prices for items Auctionator hasn't seen a vendor sell yet; updated with `/vprofit prices` |
-| `VendorLine.lua` | The Vendor Profit line |
+| `Inventory.lua` | Counting what you have in bags and bank |
+| `Auctions.lua` | How many of each item you have up for auction, as of your last visit |
+
+**`UI/`**, the UI kit: the window and the pieces every tab is built from.
+
+| File | What it does |
+| --- | --- |
+| `Panel.lua` | The Vendor Profit window: its tabs, moving it, and `/vprofit` (each tab registers its own page and command) |
+| `ScrollBox.lua` | The scroll boxes every list uses: shaded, padded, the scroll bar only when there's more than fits (`docs/ui-design.md`) |
+| `Columns.lua` | Lays out the tabs' table columns so values and headings never touch |
+| `MinimapButton.lua` | The minimap button |
+| `OpenButton.lua` | Opening another profession from the Craft button |
+
+**`Crafting/`**: recipes and routes, shared by the crafting screen, the Shopping List and Best Crafts.
+
+| File | What it does |
+| --- | --- |
 | `Recipes.lua` | Saving and looking up this character's recipes, and noticing when you craft one |
 | `Route.lua` | Finding the cheapest route |
+| `TurnIns.lua` | NPC turn-ins priced like recipes (Thorium Shells for Thorium Headed Arrows) |
+
+**`CraftingScreen/`**: what the addon adds to the professions window.
+
+| File | What it does |
+| --- | --- |
+| `VendorLine.lua` | The Vendor Profit line |
 | `RouteSection.lua` | The Cheapest Route section and its tooltip |
-| `Inventory.lua` | Counting what you have in bags and bank |
-| `Plan.lua` | Turning queued crafts into what to buy and craft, in whole numbers |
-| `Order.lua` | The saved order: what's in the mail, what was spent, counting crafts down |
 | `QueueButton.lua` | The Queue button |
+| `SearchButton.lua` | The Search button: the whole crafting tree in Auctionator |
+
+**`Production/`**: the Shopping List, buying, crafting and posting an order.
+
+| File | What it does |
+| --- | --- |
+| `ProductionPage.lua` | The Shopping List tab: profit, the queued crafts, the Post Queue, To do and what's in your bags |
+| `Order.lua` | The saved order: what's in the mail, what was spent, counting crafts down |
+| `Plan.lua` | Turning queued crafts into what to buy and craft, in whole numbers |
 | `Shopper.lua` | Scanning the auction house, live pricing, quotes and purchases |
 | `Poster.lua` | Posting what the order crafted at the auction house |
-| `SearchButton.lua` | The Search button: the whole crafting tree in Auctionator |
 | `Crafter.lua` | The Craft button: the next step the open profession can make |
-| `OpenButton.lua` | Opening another profession from the Craft button |
 | `Banker.lua` | Take from bank: moving exactly what's needed into your bags |
 | `Merchant.lua` | Buying what the order needs from the vendor you're talking to |
-| `Auctions.lua` | How many of each item you have up for auction, as of your last visit |
-| `Panel.lua` | The Vendor Profit window: its tabs, moving it, and `/vprofit` (each tab registers its own page and command) |
-| `ProductionPage.lua` | The Shopping List tab: profit, the queued crafts, the Post Queue, To do and what's in your bags |
-| `MinimapButton.lua` | The minimap button |
-| `Columns.lua` | Lays out the tabs' table columns so values and headings never touch |
-| `TurnIns.lua` | NPC turn-ins priced like recipes (Thorium Shells for Thorium Headed Arrows) |
+
+**`BestCrafts/`**: the Best Crafts tab.
+
+| File | What it does |
+| --- | --- |
 | `BestCrafts.lua` | Ranking a profession's recipes, and Best Crafts' Scan |
-| `ProfessionCycle.lua` | Best Crafts' Professions button: opening each profession in turn |
 | `BestPanel.lua` | The Best Crafts tab, and the button in the professions window's title bar |
+| `ProfessionCycle.lua` | Best Crafts' Professions button: opening each profession in turn |
+
+**`Ledger/`**, the Ledger: Profit and Purchase History.
+
+| File | What it does |
+| --- | --- |
 | `History.lua` | Profit history: what items cost you as they come in, and their sales (recorded from the watchers' reports) |
 | `HistoryPanel.lua` | The Profit History tab |
 | `PurchasePanel.lua` | The Purchase History tab |
+
+**`Gold/`**: the Gold tab.
+
+| File | What it does |
+| --- | --- |
 | `Gold.lua` | Each character's gold over time, saved for the account |
 | `GoldPanel.lua` | The Gold tab: the graph, its Range and Characters menus |
-| `Media/` | The Gold graph's line and dot textures (our own) |
+
+`Media/` holds the Gold graph's line and dot textures (our own).
 
 Saved data, per character (`VendorProfitCharDB`):
 

@@ -17,7 +17,9 @@ from lupa import lua51
 ADDON = pathlib.Path(__file__).resolve().parent.parent / "VendorProfit"
 HERE = pathlib.Path(__file__).resolve().parent
 TOC = (ADDON / "VendorProfit.toc").read_text()
-FILES = re.findall(r"^(\w+\.lua)\s*$", TOC, re.M)
+# The files it loads, in order, as paths in the addon folder (the .toc writes
+# them the game's way, Core\Core.lua).
+FILES = [f.replace("\\", "/") for f in re.findall(r"^([\w\\]+\.lua)\s*$", TOC, re.M)]
 TOC_VERSION = re.search(r"^## Version: (.+)$", TOC, re.M).group(1).strip()
 
 results = []
@@ -103,7 +105,14 @@ run, ev = client()
 LINE = "AuctionatorCraftingInfoProfessionsFrame.VendorProfitLine"
 
 # --- Loading and attaching ---------------------------------------------------
-check("files loaded in toc order", FILES == ["Core.lua", "Events.lua", "AuctionHouse.lua", "MailWatcher.lua", "VendorWatcher.lua", "ScrollBox.lua", "VendorPrices.lua", "VendorLine.lua", "Recipes.lua", "Route.lua", "RouteSection.lua", "Inventory.lua", "Plan.lua", "Order.lua", "QueueButton.lua", "SearchButton.lua", "Shopper.lua", "Poster.lua", "Crafter.lua", "OpenButton.lua", "Banker.lua", "Merchant.lua", "Auctions.lua", "History.lua", "Gold.lua", "Panel.lua", "ProductionPage.lua", "MinimapButton.lua", "Columns.lua", "TurnIns.lua", "BestCrafts.lua", "ProfessionCycle.lua", "BestPanel.lua", "HistoryPanel.lua", "PurchasePanel.lua", "GoldPanel.lua"])
+check("files loaded in toc order", FILES == ["Core/Core.lua", "Core/Events.lua", "Core/AuctionHouse.lua", "Core/MailWatcher.lua", "Core/VendorWatcher.lua", "UI/ScrollBox.lua", "Core/VendorPrices.lua", "CraftingScreen/VendorLine.lua", "Crafting/Recipes.lua", "Crafting/Route.lua", "CraftingScreen/RouteSection.lua", "Core/Inventory.lua", "Production/Plan.lua", "Production/Order.lua", "CraftingScreen/QueueButton.lua", "CraftingScreen/SearchButton.lua", "Production/Shopper.lua", "Production/Poster.lua", "Production/Crafter.lua", "UI/OpenButton.lua", "Production/Banker.lua", "Production/Merchant.lua", "Core/Auctions.lua", "Ledger/History.lua", "Gold/Gold.lua", "UI/Panel.lua", "Production/ProductionPage.lua", "UI/MinimapButton.lua", "UI/Columns.lua", "Crafting/TurnIns.lua", "BestCrafts/BestCrafts.lua", "BestCrafts/ProfessionCycle.lua", "BestCrafts/BestPanel.lua", "Ledger/HistoryPanel.lua", "Ledger/PurchasePanel.lua", "Gold/GoldPanel.lua"])
+on_disk = sorted(f.relative_to(ADDON).as_posix() for f in ADDON.rglob("*.lua"))
+check("the .toc loads every file in the addon's folders, and only those", on_disk == sorted(FILES))
+# The README's file list, one table per folder, has every file under its own.
+readme = (ADDON.parent / "README.md").read_text()
+listed = {"%s/%s" % (folder, f) for folder, table in re.findall(r"^\*\*`(\w+)/`\*\*[^\n]*\n\n((?:\|[^\n]*\n)+)", readme, re.M)
+          for f in re.findall(r"^\| `(\w+\.lua)` \|", table, re.M)}
+check("the README lists every file under its folder", listed == set(FILES))
 check("version read from the .toc", ev("VendorProfit.VERSION") == TOC_VERSION)
 check("the .toc keeps the placeholder; releases and deploys stamp the real version", TOC_VERSION == "@project-version@")
 check("not attached before the professions window opens", not ev("VendorProfit.IsAttached()"))
@@ -4383,22 +4392,12 @@ check("no errors from Gold", ev("#__stub.errors") == 0)
 # calls go down the layers, across between features only along the allowed
 # links, never up; and only to names on the target module's list of public
 # APIs, read from the architecture document. A file that's added must be given
-# its module here (and in the architecture document).
-MODULE_OF = {
-    "Core.lua": "Core", "Events.lua": "Core", "AuctionHouse.lua": "Core", "MailWatcher.lua": "Core",
-    "VendorWatcher.lua": "Core", "VendorPrices.lua": "Core", "Inventory.lua": "Core",
-    "Auctions.lua": "Core",
-    "Panel.lua": "UI kit", "ScrollBox.lua": "UI kit", "Columns.lua": "UI kit", "MinimapButton.lua": "UI kit",
-    "OpenButton.lua": "UI kit",
-    "Recipes.lua": "Crafting", "Route.lua": "Crafting", "TurnIns.lua": "Crafting",
-    "VendorLine.lua": "Crafting Screen", "RouteSection.lua": "Crafting Screen", "QueueButton.lua": "Crafting Screen",
-    "SearchButton.lua": "Crafting Screen",
-    "Order.lua": "Production", "ProductionPage.lua": "Production", "Plan.lua": "Production", "Shopper.lua": "Production", "Poster.lua": "Production",
-    "Crafter.lua": "Production", "Banker.lua": "Production", "Merchant.lua": "Production",
-    "BestCrafts.lua": "Best Crafts", "BestPanel.lua": "Best Crafts", "ProfessionCycle.lua": "Best Crafts",
-    "History.lua": "Ledger", "HistoryPanel.lua": "Ledger", "PurchasePanel.lua": "Ledger",
-    "Gold.lua": "Gold", "GoldPanel.lua": "Gold",
-}
+# its module by its folder; a folder that's added needs its module here (and in
+# the architecture document).
+MODULE_FOLDER = {"Core": "Core", "UI": "UI kit", "Crafting": "Crafting", "CraftingScreen": "Crafting Screen",
+                 "Production": "Production", "BestCrafts": "Best Crafts", "Ledger": "Ledger", "Gold": "Gold"}
+MODULE_OF = {name: MODULE_FOLDER[name.split("/")[0]] for name in FILES
+             if "/" in name and name.split("/")[0] in MODULE_FOLDER}
 LAYER = {"Core": 0, "UI kit": 1, "Crafting": 2, "Crafting Screen": 3, "Production": 3, "Best Crafts": 3,
          "Ledger": 3, "Gold": 3}
 # Feature to feature (the architecture document's rule 2).
@@ -4451,7 +4450,7 @@ def breaks_rules(source, target, used, apis):
     return None
 
 unplaced = [name for name in FILES if name not in MODULE_OF]
-check("every file has a module" + (" (not placed: %s)" % ", ".join(unplaced) if unplaced else ""), not unplaced)
+check("every file is in a module's folder" + (" (not placed: %s)" % ", ".join(unplaced) if unplaced else ""), not unplaced)
 apis = public_apis()
 check("the architecture document lists every module's public API", set(apis) == set(LAYER))
 if not unplaced:
@@ -4526,7 +4525,7 @@ check("a vendor price recorded: the cheapest kept, VendorPricesChanged sent only
       ev("__first") and not ev("__again") and ev("__pricesChanged") == 1 and ev("VendorProfit.VendorPrices.Recorded(2320)") == 9
       and ev("VendorProfitCharDB.vendorPrices[2320]") == 9)
 check("...and it comes first", ev("(VendorProfit.GetBuyPrices(2320))") == 9)
-known = set(re.findall(r"^    (\w+) = true,", (ADDON / "Events.lua").read_text(), re.M))
+known = set(re.findall(r"^    (\w+) = true,", (ADDON / "Core" / "Events.lua").read_text(), re.M))
 documented = set(re.findall(r"^\| `(\w+)` \|", (ADDON.parent / "docs" / "architecture.md").read_text(), re.M))
 check("the events the bus knows are the ones the architecture document lists", known == documented and len(known) == 9)
 code = "".join(re.sub(r"--[^\n]*", "", (ADDON / name).read_text()) for name in FILES)
@@ -4537,7 +4536,7 @@ check("every event is sent somewhere and heard somewhere" + (" (never sent: %s; 
 
 # Every string in L is used somewhere.
 sources = "".join((ADDON / name).read_text() for name in FILES)
-keys = re.findall(r"^    ([A-Z][A-Z0-9_]+) = ", (ADDON / "Core.lua").read_text(), re.M)
+keys = re.findall(r"^    ([A-Z][A-Z0-9_]+) = ", (ADDON / "Core" / "Core.lua").read_text(), re.M)
 unused = [k for k in keys if not re.search(r"L\.%s\b" % k, sources)]
 check("every string in L is used" + (" (unused: %s)" % ", ".join(unused) if unused else ""), not unused)
 

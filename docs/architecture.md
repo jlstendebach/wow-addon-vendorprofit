@@ -83,16 +83,16 @@ Production's API. Want to know what sold? The Ledger's API.
 
 ## Modules
 
-| Module | Files | Owns saved data | Listens to |
+| Module | Folder and files | Owns saved data | Listens to |
 |---|---|---|---|
-| **Production** | Order, Plan, Shopper, Poster, Crafter, Banker, Merchant, ProductionPage (the Shopping List page) | `order`, `postQueue`, `postDurations`, `collapsed` (its folded sections), `buyTrace` (temporary) | `AuctionReturned`, `Crafted` |
-| **Best Crafts** | BestCrafts, BestPanel, ProfessionCycle | `bestFilters`, `bestMinimums`, `bestMinimumsAny`, `bestSort`, `bestFavorites`, `bestExact`, `bestRows` | `RecipesChanged`, `VendorPricesChanged` |
-| **Ledger** | History, HistoryPanel, PurchasePanel | `history`, `historyRange`, `historySalesSort`, `bestSellersSort`, `purchasesSort` | `AuctionSold`, `AuctionBought`, `VendorSold`, `VendorBought`, `BoughtBack`, `Crafted` |
-| **Gold** | Gold, GoldPanel | `gold`, `goldHidden` (account); `goldRange` | none (watches `PLAYER_MONEY` itself) |
-| **Crafting Screen** | VendorLine, RouteSection, QueueButton, SearchButton | none | none |
-| **Crafting** | Recipes, Route, TurnIns | `professions` | none; sends `RecipesChanged`, `Crafted` |
-| **Core** | Core, Events, AuctionHouse, MailWatcher, VendorWatcher, VendorPrices, Inventory, Auctions | `vendorPrices`, `auctions` | none; sends the game events below |
-| **UI kit** | Panel, ScrollBox, Columns, MinimapButton, OpenButton | `panel`; `minimap` (account) | none |
+| **Production** | `Production/`: Order, Plan, Shopper, Poster, Crafter, Banker, Merchant, ProductionPage (the Shopping List page) | `order`, `postQueue`, `postDurations`, `collapsed` (its folded sections), `buyTrace` (temporary) | `AuctionReturned`, `Crafted` |
+| **Best Crafts** | `BestCrafts/`: BestCrafts, BestPanel, ProfessionCycle | `bestFilters`, `bestMinimums`, `bestMinimumsAny`, `bestSort`, `bestFavorites`, `bestExact`, `bestRows` | `RecipesChanged`, `VendorPricesChanged` |
+| **Ledger** | `Ledger/`: History, HistoryPanel, PurchasePanel | `history`, `historyRange`, `historySalesSort`, `bestSellersSort`, `purchasesSort` | `AuctionSold`, `AuctionBought`, `VendorSold`, `VendorBought`, `BoughtBack`, `Crafted` |
+| **Gold** | `Gold/`: Gold, GoldPanel | `gold`, `goldHidden` (account); `goldRange` | none (watches `PLAYER_MONEY` itself) |
+| **Crafting Screen** | `CraftingScreen/`: VendorLine, RouteSection, QueueButton, SearchButton | none | none |
+| **Crafting** | `Crafting/`: Recipes, Route, TurnIns | `professions` | none; sends `RecipesChanged`, `Crafted` |
+| **Core** | `Core/`: Core, Events, AuctionHouse, MailWatcher, VendorWatcher, VendorPrices, Inventory, Auctions | `vendorPrices`, `auctions` | none; sends the game events below |
+| **UI kit** | `UI/`: Panel, ScrollBox, Columns, MinimapButton, OpenButton | `panel`; `minimap` (account) | none |
 
 ## Public APIs
 
@@ -226,9 +226,12 @@ as it lands, and take its calls off the test's allow-list.
     part of it, so forbidding them its own functions bought nothing). The
     test checks the addon never uses a `_test` helper, and that every one
     is used by a test; that found one left over, now gone.
-11. **One folder per module** inside `VendorProfit/` (`Core/`, `UI/`,
-    `Crafting/`, `CraftingScreen/`, `Production/`, `BestCrafts/`, `Ledger/`,
-    `Gold/`), and the README's file list grouped the same way.
+11. **Done (2026-11-29).** One folder per module inside `VendorProfit/`
+    (`Core/`, `UI/`, `Crafting/`, `CraftingScreen/`, `Production/`,
+    `BestCrafts/`, `Ledger/`, `Gold/`; `Media/` stays at the top), and the
+    README's file list grouped the same way. Files only moved: the `.toc`
+    keeps the load order it had. The test now takes a file's module from
+    its folder, and checks the `.toc` loads every file in the folders.
 
 ## Test in game when the refactor is done
 
@@ -265,6 +268,10 @@ commits finds the one that broke it.
 - **Step 9, no global:** the addon loads with no Lua errors (any file that
   still used the global would fail at once), and `/vprofit` and the minimap
   button work.
+- **Step 11, folders:** restart WoW (not `/reload`: the game reads the file
+  list at startup). The addon loads with no Lua errors and every tab opens;
+  the Gold graph still has its line and dots (its textures stayed in
+  `Media/`).
 - **Step 10, test-only helpers:** nothing new in game; the addon loads with
   no Lua errors, and the Gold tab's graph and ranges work (its unused Range
   helper went).
@@ -291,3 +298,7 @@ Defaults chosen while planning, recorded so they can be changed on purpose:
   `_test`.
 - **Folders per module come last**, so the refactors aren't mixed up with
   file moves.
+- **The load order stayed as it was** (step 11), not grouped by folder:
+  the files were only moved, and a new order could change which handler
+  hears a game event first, which the tests can't show. Grouping it by layer
+  is a change of its own, if wanted.

@@ -22,7 +22,7 @@ use another, and keep it up to date.
   `.toc`, and the notice in the README.
 - **One folder.** Everything the addon needs lives in `VendorProfit/`;
   everything else (tests, README, workflows) is for development.
-- **Text** shown in game goes in the `L` table in `Core.lua`; every string
+- **Text** shown in game goes in the `L` table in `Core/Core.lua`; every string
   there must be used, and nothing unused left behind.
 - **Money** is shown with `VendorProfit.FormatMoney` (silver and copper
   always two digits after a larger coin: 5s 07c; a zero silver still shows
@@ -35,7 +35,7 @@ use another, and keep it up to date.
   column takes the rest and the window widens if it must. No hand-set
   column widths.
 - **No secure frames in the panel.** Opening a profession goes through the
-  separate overlay in `OpenButton.lua` so the panel stays unprotected and
+  separate overlay in `UI/OpenButton.lua` so the panel stays unprotected and
   works in combat.
 - **Other addons are references, not sources.** When unsure how a Forever API
   or Auctionator behaves, read the installed Auctionator and TradeSkillMaster
