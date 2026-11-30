@@ -221,17 +221,26 @@ local function MergeInto(key)
     DB().gold[key] = nil
 end
 
--- The realm's name, from whichever of the game's three ways gives one, or
--- nil.
+-- The realm's name, or nil while the game has none. Only GetRealmName: on
+-- Forever, UnitName's and UnitFullName's second value is the character's
+-- surname ("Blackwolf"), not the realm, so reading the realm from
+-- UnitFullName (v1.42.2) logged Josten a second time as "Josten-Blackwolf".
 local function RealmName()
-    local realm = GetRealmName and GetRealmName()
-    if realm == nil or realm == "" then
-        realm = UnitFullName and select(2, UnitFullName("player"))
-    end
-    if realm == nil or realm == "" then
-        realm = GetNormalizedRealmName and GetNormalizedRealmName()
-    end
+    local realm = GetRealmName()
     return realm ~= "" and realm or nil
+end
+
+-- What the game gives after the name, which v1.42.2 took for the realm:
+-- { [surname] = true }.
+local function Surnames()
+    local surnames = {}
+    for _, get in ipairs({ UnitName, UnitFullName }) do
+        local surname = get and select(2, get("player"))
+        if surname and surname ~= "" then
+            surnames[surname] = true
+        end
+    end
+    return surnames
 end
 
 -- The game can report no realm name at login ("", seen on Forever): the
@@ -242,10 +251,9 @@ end
 -- LOGIN_RETRIES the realm this name was last seen on is used, if there's
 -- just one. A name never seen before is recorded with no realm: there's no
 -- second character to make, and it's folded into the character's own log
--- once a realm comes. (Before 2026-11-29 nothing was recorded then, so a
--- new player whose client never gave a realm got nothing at all.) Only a
--- name seen on several realms records nothing: which one is unknown.
--- Logs already saved under an empty realm are folded into the character's.
+-- once a realm comes. Only a name seen on several realms records nothing:
+-- which one is unknown. Logs saved under no realm, or under the surname
+-- (v1.42.2), are this character too: folded into its log.
 local function Login(tries)
     tries = tries or 0
     local name, realm = UnitName("player"), RealmName()
@@ -256,10 +264,11 @@ local function Login(tries)
     if name == nil or name == "" then
         return
     end
+    local surnames = Surnames()
     if realm == nil then
         local seen = 0
         for _, entry in pairs(DB().gold) do
-            if entry.name == name and entry.realm and entry.realm ~= "" then
+            if entry.name == name and entry.realm and entry.realm ~= "" and not surnames[entry.realm] then
                 if realm ~= entry.realm then
                     seen = seen + 1
                 end
@@ -270,22 +279,20 @@ local function Login(tries)
             return
         end
     end
-    if realm == nil then
-        -- New, and no realm to be had: recorded with none (see above).
-        playerKey = name .. "-"
-        local gold = DB().gold
-        gold[playerKey] = gold[playerKey] or {}
-        gold[playerKey].name, gold[playerKey].realm = name, ""
-        Thin(Log(playerKey), math.floor(time() / MINUTE) - THIN_AFTER)
-        RecordAtLogin(0)
-        return
-    end
-    playerKey = name .. "-" .. realm
+    -- New, and no realm to be had: recorded with none (see above).
+    playerKey = name .. "-" .. (realm or "")
     local gold = DB().gold
     gold[playerKey] = gold[playerKey] or {}
-    gold[playerKey].name, gold[playerKey].realm = name, realm
-    if gold[name .. "-"] then
-        MergeInto(name .. "-")
+    gold[playerKey].name, gold[playerKey].realm = name, realm or ""
+    local folded = false
+    for key, entry in pairs(gold) do
+        if key ~= playerKey and entry.name == name
+            and (entry.realm == nil or entry.realm == "" or surnames[entry.realm]) then
+            MergeInto(key)
+            folded = true
+        end
+    end
+    if folded then
         Gold.Save()
         Changed()
     end

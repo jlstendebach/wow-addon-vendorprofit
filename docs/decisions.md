@@ -809,6 +809,17 @@ opens.
   with no realm ("Name-"): no second character exists to inflate the graph,
   and it's folded into "Name-Realm" once a realm comes. Only a name seen on
   several realms still records nothing.
+- **...but not from UnitFullName** (2026-11-29, v1.42.2's mistake): on
+  Forever, UnitName's and UnitFullName's second value is the surname
+  ("Blackwolf"), not the realm (TSM's SessionInfo reads it as the surname
+  too). With GetRealmName empty for the first second, the realm was read
+  from UnitFullName at once, and Josten was logged a second time as
+  "Josten-Blackwolf": the graph started at his first value there (494g) and
+  ended at both Jostens added up (1045g, for 456g). The realm now comes only
+  from GetRealmName, and a log saved under the surname is folded into the
+  character's own, like one saved under no realm; nor does it count as a
+  realm the name was seen on. GetNormalizedRealmName went too: unchecked on
+  Forever.
 
 - **Why it's here**: a graph of your gold over time, like TradeSkillMaster's
   Player Gold, so TSM doesn't have to stay installed just for that. The

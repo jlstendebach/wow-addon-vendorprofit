@@ -4095,18 +4095,18 @@ check("no errors from the minimap button", ev("#__stub.errors") == 0 and ev2("#_
 CLOCK = '''
 __stub.clock = 1800000000
 time = function(t) if t then return os.time(t) end return __stub.clock end
-__stub.playerName, __stub.realm = "Josten", "Blackwolf"
+__stub.playerName, __stub.realm, __stub.surname = "Josten", "Realm 2 PvP", "Blackwolf"
 '''
 G = "VendorProfit.Gold"
 GP = "VendorProfit.GoldPanel"
-KEY = "Josten-Blackwolf"
+KEY = "Josten-Realm 2 PvP"
 MIN0 = 1800000000 // 60
 
 
 run, ev = client(CLOCK)
 check("login: this character's gold is recorded", ev('%s.Characters()[1].key' % G) == KEY
       and ev('%s.Characters()[1].copper' % G) == 1000000 and ev('%s.Characters()[1].name' % G) == "Josten")
-check("saved for the whole account", ev('VendorProfitDB.gold["%s"].realm' % KEY) == "Blackwolf")
+check("saved for the whole account", ev('VendorProfitDB.gold["%s"].realm' % KEY) == "Realm 2 PvP")
 run('__stub.money = 1200000; __stub.Fire("PLAYER_MONEY")')
 check("changed again within the minute: the last value wins, one point",
       ev('%s.ValueAt("%s", __stub.clock)' % (G, KEY)) == 1200000)
@@ -4151,11 +4151,11 @@ check("...a peak and a dip inside one old hour are kept", ev('VendorProfitDB.gol
 run5, ev5 = client(CLOCK + '__stub.realm = ""')
 check("no realm at login: nothing recorded yet, no second Josten", ev5('%s.Characters()[1]' % G) is None
       and ev5('VendorProfitDB.gold["Josten-"]') is None)
-run5('__stub.realm = "Blackwolf"; __stub.Advance(2)')
+run5('__stub.realm = "Realm 2 PvP"; __stub.Advance(2)')
 check("...recorded under the right realm once the game says it",
       [c.key for c in ev5('%s.Characters()' % G).values()] == [KEY])
 # The realm never comes: the one this name was last seen on is used.
-run6, ev6 = client(CLOCK + '__stub.realm = ""; VendorProfitDB = { gold = { ["Josten-Blackwolf"] = { name = "Josten", realm = "Blackwolf", log = "%d:500" } } }' % (MIN0 - 60))
+run6, ev6 = client(CLOCK + '__stub.realm = ""; VendorProfitDB = { gold = { ["Josten-Realm 2 PvP"] = { name = "Josten", realm = "Realm 2 PvP", log = "%d:500" } } }' % (MIN0 - 60))
 run6('__stub.Advance(31)')
 check("...never: the realm this name was last seen on", [c.key for c in ev6('%s.Characters()' % G).values()] == [KEY]
       and ev6('%s.ValueAt("%s", __stub.clock)' % (G, KEY)) == 1000000)
@@ -4169,14 +4169,28 @@ check("new, and the realm never comes: recorded anyway, with no realm",
       and ev8('%s.ValueAt("Josten-", __stub.clock)' % G) == 1000000)
 run8('__stub.money = 1500000; __stub.Fire("PLAYER_MONEY")')
 check("...and every change after", ev8('%s.ValueAt("Josten-", __stub.clock)' % G) == 1500000)
-run8('__stub.Fire("PLAYER_LOGOUT"); %s._test.Reload(); __stub.realm = "Blackwolf"; __stub.Fire("PLAYER_LOGIN")' % G)
+run8('__stub.Fire("PLAYER_LOGOUT"); %s._test.Reload(); __stub.realm = "Realm 2 PvP"; __stub.Fire("PLAYER_LOGIN")' % G)
 check("...folded into the character's own once the realm comes", [c.key for c in ev8('%s.Characters()' % G).values()] == [KEY]
       and ev8('%s.ValueAt("%s", __stub.clock)' % (G, KEY)) == 1500000)
-# The realm from the game's other ways when GetRealmName has none.
-run9, ev9 = client(CLOCK + '__stub.realm = ""; __stub.fullRealm = "Blackwolf"')
-check("no realm from GetRealmName: taken from UnitFullName", [c.key for c in ev9('%s.Characters()' % G).values()] == [KEY])
-# Gold already logged as "Josten-" is folded into Josten-Blackwolf at login.
-run7, ev7 = client(CLOCK + 'VendorProfitDB = { gold = { ["Josten-Blackwolf"] = { name = "Josten", realm = "Blackwolf", log = "%d:500;%d:900" }, ["Josten-"] = { name = "Josten", realm = "", log = "%d:900;%d:2000" } } }'
+# Forever's UnitName and UnitFullName give the surname, not the realm:
+# v1.42.2 took it for one and logged a second Josten, "Josten-Blackwolf".
+run9, ev9 = client(CLOCK + '__stub.realm = ""')
+run9('__stub.Advance(31)')
+check("no realm from the game: the surname isn't taken for one", [c.key for c in ev9('%s.Characters()' % G).values()] == ["Josten-"])
+BOGUS = '["Josten-Blackwolf"] = { name = "Josten", realm = "Blackwolf", log = "%d:4935235;%d:4562570" }' % (MIN0 - 20, MIN0 - 10)
+run9, ev9 = client(CLOCK + 'VendorProfitDB = { gold = { ["%s"] = { name = "Josten", realm = "Realm 2 PvP", log = "%d:5785959" }, %s } }'
+                   % (KEY, MIN0 - 60, BOGUS))
+check("logged under the surname: folded into the character's own log, the second Josten gone",
+      [c.key for c in ev9('%s.Characters()' % G).values()] == [KEY] and ev9('VendorProfitDB.gold["Josten-Blackwolf"]') is None
+      and ev9('VendorProfitDB.gold["%s"].log' % KEY).startswith("%d:5785959;%d:4935235;%d:4562570" % (MIN0 - 60, MIN0 - 20, MIN0 - 10))
+      and ev9('%s.Total(%s.Characters(), __stub.clock)' % (G, G)) == 1000000)
+run9, ev9 = client(CLOCK + '__stub.realm = ""; VendorProfitDB = { gold = { ["%s"] = { name = "Josten", realm = "Realm 2 PvP", log = "%d:5785959" }, %s } }'
+                   % (KEY, MIN0 - 60, BOGUS))
+run9('__stub.Advance(31)')
+check("...and with no realm from the game, the surname isn't a second realm: the one last seen",
+      [c.key for c in ev9('%s.Characters()' % G).values()] == [KEY] and ev9('VendorProfitDB.gold["Josten-Blackwolf"]') is None)
+# Gold already logged as "Josten-" is folded into Josten-Realm 2 PvP at login.
+run7, ev7 = client(CLOCK + 'VendorProfitDB = { gold = { ["Josten-Realm 2 PvP"] = { name = "Josten", realm = "Realm 2 PvP", log = "%d:500;%d:900" }, ["Josten-"] = { name = "Josten", realm = "", log = "%d:900;%d:2000" } } }'
                    % (MIN0 - 60, MIN0 - 50, MIN0 - 40, MIN0 - 30))
 check("gold logged under no realm: folded into the character's own log, the second Josten gone",
       [c.key for c in ev7('%s.Characters()' % G).values()] == [KEY] and ev7('VendorProfitDB.gold["Josten-"]') is None
@@ -4201,8 +4215,8 @@ josten = "%d:100000;%d:150000;%d:250000" % (MIN0 - 20 * 24 * 60, MIN0 - 9 * 24 *
 run, ev = client(CLOCK + '''
 __stub.money = 250000
 VendorProfitDB = { gold = {
-    ["Josten-Blackwolf"] = { name = "Josten", realm = "Blackwolf", log = "%s" },
-    ["Slysten-Blackwolf"] = { name = "Slysten", realm = "Blackwolf", log = "%s" },
+    ["Josten-Realm 2 PvP"] = { name = "Josten", realm = "Realm 2 PvP", log = "%s" },
+    ["Slysten-Realm 2 PvP"] = { name = "Slysten", realm = "Realm 2 PvP", log = "%s" },
 } }''' % (josten, slysten))
 check("characters listed by name", ev('%s.Characters()[1].name' % G) == "Josten" and ev('%s.Characters()[2].name' % G) == "Slysten")
 check("totals add the characters up", ev('%s.Total(%s.Shown(), __stub.clock)' % (G, G)) == 280000
@@ -4240,7 +4254,7 @@ spiky = "%d:100000;%d:900000;%d:100000;%d:20000;%d:100000" % (MIN0 - 20 * 24 * 6
     MIN0 - 5 * 24 * 60 + 9, MIN0 - 3 * 24 * 60 + 11, MIN0 - 3 * 24 * 60 + 14)
 run5, ev5 = client(CLOCK + '''
 __stub.money = 100000
-VendorProfitDB = { gold = { ["Josten-Blackwolf"] = { name = "Josten", realm = "Blackwolf", log = "%s" } } }''' % spiky)
+VendorProfitDB = { gold = { ["Josten-Realm 2 PvP"] = { name = "Josten", realm = "Realm 2 PvP", log = "%s" } } }''' % spiky)
 run5('SlashCmdList.VENDORPROFIT("gold")')
 spiky_values = list(ev5(graph + ".values").values())
 bands = [dict(b.items()) for b in ev5(graph + ".bands").values()]
@@ -4284,7 +4298,7 @@ check("clicking the button again closes the menu", not ev("__stub.menu:IsShown()
 items[2].toggle()
 check("unticked: left out of the graph and totals", ev(GF + ".characters:GetText()") == "Characters (1 of 2)"
       and ev(GF + ".total:GetText()") == "Gold: |cffffffff25g|r on one character. Last 7 days: +|cffffffff10g|r.")
-check("...saved for the account", ev('VendorProfitDB.goldHidden["Slysten-Blackwolf"]') == True)
+check("...saved for the account", ev('VendorProfitDB.goldHidden["Slysten-Realm 2 PvP"]') == True)
 check("...and the X lights up", ev(GF + ".charactersReset:IsEnabled()"))
 items[1].toggle()
 check("nothing ticked: says so instead of a flat line", ev(GF + ".empty:IsShown()")
@@ -4298,7 +4312,7 @@ check("the X shows everyone again", ev(GF + ".characters:GetText()") == "Charact
 run('__stub.Advance(1); VendorProfitDB.gold["Kasten-Other"] = { name = "Kasten", realm = "Other", log = "%d:5" }; %s.ShowAll()' % (MIN0 - 5, G))
 run(GF + '.characters:Click()')
 items = ev('__stub.Menu()')
-check("characters on two realms: names with their realm", items[1].text.startswith("Josten-Blackwolf")
+check("characters on two realms: names with their realm", items[1].text.startswith("Josten-Realm 2 PvP")
       and items[2].text.startswith("Kasten-Other"))
 run(GF + '.characters:Click(); VendorProfitDB.gold["Kasten-Other"] = nil; %s.ShowAll()' % G)
 
@@ -4363,7 +4377,7 @@ check("...and the totals follow the change", ev(GF + ".total:GetText()").startsw
 check("no errors from the graph", ev("#__stub.errors") == 0)
 
 # A gold axis starting at nothing reads 0g, not 0c.
-run, ev = client(CLOCK + '__stub.money = 200000; VendorProfitDB = { gold = { ["Josten-Blackwolf"] = { name = "Josten", realm = "Blackwolf", log = "%d:0" } } }' % (MIN0 - 100))
+run, ev = client(CLOCK + '__stub.money = 200000; VendorProfitDB = { gold = { ["Josten-Realm 2 PvP"] = { name = "Josten", realm = "Realm 2 PvP", log = "%d:0" } } }' % (MIN0 - 100))
 run('VendorProfit.Panel.Show("gold")')
 check("the zero line reads 0g on a gold axis", list(ev(GP + "._test.YLabels()").values())[0] == "0g")
 

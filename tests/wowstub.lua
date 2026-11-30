@@ -383,14 +383,14 @@ SlashCmdList = {}
 stub.money = 1000000
 function GetMoney() return stub.money end
 stub.playerName, stub.realm = "Tester", "Stubrealm"
-function UnitName(unit) if unit == "player" then return stub.playerName end end
+-- On Forever both of these give the character's surname after the name
+-- (stub.surname), not the realm.
+function UnitName(unit) if unit == "player" then return stub.playerName, stub.surname end end
 -- Level 1 unless a test says (turn-ins need 52 or 60), Alliance unless it says.
 function UnitLevel(unit) if unit == "player" then return stub.level or 1 end end
 function UnitFactionGroup(unit) if unit == "player" then return stub.faction or "Alliance" end end
 function GetRealmName() return stub.realm end
--- The other two ways to the realm; nil unless a test says (stub.fullRealm).
-function UnitFullName(unit) if unit == "player" then return stub.playerName, stub.fullRealm end end
-function GetNormalizedRealmName() return stub.fullRealm end
+function UnitFullName(unit) if unit == "player" then return stub.playerName, stub.surname end end
 function GetTime() return stub.now end
 function time() return 1700000000 end
 date = os.date
