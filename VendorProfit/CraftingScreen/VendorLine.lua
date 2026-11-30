@@ -12,7 +12,7 @@ local L = VendorProfit.L
 local VendorLine = {}
 VendorProfit.VendorLine = VendorLine
 
--- The line's text for a VendorProfit.Calculate result.
+-- The line's text for a CraftingInfo.Calculate result.
 function VendorLine.Format(result)
     local value
     if result.status == "noSell" then
@@ -49,4 +49,4 @@ function VendorLine.Refresh(frame, result)
     line:Show()
 end
 
-VendorProfit.AddLine(VendorLine)
+VendorProfit.CraftingInfo.AddLine(VendorLine)

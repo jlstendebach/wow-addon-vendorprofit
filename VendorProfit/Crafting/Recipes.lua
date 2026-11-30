@@ -449,8 +449,7 @@ function Recipes.Scan(light)
         return true
     end
     RebuildIndex(unchanged)
-    VendorProfit.Refresh()
-    -- Best Crafts lists every saved recipe.
+    -- The crafting screen's routes and Best Crafts use every saved recipe.
     VendorProfit.Events.Send("RecipesChanged")
     return true
 end
@@ -494,7 +493,6 @@ local function ProfessionsChanged()
     if currentKey == before then
         return
     end
-    VendorProfit.Refresh()
     VendorProfit.Events.Send("RecipesChanged")
 end
 

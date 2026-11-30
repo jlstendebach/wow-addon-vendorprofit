@@ -98,7 +98,7 @@ function Order.AddRecipe(fields, crafts)
     return entry
 end
 
--- Queues crafts of the recipe in a VendorProfit.Calculate result: along the
+-- Queues crafts of the recipe in a CraftingInfo.Calculate result: along the
 -- cheapest route, or with exact as it is (reagents bought, never crafted).
 function Order.Add(result, crafts, profession, exact)
     return Order.AddRecipe({

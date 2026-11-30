@@ -27,7 +27,7 @@ local function Round(copper)
     return math.floor(copper + 0.5)
 end
 
--- Works out the section's numbers for a VendorProfit.Calculate result:
+-- Works out the section's numbers for a CraftingInfo.Calculate result:
 --   route          Route.ForResult's route
 --   cost           crafting cost of one craft along the route
 --   auctionProfit  after the auction house cut; nil with no auction price
@@ -286,4 +286,4 @@ function RouteSection.Refresh(frame, result)
     end
 end
 
-VendorProfit.AddLine(RouteSection)
+VendorProfit.CraftingInfo.AddLine(RouteSection)

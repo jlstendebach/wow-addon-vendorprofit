@@ -17,6 +17,7 @@ Core\MailWatcher.lua
 Core\VendorWatcher.lua
 UI\ScrollBox.lua
 Core\VendorPrices.lua
+CraftingScreen\CraftingInfo.lua
 CraftingScreen\VendorLine.lua
 Crafting\Recipes.lua
 Crafting\Route.lua

@@ -323,7 +323,7 @@ Files, one folder per module (`docs/architecture.md`), in `VendorProfit/`:
 
 | File | What it does |
 | --- | --- |
-| `Core.lua` | Prices, working out the shown recipe, attaching to Auctionator's frame |
+| `Core.lua` | The in-game text, prices, money and number formatting, and a few drawing helpers |
 | `Events.lua` | The events bus: how modules tell each other news without calling each other (`docs/architecture.md`) |
 | `AuctionHouse.lua` | What several features share at the auction house: the search limit, holds, and the batch price lookup |
 | `MailWatcher.lua` | Auction sales, purchases and returned auctions from the mail, reported once they arrive |
@@ -354,6 +354,7 @@ Files, one folder per module (`docs/architecture.md`), in `VendorProfit/`:
 
 | File | What it does |
 | --- | --- |
+| `CraftingInfo.lua` | Attaching to Auctionator's crafting info, working out the recipe shown, and refreshing the lines |
 | `VendorLine.lua` | The Vendor Profit line |
 | `RouteSection.lua` | The Cheapest Route section and its tooltip |
 | `QueueButton.lua` | The Queue button |

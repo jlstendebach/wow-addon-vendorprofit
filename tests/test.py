@@ -105,7 +105,7 @@ run, ev = client()
 LINE = "AuctionatorCraftingInfoProfessionsFrame.VendorProfitLine"
 
 # --- Loading and attaching ---------------------------------------------------
-check("files loaded in toc order", FILES == ["Core/Core.lua", "Core/Events.lua", "Core/AuctionHouse.lua", "Core/MailWatcher.lua", "Core/VendorWatcher.lua", "UI/ScrollBox.lua", "Core/VendorPrices.lua", "CraftingScreen/VendorLine.lua", "Crafting/Recipes.lua", "Crafting/Route.lua", "CraftingScreen/RouteSection.lua", "Core/Inventory.lua", "Production/Plan.lua", "Production/Order.lua", "CraftingScreen/QueueButton.lua", "CraftingScreen/SearchButton.lua", "Production/Shopper.lua", "Production/Poster.lua", "Production/Crafter.lua", "UI/OpenButton.lua", "Production/Banker.lua", "Production/Merchant.lua", "Core/Auctions.lua", "Ledger/History.lua", "Gold/Gold.lua", "UI/Panel.lua", "Production/ProductionPage.lua", "UI/MinimapButton.lua", "UI/Columns.lua", "Crafting/TurnIns.lua", "BestCrafts/BestCrafts.lua", "BestCrafts/ProfessionCycle.lua", "BestCrafts/BestPanel.lua", "Ledger/HistoryPanel.lua", "Ledger/PurchasePanel.lua", "Gold/GoldPanel.lua"])
+check("files loaded in toc order", FILES == ["Core/Core.lua", "Core/Events.lua", "Core/AuctionHouse.lua", "Core/MailWatcher.lua", "Core/VendorWatcher.lua", "UI/ScrollBox.lua", "Core/VendorPrices.lua", "CraftingScreen/CraftingInfo.lua", "CraftingScreen/VendorLine.lua", "Crafting/Recipes.lua", "Crafting/Route.lua", "CraftingScreen/RouteSection.lua", "Core/Inventory.lua", "Production/Plan.lua", "Production/Order.lua", "CraftingScreen/QueueButton.lua", "CraftingScreen/SearchButton.lua", "Production/Shopper.lua", "Production/Poster.lua", "Production/Crafter.lua", "UI/OpenButton.lua", "Production/Banker.lua", "Production/Merchant.lua", "Core/Auctions.lua", "Ledger/History.lua", "Gold/Gold.lua", "UI/Panel.lua", "Production/ProductionPage.lua", "UI/MinimapButton.lua", "UI/Columns.lua", "Crafting/TurnIns.lua", "BestCrafts/BestCrafts.lua", "BestCrafts/ProfessionCycle.lua", "BestCrafts/BestPanel.lua", "Ledger/HistoryPanel.lua", "Ledger/PurchasePanel.lua", "Gold/GoldPanel.lua"])
 on_disk = sorted(f.relative_to(ADDON).as_posix() for f in ADDON.rglob("*.lua"))
 check("the .toc loads every file in the addon's folders, and only those", on_disk == sorted(FILES))
 # The README's file list, one table per folder, has every file under its own.
@@ -115,9 +115,9 @@ listed = {"%s/%s" % (folder, f) for folder, table in re.findall(r"^\*\*`(\w+)/`\
 check("the README lists every file under its folder", listed == set(FILES))
 check("version read from the .toc", ev("VendorProfit.VERSION") == TOC_VERSION)
 check("the .toc keeps the placeholder; releases and deploys stamp the real version", TOC_VERSION == "@project-version@")
-check("not attached before the professions window opens", not ev("VendorProfit.IsAttached()"))
+check("not attached before the professions window opens", not ev("VendorProfit.CraftingInfo.IsAttached()"))
 run('__stub.Fire("TRADE_SKILL_SHOW")')
-check("attached when Auctionator makes its frame", ev("VendorProfit.IsAttached()"))
+check("attached when Auctionator makes its frame", ev("VendorProfit.CraftingInfo.IsAttached()"))
 check("line added to Auctionator's frame", ev(LINE) is not None)
 check("line anchored under Auctionator's text",
       ev(LINE + ".__point[2] == AuctionatorCraftingInfoProfessionsFrame.Total"))
@@ -133,7 +133,7 @@ text = ev(LINE + ":GetText()")
 check("loss shown in red as -10s 92c", text == "Vendor Profit: |cffff2020-10s 92c|r")
 check("Auctionator's own lines untouched",
       ev("AuctionatorCraftingInfoProfessionsFrame.Total:GetText()") == "To Craft: x\nProfit: y")
-r = ev("VendorProfit.Calculate(ProfessionsFrame.CraftingPage.SchematicForm)")
+r = ev("VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm)")
 check("result: sell 147 x 1 - cost 1239", r.sellPrice == 147 and r.count == 1 and r.cost == 1239 and r.profit == -1092)
 
 # --- Profit, several made ----------------------------------------------------
@@ -149,7 +149,7 @@ check("profit counts every item made: 30 x 3 - 16 = 74c",
 # --- Uses Auctionator's craft cost, so it matches To Craft -------------------
 run('__stub.craftCostOverride = 50')
 run('AuctionatorCraftingInfoProfessionsFrame:UpdateTotal()')
-check("cost comes from Auctionator's CalculateCraftCost", ev("VendorProfit.Calculate(ProfessionsFrame.CraftingPage.SchematicForm).cost") == 50)
+check("cost comes from Auctionator's CalculateCraftCost", ev("VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm).cost") == 50)
 check("line follows Auctionator's refresh", ev(LINE + ":GetText()") == "Vendor Profit: |cffffffff40c|r")
 run('__stub.craftCostOverride = nil')
 
@@ -195,7 +195,7 @@ check("a late load for another recipe still shows the current one", "-10s 92c" i
 
 # --- Hidden frame and errors -------------------------------------------------
 run('__stub.SetRecipe(nil)')
-check("hidden Auctionator frame: refresh does nothing", ev("(function() VendorProfit.Refresh() return #__stub.errors end)()") == 0)
+check("hidden Auctionator frame: refresh does nothing", ev("(function() VendorProfit.CraftingInfo.Refresh() return #__stub.errors end)()") == 0)
 run('__stub.SetRecipe(%s)' % CUIRASS)
 run('C_TradeSkillUI.GetRecipeSchematic = function() error("boom") end')
 ok = ev("(function() return pcall(AuctionatorCraftingInfoProfessionsFrame.UpdateTotal, AuctionatorCraftingInfoProfessionsFrame) end)()")
@@ -216,9 +216,9 @@ run2('''
     f:SetScript("OnEvent", function() __stub.renamedInit() end)
 ''')
 run2('__stub.Fire("TRADE_SKILL_SHOW")')
-check("not attached yet when VendorProfit handles the event first", not ev2("VendorProfit.IsAttached()"))
+check("not attached yet when VendorProfit handles the event first", not ev2("VendorProfit.CraftingInfo.IsAttached()"))
 run2('__stub.RunTimers()')
-check("attached on the next frame", ev2("VendorProfit.IsAttached()"))
+check("attached on the next frame", ev2("VendorProfit.CraftingInfo.IsAttached()"))
 
 # =============================================================================
 # Vendor Profit (route)
@@ -273,7 +273,7 @@ check("section lines in order: To Craft, Profit, Vendor Profit",
       ev(SECTION + ".toCraft.__point[2] == " + SECTION + ".separator")
       and ev(SECTION + ".profit.__point[2] == " + SECTION + ".toCraft")
       and ev(SECTION + ".vendor.__point[2] == " + SECTION + ".profit"))
-r = ev("VendorProfit.RouteSection.Calculate(VendorProfit.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))")
+r = ev("VendorProfit.RouteSection.Calculate(VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))")
 check("without Mining saved, bronze bars are bought: same cost as Auctionator", r.cost == 1239)
 check("vendor line unchanged by routes", ev(LINE + ":GetText()") == "Vendor Profit: |cffff2020-10s 92c|r")
 
@@ -286,7 +286,7 @@ check("both professions listed", list(ev("VendorProfit.Recipes.ProfessionNames()
 
 run('__stub.OpenProfession(164, "Blacksmithing", { %s })' % CUIRASS)
 run('__stub.SetRecipe(%s)' % CUIRASS)
-r = ev("VendorProfit.RouteSection.Calculate(VendorProfit.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))")
+r = ev("VendorProfit.RouteSection.Calculate(VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))")
 check("route cost: 7 bronze bars at 62.5c = 438c", r.cost == 438)
 check("vendor profit: 147 - 438 = -291", r.vendorProfit == -291)
 check("route To Craft: 438", ev(SECTION + ".toCraft:GetText()") == "To Craft: |cffffffff4s 38c|r")
@@ -307,7 +307,7 @@ run2('__stub.Fire("SKILL_LINES_CHANGED")')
 run2('__stub.OpenProfession(186, "Mining", %s)' % MINING)
 run2('__stub.OpenProfession(164, "Blacksmithing", { %s })' % CUIRASS)
 run2('__stub.SetRecipe(%s)' % CUIRASS)
-CALC = "VendorProfit.RouteSection.Calculate(VendorProfit.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))"
+CALC = "VendorProfit.RouteSection.Calculate(VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))"
 check("with Mining: bronze bars smelted", ev2(CALC).cost == 438)
 run2('__stub.playerProfessions = { { name = "Blacksmithing", skillLine = 164 } }; __stub.Fire("SKILL_LINES_CHANGED")')
 check("Mining dropped: its recipes don't count, so bronze bars are bought (same as never saved)",
@@ -318,6 +318,17 @@ check("Mining dropped: its recipes don't count, so bronze bars are bought (same 
 check("...its saved recipes are kept", ev2("VendorProfitCharDB.professions[186].recipes[2659]") is not None)
 run2('__stub.playerProfessions = { { name = "Blacksmithing", skillLine = 164 }, { name = "Mining", skillLine = 186 } }; __stub.Fire("SKILL_LINES_CHANGED")')
 check("...and count again if it's learned again", ev2(CALC).cost == 438)
+# Saving a profession's recipes redraws the crafting screen: it hears
+# RecipesChanged (Recipes doesn't reach up to redraw it).
+run3, ev3 = route_client()
+run3('__stub.playerProfessions = { { name = "Blacksmithing", skillLine = 164 }, { name = "Mining", skillLine = 186 } }')
+run3('__stub.Fire("SKILL_LINES_CHANGED")')
+run3('__stub.OpenProfession(164, "Blacksmithing", { %s })' % CUIRASS)
+run3('__stub.SetRecipe(%s)' % CUIRASS)
+before = ev3(SECTION + ".toCraft:GetText()")
+run3('__stub.OpenProfession(186, "Mining", %s)' % MINING)
+check("recipes saved: the Cheapest Route shown updates at once", before == "To Craft: |cffffffff12s 39c|r"
+      and ev3(SECTION + ".toCraft:GetText()") == "To Craft: |cffffffff4s 38c|r")
 run2('__stub.playerProfessions = {}; __stub.Fire("PLAYER_ENTERING_WORLD")')
 check("the game not listing professions yet (just after logging in): every saved one counts", ev2(CALC).cost == 438)
 check("no errors from dropped professions", ev2("#__stub.errors") == 0)
@@ -333,7 +344,7 @@ check("tooltip: copper bars nested under bronze bars",
 check("tooltip: copper ore nested under copper bars",
       "            |Ticon2770:0|t Copper Ore x3.5 | buy (auction)  |cffffffff1s 75c|r" in tip)
 check("tooltip: tin bars bought, no saving shown", "        |Ticon3576:0|t Tin Bar x3.5 | buy (auction)  |cffffffff2s 63c|r\n" in tip)
-r_ = ev("VendorProfit.RouteSection.Calculate(VendorProfit.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))")
+r_ = ev("VendorProfit.RouteSection.Calculate(VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))")
 check("crafted steps know their buy price", r_.route.children[1].node.buyCost == 177)
 check("tooltip doesn't repeat the section's numbers", "Crafting cost" not in tip and "Vendor profit" not in tip)
 check("tooltip: Auctionator's cost and the saving",
@@ -349,7 +360,7 @@ check("tooltip hides on leave", not ev("GameTooltip.shown"))
 # --- Prices change: the route follows ---------------------------------------
 run('__stub.auctionPrices[2840] = 40')  # Copper Bar now cheaper to buy than craft
 run('AuctionatorCraftingInfoProfessionsFrame:UpdateTotal()')
-r = ev("VendorProfit.RouteSection.Calculate(VendorProfit.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))")
+r = ev("VendorProfit.RouteSection.Calculate(VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))")
 check("cheaper copper bars bought instead", r.route.children[1].node.children[1].node.source == "auction")
 check("route cost: 7 x (40 + 75) / 2 = 402.5 -> 403", r.cost == 403)
 run('__stub.auctionPrices[2840] = 70')
@@ -370,7 +381,7 @@ run('__stub.items["item:2866"].sellPrice = 147')
 # --- Missing prices ------------------------------------------------------------
 run('__stub.auctionPrices[2771] = nil; __stub.auctionPrices[3576] = nil')  # no tin prices at all
 run('AuctionatorCraftingInfoProfessionsFrame:UpdateTotal()')
-r = ev("VendorProfit.RouteSection.Calculate(VendorProfit.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))")
+r = ev("VendorProfit.RouteSection.Calculate(VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))")
 check("bronze bar has a price, so buying beats a route with a free reagent", r.route.children[1].node.source == "auction")
 check("...and the route is complete", not r.route.missing)
 run('__stub.auctionPrices[2841] = nil')  # and no bronze price either
@@ -460,7 +471,7 @@ run4('''
     })
 ''')
 run4('__stub.SetRecipe({ recipeID = 5000, itemLink = "item:7777", quantityMin = 1, reagents = { { itemID = 10998, quantity = 3 } } })')
-r = ev4("VendorProfit.RouteSection.Calculate(VendorProfit.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))")
+r = ev4("VendorProfit.RouteSection.Calculate(VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))")
 check("loop: lesser essence made from a greater (200 / 3 each)", abs(r.route.cost - 200) < 1e-9)
 check("loop: the greater is bought, not made from lesser again",
       r.route.children[1].node.children[1].node.source == "auction")
@@ -471,7 +482,7 @@ run('''__stub.SetRecipe({
     recipeID = 5001, itemLink = "item:2866", quantityMin = 1,
     reagents = { { itemID = 2840, quantity = 2, options = { 3576 } } },
 })''')
-r = ev("VendorProfit.RouteSection.Calculate(VendorProfit.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))")
+r = ev("VendorProfit.RouteSection.Calculate(VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm))")
 check("slot with options uses the cheapest option (copper bar crafted at 50c)",
       r.route.children[1].node.itemID == COPPER_BAR and r.cost == 100)
 check("no errors in the route section", ev("#__stub.errors") == 0)
@@ -1572,7 +1583,7 @@ check("search shown at the auction house, top right of the section",
 check("search sized like Auctionator's: same template, 22 high, as wide as its text",
       ev(SEARCH + ".__h") == 22 and ev(SEARCH + ".__w") == 6 * 6 + 40)
 check("search clickable over the tooltip area", ev(SEARCH + ":GetFrameLevel()") > ev(SECTION + ".hover:GetFrameLevel()"))
-tree = list(ev("VendorProfit.Route.TreeItems(2866, VendorProfit.Recipes.ReagentsFromSchematic(VendorProfit.Calculate(ProfessionsFrame.CraftingPage.SchematicForm).recipeSchematic))").values())
+tree = list(ev("VendorProfit.Route.TreeItems(2866, VendorProfit.Recipes.ReagentsFromSchematic(VendorProfit.CraftingInfo.Calculate(ProfessionsFrame.CraftingPage.SchematicForm).recipeSchematic))").values())
 check("tree: the item, then reagents before what they're made from, including options the route doesn't use",
       tree == [CUIRASS_ID, BRONZE_BAR, COPPER_BAR, TIN_BAR, COPPER_ORE, TIN_ORE])
 run('__stub.items["item:2866"].bind = 1')  # the cuirass binds on pickup
@@ -4428,10 +4439,10 @@ def public_apis():
     return apis
 
 def module_tables():
-    """{ table: file } for every module table (VendorProfit.X = ...)."""
+    """{ table: file } for every module table (VendorProfit.X = X)."""
     owner = {}
     for name in FILES:
-        for table in re.findall(r"^VendorProfit\.([A-Z]\w+)\s*=", (ADDON / name).read_text(), re.M):
+        for table in re.findall(r"^VendorProfit\.([A-Z]\w*)\s*=\s*\1\s*$", (ADDON / name).read_text(), re.M):
             owner.setdefault(table, name)
     return owner
 
@@ -4474,13 +4485,33 @@ if not unplaced:
     # Every name on the list is one its module defines.
     owner = module_tables()
     sources = {module: "".join((ADDON / f).read_text() for f in FILES if MODULE_OF[f] == module) for module in LAYER}
+    def defines(module, name):
+        return re.search(r"(?:function\s+%s\s*\(|^%s\s*=)" % (re.escape(name), re.escape(name)), sources[module], re.M)
     stale = sorted(name for module, names in apis.items() for name in names
-                   if not name.endswith(".*") and not (name.split(".")[0] in owner
+                   if name.startswith("VendorProfit.") and not (module == "Core" and defines(module, name))
+                   or not name.endswith(".*") and not name.startswith("VendorProfit.") and not (name.split(".")[0] in owner
                    and MODULE_OF[owner[name.split(".")[0]]] == module
                    and re.search(r"(?:function\s+%s\s*\(|^%s\s*=)" % (re.escape(name), re.escape(name)),
                                  sources[module], re.M)))
     check("every name on the public API lists is defined by its module" + (" (%s)" % ", ".join(stale) if stale else ""),
           not stale)
+    # The addon's own table (VendorProfit.X that isn't a module table) is
+    # Core's: only Core puts things there, and another module uses only what
+    # Core's list names, as VendorProfit.X.
+    root = {}
+    for name in FILES:
+        code = re.sub(r"--[^\n]*", "", (ADDON / name).read_text())
+        for field in re.findall(r"^function\s+VendorProfit\.(\w+)\s*\(", code, re.M) + re.findall(r"^VendorProfit\.(\w+)\s*=", code, re.M):
+            if field not in owner:
+                root.setdefault(field, set()).add(name)
+    outside = sorted("%s (%s)" % (field, ", ".join(sorted(files))) for field, files in root.items()
+                     if any(MODULE_OF[f] != "Core" for f in files))
+    check("only Core puts things on the addon's own table" + (" (%s)" % "; ".join(outside) if outside else ""), not outside)
+    unlisted = sorted({"%s>VendorProfit.%s" % (name, field) for name in FILES if MODULE_OF[name] != "Core"
+                       for field in re.findall(r"VendorProfit\.(\w+)", re.sub(r"--[^\n]*", "", (ADDON / name).read_text()))
+                       if field in root and "VendorProfit." + field not in apis["Core"]})
+    check("other modules use only the names Core lists on the addon's own table" + (" (%s)" % "; ".join(unlisted) if unlisted else ""),
+          not unlisted)
 
 # No global table: the addon's own is private (rule 5). Its globals are only
 # what the game needs by name: saved variables, the slash command, frames.

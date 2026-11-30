@@ -110,4 +110,4 @@ function QueueButton.RefreshExact(frame, result)
     button:SetShown(shown)
 end
 
-VendorProfit.AddLine(QueueButton)
+VendorProfit.CraftingInfo.AddLine(QueueButton)

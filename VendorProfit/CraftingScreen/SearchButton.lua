@@ -77,7 +77,7 @@ local function LookUp(result)
         if outcome ~= "done" then
             print(string.format(L.SEARCH_FAILED, FAILED_TEXT[outcome]))
         end
-        VendorProfit.Refresh()
+        VendorProfit.CraftingInfo.Refresh()
     end, "search")
 end
 
@@ -166,4 +166,4 @@ for _, event in ipairs({ "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERA
 end
 events:SetScript("OnEvent", UpdateAll)
 
-VendorProfit.AddLine(SearchButton)
+VendorProfit.CraftingInfo.AddLine(SearchButton)

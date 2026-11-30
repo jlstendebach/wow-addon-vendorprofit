@@ -78,8 +78,9 @@ Production's API. Want to know what sold? The Ledger's API.
 8. **The rules are tested.** A test scans every file for uses of other
    modules and checks each: the layers, the allowed links between features,
    and the target module's public API (listed below; the test reads that
-   list, and checks each name on it exists). It also checks that every event
-   is in the catalogue, and is both sent and heard somewhere.
+   list, and checks each name on it exists), and uses of the addon's own
+   table (`VendorProfit.X`), which only Core fills. It also checks that
+   every event is in the catalogue, and is both sent and heard somewhere.
 
 ## Modules
 
@@ -89,7 +90,7 @@ Production's API. Want to know what sold? The Ledger's API.
 | **Best Crafts** | `BestCrafts/`: BestCrafts, BestPanel, ProfessionCycle | `bestFilters`, `bestMinimums`, `bestMinimumsAny`, `bestSort`, `bestFavorites`, `bestExact`, `bestRows` | `RecipesChanged`, `VendorPricesChanged` |
 | **Ledger** | `Ledger/`: History, HistoryPanel, PurchasePanel | `history`, `historyRange`, `historySalesSort`, `bestSellersSort`, `purchasesSort` | `AuctionSold`, `AuctionBought`, `VendorSold`, `VendorBought`, `BoughtBack`, `Crafted` |
 | **Gold** | `Gold/`: Gold, GoldPanel | `gold`, `goldHidden` (account); `goldRange` | none (watches `PLAYER_MONEY` itself) |
-| **Crafting Screen** | `CraftingScreen/`: VendorLine, RouteSection, QueueButton, SearchButton | none | none |
+| **Crafting Screen** | `CraftingScreen/`: CraftingInfo (attaching to Auctionator's frame, the recipe shown, refreshing the lines), VendorLine, RouteSection, QueueButton, SearchButton | none | `RecipesChanged` |
 | **Crafting** | `Crafting/`: Recipes, Route, TurnIns | `professions` | none; sends `RecipesChanged`, `Crafted` |
 | **Core** | `Core/`: Core, Events, AuctionHouse, MailWatcher, VendorWatcher, VendorPrices, Inventory, Auctions | `vendorPrices`, `auctions` | none; sends the game events below |
 | **UI kit** | `UI/`: Panel, ScrollBox, Columns, MinimapButton, OpenButton | `panel`; `minimap` (account) | none |
@@ -103,7 +104,7 @@ when another module needs it, after checking it belongs in the API (a
 question about the module's data, or an action on it) rather than reaching
 into how the module works. `Table.*` means every field of a table of data.
 
-- **Core**: `AuctionHouse.AddHold`, `AuctionHouse.CanLookUp`, `AuctionHouse.ForgetLastSearch`, `AuctionHouse.IsLookingUp`, `AuctionHouse.LastSearched`, `AuctionHouse.LookUp`, `AuctionHouse.LookUpProgress`, `AuctionHouse.LookingUpFor`, `AuctionHouse.OnChange`, `AuctionHouse.SEARCH_LIMIT`, `AuctionHouse.SearchWait`, `Auctions.Count`, `Auctions.OnChange`, `Auctions.Owned`, `Events.Listen`, `Events.Send`, `Events.Unlisten`, `Inventory.Count`, `Inventory.ForCrafting`, `Inventory.Total`, `VendorPrices.Record`, `VendorPrices.Recorded`, `KNOWN_VENDOR_PRICES.*`, `COINS.*`
+- **Core**: `AuctionHouse.AddHold`, `AuctionHouse.CanLookUp`, `AuctionHouse.ForgetLastSearch`, `AuctionHouse.IsLookingUp`, `AuctionHouse.LastSearched`, `AuctionHouse.LookUp`, `AuctionHouse.LookUpProgress`, `AuctionHouse.LookingUpFor`, `AuctionHouse.OnChange`, `AuctionHouse.SEARCH_LIMIT`, `AuctionHouse.SearchWait`, `Auctions.Count`, `Auctions.OnChange`, `Auctions.Owned`, `Events.Listen`, `Events.Send`, `Events.Unlisten`, `Inventory.Count`, `Inventory.ForCrafting`, `Inventory.Total`, `VendorPrices.Record`, `VendorPrices.Recorded`, `VendorProfit.CastSeconds`, `VendorProfit.COINS`, `VendorProfit.FormatCoins`, `VendorProfit.FormatMoney`, `VendorProfit.FormatROI`, `VendorProfit.GetAfterAHCut`, `VendorProfit.GetBuyPrices`, `VendorProfit.GetOutputAuctionPrice`, `VendorProfit.GetReagentPrice`, `VendorProfit.HairLine`, `VendorProfit.KNOWN_VENDOR_PRICES`, `VendorProfit.L`, `VendorProfit.QueueStep`, `VendorProfit.RedrawWhenLoaded`, `VendorProfit.SetNameTooltipOwner`, `VendorProfit.SetRowTooltipOwner`
 - **UI kit**: `Columns.Count`, `Columns.Date`, `Columns.Heading`, `Columns.Highlight`, `Columns.Layout`, `Columns.Measure`, `Columns.Money`, `Columns.NextSort`, `Columns.Percent`, `Columns.ROW_HEIGHT`, `Columns.ShowSort`, `Columns.Span`, `Columns.Track`, `OpenButton.Cover`, `OpenButton.HasMouse`, `OpenButton.Hide`, `OpenButton.IsOpening`, `OpenButton.Opened`, `OpenButton.Uncover`, `Panel.ActiveTab`, `Panel.AddCommand`, `Panel.AddPage`, `Panel.IsShown`, `Panel.MinHeight`, `Panel.Refresh`, `Panel.Toggle`, `Panel.WIDTH`, `ScrollBox.Create`, `ScrollBox.EXTRA_HEIGHT`, `ScrollBox.EXTRA_WIDTH`, `ScrollBox.Hide`, `ScrollBox.PADDING`, `ScrollBox.Place`
 - **Crafting**: `Recipes.ForItem`, `Recipes.ForProfession`, `Recipes.Get`, `Recipes.LastScan`, `Recipes.OpenProfession`, `Recipes.PlayerProfessions`, `Recipes.ProfessionNames`, `Recipes.Professions`, `Recipes.ReagentsFromSchematic`, `Recipes.Show`, `Recipes.SkillUp`, `Recipes.Station`, `Recipes.Version`, `Recipes.WindowOpen`, `Route.ForRecipe`, `Route.ForResult`, `Route.TreeItems`, `Route.UnitCost`, `TurnIns.Get`, `TurnIns.KEY`, `TurnIns.Recipes`
 - **Production**: `Order.Add`, `Order.AddRecipe`, `Order.Entries`, `Order.OnChange`, `Order.Remove`, `Order.SetCrafts`
@@ -112,11 +113,10 @@ into how the module works. `Table.*` means every field of a table of data.
 - **Gold**: none
 - **Crafting Screen**: none
 
-Core's shared helpers on the addon table itself (`L`, `FormatMoney`,
-`FormatCoins`, `FormatROI`, `GetBuyPrices`, `GetAfterAHCut`,
-`GetOutputAuctionPrice`, `CastSeconds`, `HairLine`, `QueueStep`,
-`RedrawWhenLoaded`, `Refresh`, `AddLine`, `SetNameTooltipOwner`,
-`SetRowTooltipOwner`) are Core's API too.
+`VendorProfit.X` is a name on the addon's own table rather than a module
+table: Core's shared helpers (text, money, prices). Only Core puts names
+there, and the test checks other modules' uses of them against this list
+like any other call.
 
 ## Events
 
@@ -232,6 +232,14 @@ as it lands, and take its calls off the test's allow-list.
     README's file list grouped the same way. Files only moved: the `.toc`
     keeps the load order it had. The test now takes a file's module from
     its folder, and checks the `.toc` loads every file in the folders.
+12. **Done (2026-11-29).** From the second audit: the crafting screen's
+    machinery (attaching to Auctionator's frame, working out the recipe
+    shown, the lines and their refresh) moved out of `Core.lua` into
+    `CraftingScreen/CraftingInfo.lua`. Recipes no longer redraws the
+    crafting screen itself (an upward call through the addon's own table,
+    which the test couldn't see): the crafting screen refreshes on
+    `RecipesChanged`. The test now checks the addon's own table too: only
+    Core puts names on it, and other modules use only those on Core's list.
 
 ## Test in game when the refactor is done
 
@@ -272,6 +280,10 @@ commits finds the one that broke it.
   list at startup). The addon loads with no Lua errors and every tab opens;
   the Gold graph still has its line and dots (its textures stayed in
   `Media/`).
+- **Step 12, the crafting screen:** restart WoW (a new file). The Vendor
+  Profit line, the Cheapest Route section, Queue and Search show and update
+  as before when you pick recipes; opening a profession for the first time
+  (saving its recipes) updates the Cheapest Route at once.
 - **Step 10, test-only helpers:** nothing new in game; the addon loads with
   no Lua errors, and the Gold tab's graph and ranges work (its unused Range
   helper went).

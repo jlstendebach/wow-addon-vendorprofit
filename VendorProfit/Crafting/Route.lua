@@ -143,7 +143,7 @@ function Route.ForRecipe(outputItemID, reagents, getBuyPrices, exact)
     return { cost = total, children = children, missing = missing }
 end
 
--- The cheapest route for one craft of the recipe in a VendorProfit.Calculate
+-- The cheapest route for one craft of the recipe in a CraftingInfo.Calculate
 -- result.
 function Route.ForResult(result)
     return Route.ForRecipe(result.itemID, Recipes.ReagentsFromSchematic(result.recipeSchematic))
