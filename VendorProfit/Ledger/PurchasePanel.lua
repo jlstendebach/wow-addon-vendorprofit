@@ -15,6 +15,8 @@ local L = VendorProfit.L
 
 local PurchasePanel = {}
 VendorProfit.PurchasePanel = PurchasePanel
+-- For the tests only (docs/architecture.md, rule 7): never used by the addon.
+PurchasePanel._test = {}
 
 -- Wider if the columns need it (Columns.lua).
 local WIDTH = 540
@@ -58,7 +60,7 @@ local function Sort()
     return SORT_DEFAULT
 end
 
-function PurchasePanel.Sort()
+function PurchasePanel._test.Sort()
     return Sort()
 end
 
@@ -373,7 +375,7 @@ function PurchasePanel.Refresh()
 end
 
 -- The shown purchases as "date | item | from | each | total | now". For tests.
-function PurchasePanel.Lines()
+function PurchasePanel._test.Lines()
     local lines = {}
     for _, row in ipairs(rows) do
         if row.purchase then
@@ -384,16 +386,17 @@ function PurchasePanel.Lines()
     return lines
 end
 
-function PurchasePanel.Row(index)
+function PurchasePanel._test.Row(index)
     return rows[index]
 end
 
-function PurchasePanel.Frame()
+function PurchasePanel._test.Frame()
     return frame
 end
 
 pageDef = {
     name = "purchases",
+    command = "purchases",
     icon = "Interface\\Icons\\INV_Misc_Note_01",
     label = L.TAB_PURCHASES,
     width = WIDTH,

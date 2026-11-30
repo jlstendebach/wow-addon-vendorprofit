@@ -1,67 +1,23 @@
--- Vendor Profit for Auctionator: adds to Auctionator's crafting info (To Craft
--- / Profit) in the professions window, leaving Auctionator's own lines as
--- they are:
---
---     To Craft: ...                Auctionator
---     Profit: ...                  Auctionator
---     Vendor Profit: ...           sold to a vendor, at Auctionator's To Craft
---                                  cost (VendorLine.lua)
---     ----- Cheapest Route -----   crafting reagents yourself where that's
---     To Craft: ...                cheaper (RouteSection.lua, using
---     Profit: ...                  Recipes.lua and Route.lua)
---     Vendor Profit: ...
---     [Queue]                      QueueButton.lua, for the shopping panel
---
--- This file holds what they share: prices, working out the recipe being
--- shown, and attaching to Auctionator's frame. The addon only reads from
--- Auctionator. It adds its own regions to Auctionator's crafting info frame
--- and post-hooks that frame's UpdateTotal to know when to refresh. It never
--- changes Auctionator's text, settings or data.
+-- Vendor Profit for Auctionator: what every part of the addon shares. The
+-- in-game text (L), prices from Auctionator, money and number formatting,
+-- redrawing lists once item info arrives, and a few drawing helpers.
 
 local ADDON_NAME, ns = ...
 
+-- The addon's table, private to its files (each gets it from ns): no global,
+-- so no other addon or macro can reach into it (docs/architecture.md, rule
+-- 5). The only globals are what the game needs by name: the saved
+-- variables, the slash command and named frames.
 local VendorProfit = {}
 ns.VendorProfit = VendorProfit
-_G.VendorProfit = VendorProfit
 
 VendorProfit.VERSION = C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version")
 
--- The frame Auctionator puts under a recipe's reagents in the professions
--- window. It's created the first time the professions window opens.
-VendorProfit.AUCTIONATOR_FRAME = "AuctionatorCraftingInfoProfessionsFrame"
-
 VendorProfit.L = {
-    VENDOR_PROFIT = "Vendor Profit:",
-    TO_CRAFT = "To Craft:",
-    PROFIT_COLON = "Profit:",
-    NO_SELL_PRICE = "can't be sold to vendors",
     NO_AUCTION_PRICE = "no auction price",
-    MISSING_PRICES = "(missing reagent prices)",
-    ROUTE_TITLE = "Cheapest Route",
-    SOURCE_VENDOR = "buy (vendor)",
-    SOURCE_AUCTION = "buy (auction)",
-    SOURCE_CRAFT = "craft",
-    MAKES = "makes %d",
-    SAVES_STEP = "saves %s",
     SOURCE_NONE = "no price",
-    AUCTIONATOR_COST = "Auctionator's To Craft",
-    SAVES = "Saves",
-    RECIPES_FROM = "Uses your recipes from: %s.",
-    NO_RECIPES = "No recipes saved yet.",
-    OPEN_PROFESSIONS = "Open each profession once to add its recipes.",
-
-    -- Search button
-    SEARCH_TREE = "Search",
-    SEARCH_TREE_HELP = "Looks up live lowest prices for every item in this recipe's crafting tree (the item, its reagents and everything they could be crafted from) in one request. Auctionator saves them, so the Cheapest Route updates.",
-    SEARCH_TREE_SHIFT = "Shift-click to list them in Auctionator's search instead.",
-    SEARCH_BUSY = "Looking up prices...",
-    SEARCH_NOTHING = "Nothing in this recipe's tree can be listed on the auction house.",
-    SEARCH_FAILED = "|cffffd100Vendor Profit:|r %s",
-    SEARCH_NO_ANSWER = "The auction house didn't answer. Try Search again.",
 
     -- Best Crafts
-    BEST_BUTTON = "Vendor Profit",
-    BEST_BUTTON_HELP = "Shows your best crafts from every profession you've opened (the Filter menu picks which), each along its cheapest route, in the Vendor Profit window. Your shopping list is on its other tab.",
     BEST_TITLE = "Best Crafts: %s",
     BEST_TITLE_ALL = "Best Crafts",
     BEST_TAB_VENDOR = "Vendor",
@@ -146,10 +102,7 @@ VendorProfit.L = {
     BEST_LIVE_PRICES = "Live prices from %s.",
     BEST_AUCTIONATOR_PRICES = "Prices from Auctionator's last scan.",
 
-    -- Queue button
-    QUEUE = "Queue",
-    QUEUE_HELP = "Adds %d crafts of this recipe (the number in the Create box) to your shopping order, along the Cheapest Route: reagents are crafted yourself where that's cheaper.",
-    QUEUE_EXACT_HELP = "Adds %d crafts of this recipe (the number in the Create box) to your shopping order as it is: its reagents are bought or taken from what you have, never crafted.",
+    -- Queuing a recipe
     QUEUED = "|cffffd100Vendor Profit:|r queued %d x %s. Shop for it on the Shopping List (/vprofit).",
 
     -- Shopping panel
@@ -263,7 +216,7 @@ VendorProfit.L = {
     HEAD_BAGS = "Already in your bags",
     HEAD_PROFIT = "Profit",
     EMPTY_PROFIT = "What the queued crafts sell for, cost and make. Shows once something's queued.",
-    EMPTY_QUEUED = "Recipes to craft. Queue one with + on Best Crafts, or Queue in a recipe's Cheapest Route section in the professions window.",
+    EMPTY_QUEUED = "Recipes to craft. Queue one with + on Best Crafts.",
     EMPTY_POST_QUEUE = "Items to post at the auction house. What the queue crafts comes here, and so do auctions that come back by mail.",
     EMPTY_TODO = "Steps to buy, craft, hand in and post, in order. Shows once something's queued.",
     EMPTY_BAGS = "What the order uses from your bags. Shows once something's queued.",
@@ -390,126 +343,21 @@ VendorProfit.L = {
 -- prices for items it has seen at a vendor) and on the auction house.
 function VendorProfit.GetBuyPrices(itemID)
     local api = Auctionator.API.v1
-    -- What this character has seen a vendor charge (Merchant.lua: the
+    -- What this character has seen a vendor charge (VendorPrices.lua: the
     -- cheapest, reputation discounts and all); otherwise Auctionator's vendor
     -- price once it has seen a vendor sell the item; until then, the usual
-    -- price (VendorPrices.lua).
-    local recorded = VendorProfitCharDB and VendorProfitCharDB.vendorPrices
-    local vendor = recorded and recorded[itemID] or api.GetVendorPriceByItemID(ADDON_NAME, itemID)
+    -- price (VendorPrices.lua too).
+    local vendor = VendorProfit.VendorPrices.Recorded(itemID) or api.GetVendorPriceByItemID(ADDON_NAME, itemID)
     if vendor == nil and VendorProfit.KNOWN_VENDOR_PRICES then
         vendor = VendorProfit.KNOWN_VENDOR_PRICES[itemID]
     end
     return vendor, api.GetAuctionPriceByItemID(ADDON_NAME, itemID)
 end
 
--- Price of one reagent the way Auctionator prices reagents: the vendor price
--- if there is one, otherwise the auction price.
-function VendorProfit.GetReagentPrice(itemID)
-    local vendor, auction = VendorProfit.GetBuyPrices(itemID)
-    return vendor or auction
-end
-
 -- What a seller keeps of an auction sale: Auctionator's figure, or 95%.
 function VendorProfit.GetAfterAHCut()
     local constants = Auctionator.Constants
     return constants and constants.AfterAHCut or 0.95
-end
-
--- Auctionator's auction price for a crafted item, or nil.
-function VendorProfit.GetOutputAuctionPrice(itemLink)
-    return Auctionator.API.v1.GetAuctionPriceByItemLink(ADDON_NAME, itemLink)
-end
-
--- Walks the required reagents. Returns their total cost, cheapest option per
--- slot, and whether any slot has no price at all (Auctionator counts those as
--- free, which makes a craft look more profitable than it is).
-local function ScanReagents(recipeSchematic)
-    local total, missing = 0, false
-    for _, slot in ipairs(recipeSchematic.reagentSlotSchematics) do
-        if slot.reagentType == Enum.CraftingReagentType.Basic and #slot.reagents > 0 then
-            local cheapest
-            for _, reagent in ipairs(slot.reagents) do
-                local price = reagent.itemID and VendorProfit.GetReagentPrice(reagent.itemID)
-                if price and price > 0 and (cheapest == nil or price < cheapest) then
-                    cheapest = price
-                end
-            end
-            if cheapest then
-                total = total + cheapest * slot.quantityRequired
-            else
-                missing = true
-            end
-        end
-    end
-    return total, missing
-end
-
--- What it costs to craft once. Auctionator's figure when available, so it
--- matches the To Craft line; otherwise the reagent scan's own total.
-local function GetCraftCost(recipeSchematic, transaction, scannedTotal)
-    local calculate = Auctionator.CraftingInfo and Auctionator.CraftingInfo.CalculateCraftCost
-    if calculate then
-        return calculate(recipeSchematic, transaction)
-    end
-    return scannedTotal
-end
-
--- The recipe being shown ----------------------------------------------------
-
--- Works out what the lines need for the recipe a schematic form is showing.
--- Returns a result table, or nil when the recipe makes no item (enchants).
---   status "loading":  item info isn't cached yet; only itemLink is set
---   status "noSell":   the item has no vendor price; profit is nil
---   status "ok":       profit is the vendor profit
--- Every status but "loading" also has itemID, sellPrice, count, cost (the To
--- Craft cost), missingPrices and recipeSchematic.
-function VendorProfit.Calculate(schematicForm)
-    local recipeInfo = schematicForm:GetRecipeInfo()
-    if recipeInfo == nil or recipeInfo.isEnchantingRecipe then
-        return nil
-    end
-
-    local recipeID = recipeInfo.recipeID
-    local recipeSchematic = C_TradeSkillUI.GetRecipeSchematic(recipeID, false, schematicForm:GetCurrentRecipeLevel())
-    local transaction = schematicForm:GetTransaction()
-    if recipeSchematic == nil or transaction == nil then
-        return nil
-    end
-
-    local outputData = C_TradeSkillUI.GetRecipeOutputItemData(
-        recipeID,
-        transaction:CreateCraftingReagentInfoTbl(),
-        transaction:GetAllocationItemGUID()
-    )
-    local itemLink = outputData and outputData.hyperlink
-    if itemLink == nil then
-        return nil
-    end
-
-    local sellPrice = select(11, C_Item.GetItemInfo(itemLink))
-    if sellPrice == nil then
-        return { status = "loading", itemLink = itemLink }
-    end
-
-    local scannedTotal, missing = ScanReagents(recipeSchematic)
-    local cost = GetCraftCost(recipeSchematic, transaction, scannedTotal)
-    -- Same count Auctionator's Profit line uses: the guaranteed minimum.
-    local count = math.max(recipeSchematic.quantityMin or 1, 1)
-
-    local result = {
-        status = sellPrice > 0 and "ok" or "noSell",
-        itemLink = itemLink,
-        itemID = recipeSchematic.outputItemID or C_Item.GetItemInfoInstant(itemLink),
-        sellPrice = sellPrice,
-        count = count,
-        cost = cost,
-        missingPrices = missing,
-        recipeSchematic = recipeSchematic,
-    }
-    if sellPrice > 0 then
-        result.profit = sellPrice * count - cost
-    end
-    return result
 end
 
 -- Item info -------------------------------------------------------------------
@@ -721,109 +569,6 @@ function VendorProfit.SetRowTooltipOwner(owner, columns)
         Place()
     end)
 end
-
--- Lines -----------------------------------------------------------------------
-
--- Each line module has:
---   Create(frame, anchor)  adds its regions to Auctionator's frame under
---                          anchor (the region above it); returns its bottom
---                          region for the next line to anchor to
---   Refresh(frame, result) updates from VendorProfit.Calculate's result, or
---                          hides when result is nil
--- Lines appear in the order they're added.
-local lines = {}
-function VendorProfit.AddLine(line)
-    lines[#lines + 1] = line
-end
-
-local attachedFrame     -- Auctionator's frame, once the lines are added to it
-local pendingItemLink   -- output item whose info is loading, to refresh once
-
-local function Refresh(frame)
-    local result = VendorProfit.Calculate(frame:GetParent())
-
-    if result and result.status == "loading" then
-        -- Hide until the item's info arrives, then refresh once.
-        local itemLink = result.itemLink
-        result = nil
-        if pendingItemLink ~= itemLink then
-            pendingItemLink = itemLink
-            Item:CreateFromItemLink(itemLink):ContinueOnItemLoad(function()
-                if pendingItemLink == itemLink then
-                    pendingItemLink = nil
-                    VendorProfit.Refresh()
-                end
-            end)
-        end
-    end
-
-    for _, line in ipairs(lines) do
-        line.Refresh(frame, result)
-    end
-end
-
--- Refreshes the lines now. Errors are reported but never passed back up into
--- Auctionator's or Blizzard's code that triggered the refresh.
-function VendorProfit.Refresh()
-    local frame = attachedFrame
-    if frame == nil or not frame:IsVisible() then
-        return
-    end
-    xpcall(function() Refresh(frame) end, geterrorhandler())
-end
-
-local function Attach(frame)
-    attachedFrame = frame
-
-    -- Lines sit under Auctionator's text, in the same font, so they read as
-    -- more lines of it. As children of Auctionator's frame they show and hide
-    -- with it.
-    local anchor = frame.Total
-    for _, line in ipairs(lines) do
-        anchor = line.Create(frame, anchor)
-    end
-
-    -- Auctionator calls UpdateTotal whenever the recipe, its reagents or its
-    -- prices change, so refreshing right after it keeps both in step.
-    hooksecurefunc(frame, "UpdateTotal", VendorProfit.Refresh)
-    VendorProfit.Refresh()
-end
-
-function VendorProfit.TryAttach()
-    if attachedFrame then
-        return true
-    end
-    local frame = _G[VendorProfit.AUCTIONATOR_FRAME]
-    if frame == nil or frame.Total == nil or type(frame.UpdateTotal) ~= "function" then
-        return false
-    end
-    Attach(frame)
-    return true
-end
-
-function VendorProfit.IsAttached()
-    return attachedFrame ~= nil
-end
-
--- Auctionator makes its frame on TRADE_SKILL_SHOW. Hooking the function that
--- makes it attaches right after, whichever addon sees the event first. The
--- event is a backup in case Auctionator renames that function. Attaching only
--- happens at these events, after every file of the addon has loaded.
-if Auctionator.CraftingInfo and Auctionator.CraftingInfo.InitializeProfessionsFrame then
-    hooksecurefunc(Auctionator.CraftingInfo, "InitializeProfessionsFrame", VendorProfit.TryAttach)
-end
-
-local events = CreateFrame("Frame")
-events:RegisterEvent("PLAYER_LOGIN")
-events:RegisterEvent("TRADE_SKILL_SHOW")
-events:SetScript("OnEvent", function(self, event)
-    if VendorProfit.TryAttach() then
-        self:UnregisterAllEvents()
-    elseif event == "TRADE_SKILL_SHOW" then
-        -- Auctionator may handle this same event after us.
-        C_Timer.After(0, VendorProfit.TryAttach)
-    end
-end)
 
 -- When the game blocks an action ("Interface action failed because of an
 -- AddOn"), its message doesn't say what was blocked. Say it once per action,

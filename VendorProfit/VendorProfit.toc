@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Vendor Profit for Auctionator
-## Notes: Shows what a craft is worth sold to a vendor, also along the cheapest crafting route, and shops the auction house for it. Unofficial: not made by Auctionator's authors.
+## Notes: Ranks your most profitable crafts, sold at auction or to a vendor, along the cheapest crafting route, then shops, crafts and posts them. Unofficial: not made by Auctionator's authors.
 ## Author: Josh
 ## Version: @project-version@
 ## Dependencies: Auctionator
@@ -8,34 +8,37 @@
 ## SavedVariablesPerCharacter: VendorProfitCharDB
 ## IconTexture: Interface\Icons\INV_Misc_Coin_02
 
-Core.lua
-ScrollBox.lua
-VendorPrices.lua
-VendorLine.lua
-Recipes.lua
-Route.lua
-RouteSection.lua
-Inventory.lua
-Plan.lua
-Order.lua
-QueueButton.lua
-SearchButton.lua
-Shopper.lua
-Poster.lua
-Crafter.lua
-OpenButton.lua
-Banker.lua
-Merchant.lua
-Auctions.lua
-History.lua
-Gold.lua
-Panel.lua
-MinimapButton.lua
-Columns.lua
-TurnIns.lua
-BestCrafts.lua
-ProfessionCycle.lua
-BestPanel.lua
-HistoryPanel.lua
-PurchasePanel.lua
-GoldPanel.lua
+# Load order matters: a file can only use, as it loads, files above it.
+# Each module has its own folder (docs/architecture.md).
+Core\Core.lua
+Core\Events.lua
+Core\AuctionHouse.lua
+Core\MailWatcher.lua
+Core\VendorWatcher.lua
+UI\ScrollBox.lua
+Core\VendorPrices.lua
+Crafting\Recipes.lua
+Crafting\Route.lua
+Core\Inventory.lua
+Production\Plan.lua
+Production\Order.lua
+Production\Shopper.lua
+Production\Poster.lua
+Production\Crafter.lua
+UI\OpenButton.lua
+Production\Banker.lua
+Production\Merchant.lua
+Core\Auctions.lua
+Ledger\History.lua
+Gold\Gold.lua
+UI\Panel.lua
+Production\ProductionPage.lua
+UI\MinimapButton.lua
+UI\Columns.lua
+Crafting\TurnIns.lua
+BestCrafts\BestCrafts.lua
+BestCrafts\ProfessionCycle.lua
+BestCrafts\BestPanel.lua
+Ledger\HistoryPanel.lua
+Ledger\PurchasePanel.lua
+Gold\GoldPanel.lua

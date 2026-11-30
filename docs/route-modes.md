@@ -22,8 +22,8 @@ never acceptable.
   giving up more than a set share of the recipe's profit.
 
 The setting is saved per character, on a Route button on the Shopping List's
-Profit heading that opens a menu like Best Crafts' Filter. Best Crafts, the
-crafting screen's Cheapest Route section and the Shopping List all follow it.
+Profit heading that opens a menu like Best Crafts' Filter. Best Crafts and the
+Shopping List follow it.
 
 ### Worth crafting: a fixed amount saved per craft
 

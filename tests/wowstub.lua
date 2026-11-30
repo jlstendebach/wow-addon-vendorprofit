@@ -383,14 +383,14 @@ SlashCmdList = {}
 stub.money = 1000000
 function GetMoney() return stub.money end
 stub.playerName, stub.realm = "Tester", "Stubrealm"
-function UnitName(unit) if unit == "player" then return stub.playerName end end
+-- On Forever both of these give the character's surname after the name
+-- (stub.surname), not the realm.
+function UnitName(unit) if unit == "player" then return stub.playerName, stub.surname end end
 -- Level 1 unless a test says (turn-ins need 52 or 60), Alliance unless it says.
 function UnitLevel(unit) if unit == "player" then return stub.level or 1 end end
 function UnitFactionGroup(unit) if unit == "player" then return stub.faction or "Alliance" end end
 function GetRealmName() return stub.realm end
--- The other two ways to the realm; nil unless a test says (stub.fullRealm).
-function UnitFullName(unit) if unit == "player" then return stub.playerName, stub.fullRealm end end
-function GetNormalizedRealmName() return stub.fullRealm end
+function UnitFullName(unit) if unit == "player" then return stub.playerName, stub.surname end end
 function GetTime() return stub.now end
 function time() return 1700000000 end
 date = os.date
@@ -668,20 +668,23 @@ function stub.SetRecipe(r)
     end
 end
 
--- Hovers the route line: returns the tooltip's lines as "left | right".
-function stub.HoverRoute()
-    local hover = AuctionatorCraftingInfoProfessionsFrame.VendorProfitRoute.hover
-    hover.__scripts.OnEnter(hover)
-    local out = {}
-    for _, l in ipairs(GameTooltip.lines) do
-        out[#out + 1] = l.right and (l.left .. " | " .. l.right) or l.left
-    end
-    return table.concat(out, "\n")
+-- Queues crafts of the recipe shown (stub.recipe) straight onto the order,
+-- along its cheapest route or exact, as Best Crafts' + does for a recipe.
+-- (The tests queued with the professions window's Queue button until it was
+-- removed; this queues the same way.)
+function stub.Queue(crafts, exact)
+    local r = stub.recipe
+    local itemID = tonumber(r.itemLink:match("item:(%d+)"))
+    local schematic = C_TradeSkillUI.GetRecipeSchematic(r.recipeID, false)
+    VendorProfit.Order.AddRecipe({
+        itemID = itemID, recipeID = r.recipeID,
+        profession = stub.profession and stub.profession.professionName,
+        count = math.max(r.quantityMin or 1, 1),
+        reagents = VendorProfit.Recipes.ReagentsFromSchematic(schematic),
+        sellPrice = select(11, C_Item.GetItemInfo(itemID)),
+        exact = exact,
+    }, crafts)
 end
-
--- Professions window Create box.
-stub.createCount = 1
-ProfessionsFrame.CraftingPage.CreateMultipleInputBox = { GetValue = function() return stub.createCount end }
 
 -- Auction house --------------------------------------------------------------
 -- ah.listings[itemID] = { { unitPrice, quantity, own }, ... } for stackable items;

@@ -45,10 +45,13 @@
 local _, ns = ...
 local VendorProfit = ns.VendorProfit
 local Order = VendorProfit.Order
+local AuctionHouse = VendorProfit.AuctionHouse
 local L = VendorProfit.L
 
 local Shopper = {}
 VendorProfit.Shopper = Shopper
+-- For the tests only (docs/architecture.md, rule 7): never used by the addon.
+Shopper._test = {}
 
 Shopper.SEARCH_TIMEOUT = 10
 -- How long a scan's results are trusted, after the auction house closes too:
@@ -63,12 +66,8 @@ Shopper.QUOTE_TIMEOUT = 10
 Shopper.QUOTE_DROP_WINDOW = 1
 Shopper.PURCHASE_TIMEOUT = 15
 Shopper.THROTTLE_POLL = 0.2
--- The server answers at most this many item searches in this many seconds,
--- from every addon together (the auction house's own, Auctionator's and
--- TradeSkillMaster's count too); past that it drops them without a reply.
--- So searches wait for room rather than wait out a timeout.
-Shopper.SEARCH_LIMIT = 100
-Shopper.SEARCH_WINDOW = 60
+-- Searches wait for room under the server's search limit
+-- (AuctionHouse.SearchWait) rather than wait out a timeout.
 -- A search the game reports dropped (its throttle) is sent again this soon.
 Shopper.RESEND_DELAY = 0.5
 -- Planning passes with live prices before settling.
@@ -98,7 +97,7 @@ local scanTotal = 0     -- items in this scan, for "Scanning 2 of 5"
 local scanDone = 0
 local scanning          -- { itemID, tries, moreRequests }; callbacks for an older scan see it changed
 local failed = {}       -- itemIDs whose scan failed this time, so they aren't retried in a loop
-local batch             -- the scan's first, batch lookup: { prices, checked, time } (see BestCrafts.LookUpItems)
+local batch             -- the scan's first, batch lookup: { prices, checked, time } (see AuctionHouse.LookUp)
 local buyingBefore = {}  -- itemIDs planned from the auction house when this scan started
 local lookup            -- that lookup while it runs
 local purchase          -- { itemID, quantity, budget, quote, auctionID (single auctions) }
@@ -254,7 +253,7 @@ local function ConsumeListings(listing, quantity)
     end
 end
 
-function Shopper.Listing(itemID)
+function Shopper._test.Listing(itemID)
     return listings[itemID]
 end
 
@@ -488,42 +487,15 @@ local function ReadCommodityResults(itemID)
     return rows
 end
 
--- When every item search was sent (by anyone): the server's limit counts
--- them all.
--- And which item was searched last: only its auctions can be bought.
-local searchTimes = {}
-local lastSearched      -- itemID of the latest search (anyone's), nil if unknown
-local function CountSearch()
-    searchTimes[#searchTimes + 1] = GetTime()
-end
+-- Every search while the auction house is open goes in the buy trace:
+-- which one came last before a buy matters. (The search limit and the
+-- latest search are Core's: AuctionHouse.lua.)
 if C_AuctionHouse.SendSearchQuery then
     hooksecurefunc(C_AuctionHouse, "SendSearchQuery", function(itemKey)
-        CountSearch()
-        lastSearched = type(itemKey) == "table" and itemKey.itemID or nil
-        -- Every search while the auction house is open: which one came
-        -- last before a buy matters.
         if status ~= "closed" then
             Trace("SendSearchQuery", itemKey)
         end
     end)
-end
-if C_AuctionHouse.SendSellSearchQuery then
-    hooksecurefunc(C_AuctionHouse, "SendSellSearchQuery", function()
-        CountSearch()
-        lastSearched = nil
-    end)
-end
-
--- Seconds until there's room under the search limit (0 if there is now).
-function Shopper.SearchWait()
-    local now = GetTime()
-    while searchTimes[1] and now - searchTimes[1] >= Shopper.SEARCH_WINDOW do
-        table.remove(searchTimes, 1)
-    end
-    if #searchTimes < Shopper.SEARCH_LIMIT then
-        return 0
-    end
-    return searchTimes[#searchTimes - Shopper.SEARCH_LIMIT + 1] + Shopper.SEARCH_WINDOW - now
 end
 
 local function SendSearch()
@@ -537,7 +509,7 @@ local function SendSearch()
         end)
         return
     end
-    local wait = Shopper.SearchWait()
+    local wait = AuctionHouse.SearchWait()
     if wait > 0 then
         current.waitingForLimit = true
         Changed()
@@ -733,12 +705,15 @@ function Shopper.Scan()
     local current = {}
     lookup = current
     Changed()
-    local BestCrafts = VendorProfit.BestCrafts
-    local started = BestCrafts and BestCrafts.LookUpItems(OrderItems(), function(_, _, live)
+    local started = VendorProfit.AuctionHouse.LookUp(OrderItems(), function(outcome, live)
         if lookup ~= current then
             return
         end
         lookup = nil
+        -- Closed: the scan ends with the auction house (Closed, below).
+        if outcome == "closed" then
+            return
+        end
         if live then
             batch = { prices = live.prices, checked = live.checked, time = GetTime() }
         end
@@ -899,7 +874,7 @@ function Shopper.Buy()
     end
     -- A single auction from an older search would be "not found": search
     -- its item again; the next click buys.
-    if nextPurchase.auctionID and lastSearched ~= nextPurchase.itemID then
+    if nextPurchase.auctionID and AuctionHouse.LastSearched() ~= nextPurchase.itemID then
         SetMessage(string.format(L.AUCTION_SEARCH_AGAIN, ItemName(nextPurchase.itemID)))
         buyAfterScan = true
         Rescan(nextPurchase.itemID)
@@ -908,7 +883,7 @@ function Shopper.Buy()
     if nextPurchase.auctionID then
         local live = LiveAuction(nextPurchase)
         Trace("Buy", nextPurchase.itemID, nextPurchase.auctionID, nextPurchase.budget, "live=" .. tostring(live),
-            "lastSearched=" .. tostring(lastSearched))
+            "lastSearched=" .. tostring(AuctionHouse.LastSearched()))
         if live == nil then
             SetMessage(string.format(L.AUCTION_CHANGED, ItemName(nextPurchase.itemID)))
             Rescan(nextPurchase.itemID)
@@ -1267,7 +1242,7 @@ local function Closed()
     end
     status = "closed"
     buyAfterScan = false
-    lastSearched = nil
+    AuctionHouse.ForgetLastSearch()
     -- The scan's results are kept (see KEEP_SCAN); a new scan replaces them.
     lookup = nil
     purchase, scanning = nil, nil

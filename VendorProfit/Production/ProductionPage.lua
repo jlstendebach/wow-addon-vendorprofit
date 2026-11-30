@@ -1,14 +1,9 @@
--- The Vendor Profit window, with a tab per page down its right side: the
--- Shopping List (here: its title with Scan, then sections for the queued
--- order, its profit, the To do checklist and what's already in your bags,
--- each folding away; buying, crafting and taking from the bank are buttons
--- on To do's steps) and Best Crafts (BestPanel.lua).
---
--- It's a window of its own, not docked to the auction house or any other
--- window, and only opens or closes when you open or close it. It opens
--- centered near the top of the screen until you drag it; from then on it opens where you left
--- it, saved per character, until /vprofit reset centers it again. /vprofit
--- or /vendorprofit toggles it.
+-- The Shopping List page (Production, docs/architecture.md): its title with
+-- Scan, then sections for the order's profit, the queued crafts, the Post
+-- Queue, the To do checklist and what's already in your bags, each folding
+-- away; buying, crafting, taking from the bank and posting are buttons on
+-- To do's steps. The window around it, its tabs and /vprofit are Panel.lua's
+-- (the UI kit); this page registers itself there like every other tab.
 
 local _, ns = ...
 local VendorProfit = ns.VendorProfit
@@ -20,13 +15,15 @@ local Crafter = VendorProfit.Crafter
 local OpenButton = VendorProfit.OpenButton
 local Banker = VendorProfit.Banker
 local Merchant = VendorProfit.Merchant
+local Panel = VendorProfit.Panel
 local L = VendorProfit.L
 
-local Panel = {}
-VendorProfit.Panel = Panel
+local ProductionPage = {}
+VendorProfit.ProductionPage = ProductionPage
+-- For the tests only (docs/architecture.md, rule 7): never used by the addon.
+ProductionPage._test = {}
 
-local WIDTH = 380
-Panel.WIDTH = WIDTH
+local WIDTH = Panel.WIDTH
 local PADDING = 16
 local TOP = -32
 local ROW_HEIGHT = 15
@@ -36,14 +33,13 @@ local HEADING_BUTTON_WIDTH = 120
 -- To do's details are in a scroll box (ScrollBox.lua) up to this many rows
 -- tall, so a big order doesn't run the window off the screen. Folding To do
 -- hides it.
-Panel.TODO_ROWS = 12
+ProductionPage.TODO_ROWS = 12
 -- A step that has just moved into a button's place (the one before it
 -- finished) ignores clicks on it for this long, so a click meant for the
 -- old step doesn't land on the new one.
-Panel.MOVED_GUARD = 0.5
+ProductionPage.MOVED_GUARD = 0.5
 
-local frame              -- the window
-local content            -- the Shopping List page, where the rows below go
+local content            -- this page, where the rows below go
 local rows = {}
 local craftCover        -- { button, profession } when Then craft's button opens a profession
 local usedRows = 0
@@ -99,7 +95,7 @@ local function GetRow(index)
             -- the mouse is on it (see OpenButton.lua), so the click opens
             -- the profession.
             if craftCover and craftCover.button == self and not Order.IsEmpty() then
-                local wait = Panel.MovedWait(craftCover.movedAt)
+                local wait = ProductionPage.MovedWait(craftCover.movedAt)
                 if wait > 0 then
                     C_Timer.After(wait, Panel.Refresh)
                 else
@@ -374,7 +370,7 @@ end
 -- (with the reagent bank, which crafting uses directly), then purchases still
 -- in the mailbox, then the bank, so the bank list is what you need to fetch.
 -- Returns three lists of { itemID, quantity }, sorted by item.
-function Panel.SplitUses(uses)
+function ProductionPage.SplitUses(uses)
     local fromBags, fromMail, fromBank = {}, {}, {}
     local itemIDs = {}
     for itemID in pairs(uses) do
@@ -408,7 +404,7 @@ local function ScanningText()
     local done, total = Shopper.ScanProgress()
     local text = string.format(L.BUTTON_SCANNING, math.min(done + 1, total), total)
     if Shopper.WaitingForLimit() then
-        text = text .. " " .. string.format(L.SCAN_LIMIT_WAIT, Shopper.SEARCH_LIMIT)
+        text = text .. " " .. string.format(L.SCAN_LIMIT_WAIT, VendorProfit.AuctionHouse.SEARCH_LIMIT)
     end
     return text
 end
@@ -652,7 +648,7 @@ local function CraftButton()
 end
 
 -- The button on the "From your bank" heading: takes those items out.
-function Panel.BankButton(fromBank)
+function ProductionPage.BankButton(fromBank)
     local text, enabled, tooltip
     if Banker.IsMoving() then
         text, enabled = L.BANK_TAKING, false
@@ -753,11 +749,11 @@ end
 
 -- Seconds left before a step that moved into its place at movedAt takes
 -- clicks (0 when it can).
-function Panel.MovedWait(movedAt)
+function ProductionPage.MovedWait(movedAt)
     if movedAt == nil then
         return 0
     end
-    return math.max(0, movedAt + Panel.MOVED_GUARD - GetTime())
+    return math.max(0, movedAt + ProductionPage.MOVED_GUARD - GetTime())
 end
 
 -- To do's details: each step's items, in a scroll box under the steps, so a
@@ -766,7 +762,7 @@ end
 local todoScroll, todoList
 local todoRows = {}
 local todoUsed = 0
-local todoAfter          -- the row the box follows, for Panel.Lines
+local todoAfter          -- the row the box follows, for ProductionPage._test.Lines
 local todoPlaced = false
 
 local function TodoRow(index)
@@ -820,7 +816,7 @@ local function AddTodoDetails(groups)
         todoRows[index].left:Hide()
         todoRows[index].right:Hide()
     end
-    local shown = math.min(todoUsed, Panel.TODO_ROWS)
+    local shown = math.min(todoUsed, ProductionPage.TODO_ROWS)
     y = y - 4
     local boxHeight = VendorProfit.ScrollBox.Place(todoScroll, content, PADDING, y, listWidth,
         shown * ROW_HEIGHT, todoUsed * ROW_HEIGHT)
@@ -861,7 +857,7 @@ end
 local function AddToDo(plan)
     local buying = Shopper.Status()
     local hasBuy = #plan.buyOrder > 0 or buying == "quoting" or buying == "confirm" or buying == "buying"
-    local fromBags, fromMail, fromBank = Panel.SplitUses(plan.uses)
+    local fromBags, fromMail, fromBank = ProductionPage.SplitUses(plan.uses)
     local detailsOpen = Section("todo", L.HEAD_TODO)
     local number = 0
     local placed = {}
@@ -872,7 +868,7 @@ local function AddToDo(plan)
         if button and button.onClick then
             local onClick = button.onClick
             button.onClick = function(...)
-                if Panel.MovedWait(stepMovedAt[key]) == 0 then
+                if ProductionPage.MovedWait(stepMovedAt[key]) == 0 then
                     onClick(...)
                 end
             end
@@ -911,7 +907,7 @@ local function AddToDo(plan)
         Uses("mail", L.STEP_MAIL, fromMail)
     end
     if #fromBank > 0 then
-        Uses("bank", L.STEP_BANK, fromBank, Panel.BankButton(fromBank))
+        Uses("bank", L.STEP_BANK, fromBank, ProductionPage.BankButton(fromBank))
     end
 
     shownCraft = nil
@@ -1172,7 +1168,7 @@ local function AddContent()
     end
 end
 
--- Buttons ----------------------------------------------------------------------
+-- Finishing ---------------------------------------------------------------------
 
 -- Messages at the end, the panel's height, and the open-profession cover.
 local function FinishLayout()
@@ -1188,7 +1184,7 @@ local function FinishLayout()
     -- there), or uncover.
     -- A Craft step that just moved under the mouse waits a moment first (see
     -- MOVED_GUARD), then the panel redraws and covers it.
-    local wait = craftCover and Panel.MovedWait(craftCover.movedAt) or 0
+    local wait = craftCover and ProductionPage.MovedWait(craftCover.movedAt) or 0
     if craftCover and not Order.IsEmpty() and OpenButton.HasMouse(craftCover.button) and wait == 0 then
         craftCover.button:SetEnabled(OpenButton.Cover(craftCover.button, craftCover.profession))
     else
@@ -1200,157 +1196,7 @@ local function FinishLayout()
     return -y + PADDING
 end
 
--- Frame ------------------------------------------------------------------------
-
--- Pages, in tab order: { name, icon, label, width (optional), create(page),
--- refresh(page) -> height }. Other files add theirs with Panel.AddPage before the window is
--- first shown.
-local pageDefs = {}
-local pages = {}
-local activeTab = "shopping"
-
-function Panel.AddPage(def)
-    pageDefs[#pageDefs + 1] = def
-end
-
-function Panel.ActiveTab()
-    return activeTab
-end
-
-local TAB_TOP = 36
-local TAB_SPACING = 48
-local TAB_SIZE = 32
-
--- Tall enough for every side tab, so none hang below the window.
-local function MinHeight()
-    return TAB_TOP + (#pageDefs - 1) * TAB_SPACING + TAB_SIZE + 12
-end
-
-function Panel.MinHeight()
-    return MinHeight()
-end
-
-local function CreateSideTab(index, def)
-    local tab = CreateFrame("CheckButton", nil, frame)
-    tab:SetSize(TAB_SIZE, TAB_SIZE)
-    tab:SetPoint("TOPLEFT", frame, "TOPRIGHT", 0, -TAB_TOP - (index - 1) * TAB_SPACING)
-    local border = tab:CreateTexture(nil, "BACKGROUND")
-    border:SetTexture("Interface\\SpellBook\\SpellBook-SkillLineTab")
-    border:SetSize(64, 64)
-    border:SetPoint("TOPLEFT", tab, "TOPLEFT", -3, 11)
-    tab:SetNormalTexture(def.icon)
-    tab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    tab:SetCheckedTexture("Interface\\Buttons\\CheckButtonHilight", "ADD")
-    tab:SetScript("OnClick", function()
-        activeTab = def.name
-        Panel.Refresh()
-    end)
-    tab:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(def.label)
-        GameTooltip:Show()
-    end)
-    tab:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    tab.label = def.label
-    return tab
-end
-
-local Place   -- puts the window where it belongs (below)
-
-local function Create()
-    frame = CreateFrame("Frame", "VendorProfitPanel", UIParent, "ButtonFrameTemplate")
-    -- Escape closes it along with the game's other windows, as they do. The
-    -- game hides it directly, which works in combat (it isn't protected).
-    if UISpecialFrames then
-        table.insert(UISpecialFrames, "VendorProfitPanel")
-    end
-    -- In the same strata as the game's windows (and most addons'), and
-    -- brought to the front when clicked: clicking another window brings that
-    -- one in front of it instead, as windows normally do. (A higher strata
-    -- kept it above everything, bags included, however you clicked.)
-    frame:SetFrameStrata("MEDIUM")
-    frame:SetToplevel(true)
-    ButtonFrameTemplate_HidePortrait(frame)
-    ButtonFrameTemplate_HideButtonBar(frame)
-    if frame.Inset then
-        frame.Inset:Hide()
-    end
-    frame:SetTitle(L.PANEL_TITLE)
-    -- The template's close button closes through HideUIPanel, which the
-    -- game blocks in combat (it does nothing then). The window isn't
-    -- protected, so hiding it directly works in combat too.
-    if frame.CloseButton then
-        frame.CloseButton:SetScript("OnClick", function() Panel.Hide() end)
-    end
-    frame:SetWidth(WIDTH)
-    frame:SetHeight(200)
-    frame:EnableMouse(true)
-    frame:SetMovable(true)
-    frame:SetClampedToScreen(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", function(self)
-        -- The open-profession cover doesn't follow a drag; put it back after.
-        OpenButton.Hide()
-        self:StartMoving()
-    end)
-    frame:SetScript("OnHide", OpenButton.Hide)
-    frame:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        -- Saved by the addon, not the game's own layout cache.
-        self:SetUserPlaced(false)
-        Panel.SavePosition()
-        -- The game leaves a moved window anchored by a point of its choosing
-        -- (often its center), so the window would grow and shrink at both
-        -- edges as pages change height. Held by its top left corner again.
-        Place()
-        Panel.Refresh()
-    end)
-    frame:Hide()
-
-    -- One page per tab, each filling the window; side tabs down the right
-    -- edge, like the professions window's.
-    frame.tabs = {}
-    for index, def in ipairs(pageDefs) do
-        local page = CreateFrame("Frame", nil, frame)
-        page:SetAllPoints(frame)
-        page:Hide()
-        pages[def.name] = page
-        def.create(page)
-        frame.tabs[def.name] = CreateSideTab(index, def)
-    end
-end
-
--- Where you moved the panel to: { left, top } from the screen's bottom left.
-local function SavedPosition()
-    local db = VendorProfitCharDB
-    return db and db.panel
-end
-
-function Panel.SavePosition()
-    VendorProfitCharDB = VendorProfitCharDB or {}
-    VendorProfitCharDB.panel = { left = frame:GetLeft(), top = frame:GetTop() }
-end
-
--- How far below the top of the screen it opens until you move it.
-local DEFAULT_TOP = -120
-
--- Where you left it, or centered across the screen near its top. Held by
--- its top left corner either way: tabs differ in width and height, and
--- anchored by its center the window's edges would jump on every tab
--- switch. Only ever anchored to UIParent: anchored to a protected window
--- (the professions window, say) it would be protected too, and the game
--- would block hiding it in combat.
-function Place()
-    frame:ClearAllPoints()
-    local saved = SavedPosition()
-    if saved and saved.left and saved.top then
-        frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", saved.left, saved.top)
-    else
-        frame:SetPoint("TOPLEFT", UIParent, "TOP", -frame:GetWidth() / 2, DEFAULT_TOP)
-    end
-end
-
-local function RefreshShopping()
+local function Refresh()
     usedRows = 0
     y = TOP
     craftCover = nil
@@ -1364,85 +1210,9 @@ local function RefreshShopping()
     return height
 end
 
-local function Refresh()
-    for _, def in ipairs(pageDefs) do
-        local active = def.name == activeTab
-        pages[def.name]:SetShown(active)
-        frame.tabs[def.name]:SetChecked(active)
-    end
-    -- Off the Shopping List: not over its Craft button. (Best Crafts has its
-    -- own button the cover goes over.)
-    if activeTab ~= "shopping" and craftCover then
-        OpenButton.Uncover(craftCover.button)
-    end
-    for _, def in ipairs(pageDefs) do
-        if def.name == activeTab then
-            -- Refreshed first: a tab can change its width as it lays out
-            -- its columns (Columns.lua).
-            local height = def.refresh(pages[def.name])
-            frame:SetWidth(def.width or WIDTH)
-            frame:SetHeight(math.max(height, MinHeight()))
-        end
-    end
-    -- The cover was placed while laying out; the new height can move a
-    -- centered window.
-    OpenButton.Follow()
-end
-
-function Panel.Refresh()
-    if frame == nil or not frame:IsShown() then
-        return
-    end
-    xpcall(Refresh, geterrorhandler())
-end
-
--- Shows the window, on a tab if one is given.
-function Panel.Show(tab)
-    if tab then
-        activeTab = tab
-    end
-    if frame == nil then
-        Create()
-    end
-    Place()
-    frame:Show()
-    -- Opened: in front of the other windows, as if clicked.
-    frame:Raise()
-    Panel.Refresh()
-end
-
-function Panel.Hide()
-    if frame then
-        frame:Hide()
-    end
-end
-
--- Forgets where you moved it, so it's centered near the top again.
-function Panel.ResetPosition()
-    if VendorProfitCharDB then
-        VendorProfitCharDB.panel = nil
-    end
-    if frame then
-        Place()
-    end
-end
-
-function Panel.IsShown()
-    return frame ~= nil and frame:IsShown()
-end
-
--- Shows the window on a tab, or hides it if it's already showing that tab.
-function Panel.Toggle(tab)
-    if Panel.IsShown() and (tab == nil or tab == activeTab) then
-        Panel.Hide()
-    else
-        Panel.Show(tab)
-    end
-end
-
 -- The rows shown, as "left | right" text, and the buttons. For tests and
 -- debugging.
-function Panel.Lines()
+function ProductionPage._test.Lines()
     local lines = {}
     local function Add(row)
         local text = row.left:IsShown() and row.left:GetText() or ""
@@ -1466,12 +1236,12 @@ function Panel.Lines()
 end
 
 -- To do's scroll box (for tests).
-function Panel.TodoScroll()
+function ProductionPage._test.TodoScroll()
     return todoScroll
 end
 
 -- The first shown row button labeled text.
-function Panel.FindButton(text)
+function ProductionPage._test.FindButton(text)
     for index = 1, usedRows do
         local button = rows[index].button
         if button:IsShown() and button:GetText() == text then
@@ -1483,7 +1253,7 @@ end
 -- The first shown row whose left text contains text (and right text right,
 -- if given): its regions (left, right, button, icons, hit: the text's hover
 -- and click area). For tests and debugging.
-function Panel.FindRow(text, right)
+function ProductionPage._test.FindRow(text, right)
     for index = 1, usedRows do
         local row = rows[index]
         if row.left:IsShown() and (row.left:GetText() or ""):find(text, 1, true)
@@ -1495,7 +1265,7 @@ end
 
 -- The button on the row whose left text is text (or a numbered step called
 -- text), if it has one.
-function Panel.RowButton(text)
+function ProductionPage._test.RowButton(text)
     for index = 1, usedRows do
         local row = rows[index]
         local label = row.left:GetText() or ""
@@ -1510,7 +1280,14 @@ Panel.AddPage({
     icon = "Interface\\Icons\\INV_Misc_Bag_08",
     label = L.TAB_SHOPPING,
     create = function(page) content = page end,
-    refresh = function() return RefreshShopping() end,
+    refresh = function() return Refresh() end,
+    -- Another tab up: not over this page's Craft button. (Best Crafts has
+    -- its own button the cover goes over.)
+    inactive = function()
+        if craftCover then
+            OpenButton.Uncover(craftCover.button)
+        end
+    end,
 })
 
 -- The window only opens and closes when you open or close it: not at the
@@ -1520,7 +1297,7 @@ Panel.AddPage({
 -- up. The other tabs listen for what they show (Best Crafts redrawing for
 -- every bag, cast and plan change made crafting stutter).
 local function RefreshIfShopping()
-    if activeTab == "shopping" then
+    if Panel.ActiveTab() == "shopping" then
         Panel.Refresh()
     end
 end
@@ -1534,9 +1311,9 @@ Merchant.OnChange(RefreshIfShopping)
 -- "Needs Anvil nearby" until something else redrew it. While a Craft step is
 -- shown, the next craft is checked each second and the panel redrawn when it
 -- changed.
-Panel.CRAFT_POLL = 1
-function Panel.PollCraft()
-    if shownCraft == nil or not Panel.IsShown() or activeTab ~= "shopping" or Order.IsEmpty()
+ProductionPage.CRAFT_POLL = 1
+function ProductionPage.PollCraft()
+    if shownCraft == nil or not Panel.IsShown() or Panel.ActiveTab() ~= "shopping" or Order.IsEmpty()
         or Crafter.IsCasting() then
         return
     end
@@ -1548,9 +1325,9 @@ local poller = CreateFrame("Frame")
 local sincePoll = 0
 poller:SetScript("OnUpdate", function(_, elapsed)
     sincePoll = sincePoll + elapsed
-    if sincePoll >= Panel.CRAFT_POLL then
+    if sincePoll >= ProductionPage.CRAFT_POLL then
         sincePoll = 0
-        xpcall(Panel.PollCraft, geterrorhandler())
+        xpcall(ProductionPage.PollCraft, geterrorhandler())
     end
 end)
 
@@ -1571,7 +1348,7 @@ events:SetScript("OnEvent", function(_, event)
             -- Planned again now only if the Shopping List is up; otherwise
             -- when it's next needed (every bag update planned the whole
             -- order, window open or not).
-            if Panel.IsShown() and activeTab == "shopping" then
+            if Panel.IsShown() and Panel.ActiveTab() == "shopping" then
                 Shopper.Recompute()
             else
                 Shopper.Invalidate()
@@ -1583,7 +1360,7 @@ end)
 
 -- /vprofit stations: each queued step's crafting station and whether the
 -- game says you're at it, to check what it reports away from a profession.
-function Panel.PrintStations()
+function ProductionPage.PrintStations()
     local list = Crafter.Stations()
     if #list == 0 then
         print(L.STATIONS_NONE)
@@ -1604,28 +1381,5 @@ function Panel.PrintStations()
     end
 end
 
-SLASH_VENDORPROFIT1 = "/vprofit"
-SLASH_VENDORPROFIT2 = "/vendorprofit"
-SlashCmdList.VENDORPROFIT = function(arg)
-    local command = arg and arg:lower():match("^%s*(%S*)") or ""
-    if command == "reset" then
-        Panel.ResetPosition()
-        Panel.Show()
-    elseif command == "best" then
-        Panel.Toggle("best")
-    elseif command == "history" then
-        Panel.Toggle("history")
-    elseif command == "purchases" then
-        Panel.Toggle("purchases")
-    elseif command == "gold" then
-        Panel.Toggle("gold")
-    elseif command == "minimap" then
-        VendorProfit.MinimapButton.Toggle()
-    elseif command == "prices" then
-        VendorProfit.Merchant.ShowPriceLines()
-    elseif command == "stations" then
-        Panel.PrintStations()
-    else
-        Panel.Toggle()
-    end
-end
+Panel.AddCommand("stations", ProductionPage.PrintStations)
+Panel.AddCommand("prices", Merchant.ShowPriceLines)

@@ -4,11 +4,9 @@
 -- the auction house that this merchant sells for no more.
 --
 -- Opening a merchant records what it charges for each item it sells for
--- gold without limit, per character (VendorProfitCharDB.vendorPrices): the
--- cheapest seen, since a vendor can charge less than the usual price
--- (reputation discounts, which are the character's own). Recorded prices
--- come first everywhere (VendorProfit.GetBuyPrices), so the plan, routes and
--- Best Crafts use what this character actually pays.
+-- gold without limit, with Core's VendorPrices (the cheapest seen, kept per
+-- character), so the plan, routes and Best Crafts use what this character
+-- actually pays.
 --
 -- Vendor purchases land in your bags a moment later, and the plan picks them
 -- up from there; only the gold spent is recorded on the order. Until they
@@ -77,23 +75,16 @@ local function Catalog()
 end
 
 -- Records the open merchant's prices: for one of each item it sells for
--- gold without limit (limited stock can't be counted on), keeping the
--- cheapest seen. Returns whether any changed.
+-- gold without limit (limited stock can't be counted on). Returns whether
+-- any changed (VendorPrices keeps the cheapest seen).
 function Merchant.Record()
-    VendorProfitCharDB = VendorProfitCharDB or {}
-    local recorded = VendorProfitCharDB.vendorPrices or {}
-    VendorProfitCharDB.vendorPrices = recorded
-    local changed = false
+    local prices = {}
     for itemID, item in pairs(Catalog()) do
         if item.numAvailable == -1 then
-            local each = item.price / item.stackCount
-            if recorded[itemID] == nil or each < recorded[itemID] then
-                recorded[itemID] = each
-                changed = true
-            end
+            prices[itemID] = item.price / item.stackCount
         end
     end
-    return changed
+    return VendorProfit.VendorPrices.Record(prices)
 end
 
 local function Bags(itemID)

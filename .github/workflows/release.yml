@@ -73,7 +73,9 @@ jobs:
           grep "^## Version: $VERSION" VendorProfit/VendorProfit.toc
           # Every file the .toc loads has to be in the zip.
           missing=0
+          # The .toc writes paths the game's way (Core\Core.lua).
           while IFS= read -r file; do
+            file="${file//\\//}"
             if [ ! -f "VendorProfit/$file" ]; then
               echo "::error file=VendorProfit/VendorProfit.toc::Loads $file, which isn't there"
               missing=1

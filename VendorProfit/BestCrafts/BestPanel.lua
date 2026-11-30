@@ -13,8 +13,7 @@
 -- others they're as of when their window was last open (Recipes.SkillUp),
 -- which the Filter menu and each row's tooltip say.
 --
--- Opened by the Vendor Profit button in the professions window's title bar,
--- or /vprofit best.
+-- Opened from its tab, or /vprofit best.
 
 local ADDON_NAME, ns = ...
 local VendorProfit = ns.VendorProfit
@@ -28,6 +27,8 @@ local L = VendorProfit.L
 
 local BestPanel = {}
 VendorProfit.BestPanel = BestPanel
+-- For the tests only (docs/architecture.md, rule 7): never used by the addon.
+BestPanel._test = {}
 
 local Panel = VendorProfit.Panel
 local Columns = VendorProfit.Columns
@@ -495,7 +496,7 @@ local function SetSort(key)
     BestPanel.Refresh()
 end
 
-function BestPanel.Sort()
+function BestPanel._test.Sort()
     return Sort()
 end
 
@@ -646,13 +647,12 @@ function BestPanel.ShowSalesTooltip(owner, nameText, itemID, recipe, entry)
     end
     if heat and heat.sold > 0 then
         GameTooltip:AddLine(string.format(L.BEST_SOLD_RECENT,
-            VendorProfit.HistoryPanel.SoldCount(heat.sold, math.floor(heat.sales + 0.5))), 1, 1, 1)
+            VendorProfit.History.SoldCount(heat.sold, math.floor(heat.sales + 0.5))), 1, 1, 1)
     end
-    local HistoryPanel = VendorProfit.HistoryPanel
-    local item = HistoryPanel and HistoryPanel.AllTime(itemID)
+    local item = VendorProfit.History.AllTime(itemID)
     if item and item.n > 0 then
         GameTooltip:AddLine(L.BEST_SALES_TITLE, NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b)
-        HistoryPanel.AddSalesLines(item, true)
+        VendorProfit.History.AddSalesLines(item, true)
     else
         GameTooltip:AddLine(L.BEST_NO_SALES, 1, 1, 1, true)
     end
@@ -902,7 +902,7 @@ function BestPanel.Filters()
     return Filters()
 end
 
-function BestPanel.SetFilter(key, value)
+function BestPanel._test.SetFilter(key, value)
     SetFilter(key, value)
 end
 
@@ -1671,6 +1671,7 @@ Auctions.OnChange(BestPanel.Refresh)
 
 pageDef = {
     name = "best",
+    command = "best",
     icon = "Interface\\Icons\\INV_Misc_Coin_02",
     label = L.TAB_BEST,
     create = Create,
@@ -1687,7 +1688,7 @@ Panel.AddPage(pageDef)
 
 -- The rows shown, as "left | right" text (for tests and debugging), and the
 -- tab and Scan buttons.
-function BestPanel.Lines()
+function BestPanel._test.Lines()
     for index in ipairs(listed.ranked) do
         if rows[index].filled ~= listed.version then
             FillRow(index)
@@ -1706,7 +1707,7 @@ end
 -- A row's regions: left, investment, right (profit), roi, reason, show,
 -- queue.
 -- For tests and debugging.
-function BestPanel.Row(index)
+function BestPanel._test.Row(index)
     return rows[index]
 end
 
@@ -1714,7 +1715,7 @@ function BestPanel.Scroll()
     return frame and frame.scroll
 end
 
-function BestPanel.Frame()
+function BestPanel._test.Frame()
     return frame
 end
 
@@ -1722,11 +1723,13 @@ function BestPanel.IsShown()
     return Panel.IsShown() and Panel.ActiveTab() == "best"
 end
 
-function BestPanel.Tab()
+function BestPanel._test.Tab()
     return tab
 end
 
 BestCrafts.OnChange(BestPanel.Refresh)
+-- Best Crafts lists every saved recipe: redrawn when they change (Recipes.lua).
+VendorProfit.Events.Listen("RecipesChanged", BestPanel.Refresh)
 -- Auctionator's prices changing (its scans, or saving browse results).
 if Auctionator.API.v1.RegisterForDBUpdate then
     Auctionator.API.v1.RegisterForDBUpdate(ADDON_NAME, BestPanel.Refresh)
@@ -1739,7 +1742,14 @@ end
 -- for each made crafting stutter; the recipes saved after a craft redraw
 -- it once (Recipes.lua).
 Order.OnChange(BestPanel.Refresh)
-VendorProfit.Merchant.OnChange(BestPanel.Refresh)
+VendorProfit.Events.Listen("VendorPricesChanged", BestPanel.Refresh)
+-- A merchant opening, changing or closing: Auctionator learns its vendor
+-- prices then.
+local merchantEvents = CreateFrame("Frame")
+for _, event in ipairs({ "MERCHANT_SHOW", "MERCHANT_CLOSED", "MERCHANT_UPDATE" }) do
+    pcall(merchantEvents.RegisterEvent, merchantEvents, event)
+end
+merchantEvents:SetScript("OnEvent", function() BestPanel.Refresh() end)
 -- Sales (7d, hot): the history also changes with every craft (its costs),
 -- which 7d doesn't show, so only a sale added or taken back since the last
 -- redraw redraws.
@@ -1753,60 +1763,3 @@ for _, event in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_CLOSE", "AUCTION_HOUSE
     pcall(events.RegisterEvent, events, event)
 end
 events:SetScript("OnEvent", BestPanel.Refresh)
-
--- The Vendor Profit button in the professions window's title bar, left of
--- TradeSkillMaster's button there (TSM's: 50 from the right edge, about 57
--- wide, 14 high, 4 down), with the same gap and height, so it reads as
--- being about the whole profession rather than the selected recipe. Opens
--- the Best Crafts tab.
-local TITLE_BUTTON_RIGHT = -111
-local TITLE_BUTTON_TOP = -4
-local TITLE_BUTTON_HEIGHT = 15
-
-local titleButton
-
-local function CreateTitleButton()
-    if titleButton or ProfessionsFrame == nil then
-        return
-    end
-    titleButton = CreateFrame("Button", "VendorProfitProfessionsButton", ProfessionsFrame, "UIPanelButtonTemplate")
-    titleButton:SetSize(96, TITLE_BUTTON_HEIGHT)
-    titleButton:SetText(L.BEST_BUTTON)
-    titleButton:SetPoint("TOPRIGHT", ProfessionsFrame, "TOPRIGHT", TITLE_BUTTON_RIGHT, TITLE_BUTTON_TOP)
-    -- The window's border and title art sit hundreds of levels above the
-    -- window itself; stay above them, level with the close button.
-    local level = ProfessionsFrame:GetFrameLevel()
-    local close = ProfessionsFrame.CloseButton
-    if close then
-        level = math.max(level, close:GetFrameLevel())
-    end
-    titleButton:SetFrameLevel(math.max(level, 500) + 2)
-    titleButton:SetScript("OnClick", function() Panel.Toggle("best") end)
-    titleButton:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(L.BEST_BUTTON)
-        GameTooltip:AddLine(L.BEST_BUTTON_HELP, 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    titleButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    titleButton:Show()
-end
-
--- The professions window is load-on-demand: made when its addon loads, or
--- when a profession opens (just after, in case the window is made in the
--- same event).
-local titleEvents = CreateFrame("Frame")
-pcall(titleEvents.RegisterEvent, titleEvents, "ADDON_LOADED")
-pcall(titleEvents.RegisterEvent, titleEvents, "TRADE_SKILL_SHOW")
-titleEvents:SetScript("OnEvent", function(_, event, name)
-    if event == "ADDON_LOADED" and name ~= "Blizzard_Professions" then
-        return
-    end
-    CreateTitleButton()
-    C_Timer.After(0, CreateTitleButton)
-end)
-CreateTitleButton()
-
-function BestPanel.TitleButton()
-    return titleButton
-end

@@ -288,20 +288,6 @@ function Recipes.SkillUp(recipe, openKey)
     return recipe.skillUp, recipe.skillUp ~= nil
 end
 
--- Names of the professions saved for this character, sorted.
-function Recipes.ProfessionNames()
-    local names = {}
-    if db then
-        for key, profession in pairs(db.professions) do
-            if Has(key, profession) then
-                names[#names + 1] = profession.name
-            end
-        end
-    end
-    table.sort(names)
-    return names
-end
-
 -- Whether the open profession window shows this character's own recipes
 -- and has finished loading them.
 local function IsOwnProfessionReady()
@@ -449,11 +435,8 @@ function Recipes.Scan(light)
         return true
     end
     RebuildIndex(unchanged)
-    VendorProfit.Refresh()
-    -- Best Crafts lists every saved recipe (BestPanel.lua loads later).
-    if VendorProfit.BestPanel then
-        VendorProfit.BestPanel.Refresh()
-    end
+    -- Best Crafts lists every saved recipe.
+    VendorProfit.Events.Send("RecipesChanged")
     return true
 end
 
@@ -496,10 +479,7 @@ local function ProfessionsChanged()
     if currentKey == before then
         return
     end
-    VendorProfit.Refresh()
-    if VendorProfit.BestPanel then
-        VendorProfit.BestPanel.Refresh()
-    end
+    VendorProfit.Events.Send("RecipesChanged")
 end
 
 -- full: the window opening (or switching profession), not just its list
@@ -539,5 +519,25 @@ events:SetScript("OnEvent", function(self, event, arg)
         ProfessionsChanged()
     else
         QueueScan(event ~= "TRADE_SKILL_LIST_UPDATE")
+    end
+end)
+
+-- Crafts: a cast of a recipe sends Crafted(recipeID), for whoever keeps
+-- track (the Ledger passes the reagents' costs on; Production counts the
+-- order down and queues what was made to post). A recipe is one saved here
+-- or one the open profession window knows (crafting needs it open, so a
+-- recipe just queued counts before its profession is saved). Only the
+-- player's casts: registered for every unit, it ran for each cast in a
+-- group, a raid or a crowded city.
+local function IsRecipe(spellID)
+    return Recipes.Get(spellID) ~= nil
+        or (C_TradeSkillUI ~= nil and C_TradeSkillUI.GetRecipeInfo ~= nil and C_TradeSkillUI.GetRecipeInfo(spellID) ~= nil)
+end
+
+local casts = CreateFrame("Frame")
+casts:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+casts:SetScript("OnEvent", function(_, _, unit, _, spellID)
+    if unit == "player" and spellID and IsRecipe(spellID) then
+        VendorProfit.Events.Send("Crafted", spellID)
     end
 end)

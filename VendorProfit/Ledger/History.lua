@@ -19,6 +19,8 @@
 --   * at auction: read from the "Auction successful" mail once its money
 --     arrives: the sale price less the auction house's cut (the deposit is
 --     refunded, so it cancels out).
+-- What was bought, sold and bought back comes as events from Core's game
+-- watchers (MailWatcher.lua, VendorWatcher.lua); this file only records it.
 -- Only items with recorded costs are listed; anything sold beyond them (made
 -- before this was installed) is left out rather than given a made-up cost.
 --
@@ -51,6 +53,8 @@ local Inventory = VendorProfit.Inventory
 
 local History = {}
 VendorProfit.History = History
+-- For the tests only (docs/architecture.md, rule 7): never used by the addon.
+History._test = {}
 
 -- The newest sales are kept in full; older ones are added up per item per
 -- day. Purchases are a gut check, so fewer are kept.
@@ -299,7 +303,9 @@ local function Restore(itemID, n)
 end
 
 local function Reconcile()
-    if GetTime() - lastMove < SETTLE then
+    -- Across a loading screen the bags can read empty: everything would go
+    -- missing, and come back at the front, out of order.
+    if GetTime() - lastMove < SETTLE or not Inventory.IsReady() then
         return
     end
     local db = DB()
@@ -332,12 +338,51 @@ local function Reconcile()
 end
 
 -- How many of an item are missing. For tests and debugging.
-function History.Missing(itemID)
+function History._test.Missing(itemID)
     local total = 0
     for _, lot in ipairs(DB().missing[itemID] or {}) do
         total = total + lot.n
     end
     return total
+end
+
+-- The save's own tables, for tests that build a history or look inside one,
+-- so the save's layout is written down here and not across the tests.
+function History._test.Stock(itemID)
+    return DB().stock[itemID]
+end
+
+function History._test.SetStock(itemID, lots)
+    DB().stock[itemID] = lots
+end
+
+function History._test.MissingLots(itemID)
+    return DB().missing[itemID]
+end
+
+-- The sales list itself, oldest first (History._test.Sales is a copy, newest
+-- first).
+function History._test.SalesList()
+    return DB().sales
+end
+
+-- Swaps in a sales list; the per-item totals are rebuilt from it.
+function History._test.SetSales(list)
+    local db = DB()
+    db.sales, db.items = list, nil
+    DB()
+end
+
+function History._test.Daily()
+    return DB().daily
+end
+
+function History._test.PurchaseList()
+    return DB().purchases
+end
+
+function History._test.ClearPurchases()
+    DB().purchases = {}
 end
 
 -- Purchases ---------------------------------------------------------------------
@@ -493,7 +538,7 @@ function History.EachDaily(since, fn)
 end
 
 -- Sales, newest first (a copy; for tests and small lists).
-function History.Sales()
+function History._test.Sales()
     local list = {}
     local sales = DB().sales
     for index = #sales, 1, -1 do
@@ -629,265 +674,68 @@ function History.Clear()
 end
 
 -- How many of an item have recorded costs. For tests and debugging.
-function History.Recorded(itemID)
+function History._test.Recorded(itemID)
     return Recorded(itemID)
 end
 
--- Vendor: the buyback list ----------------------------------------------------------
+-- For other modules: an item's sales (docs/architecture.md, the Ledger's API) ------
 
-local ItemIDFromLink = function(link)
-    return link and tonumber(link:match("item:(%d+)"))
+-- Works out an item's profit, averages and ROIs from its sums (an item's
+-- totals, or a range's added up the same way). Returns item.
+function History.Summarize(item)
+    item.profit = item.sold - item.cost
+    item.average = item.n > 0 and item.profit / item.n or 0
+    item.roi = item.cost > 0 and item.profit / item.cost or nil
+    local units = item.roiUnits or 0
+    item.averageRoi = units > 0 and (item.roiSum or 0) / units or nil
+    return item
 end
 
-local buyback = {}   -- what the buyback list held last time: { key = count }
-local buybackList = {}  -- and in order
-
-local function BuybackEntries()
-    local entries = {}
-    for index = 1, GetNumBuybackItems() do
-        local _, _, price, quantity = GetBuybackItemInfo(index)
-        local itemID = ItemIDFromLink(GetBuybackItemLink(index))
-        if itemID then
-            entries[#entries + 1] = { itemID = itemID, n = quantity or 1, price = price or 0,
-                key = itemID .. ":" .. (quantity or 1) .. ":" .. (price or 0) }
-        end
+-- An item's sales over all time, summed up (History.Summarize) as Best
+-- Sellers shows them, or nil if it hasn't sold.
+function History.AllTime(itemID)
+    local totals = DB().items[itemID]
+    if totals == nil then
+        return nil
     end
-    return entries
-end
-
-local function Counts(entries)
-    local counts = {}
-    for _, entry in ipairs(entries) do
-        counts[entry.key] = (counts[entry.key] or 0) + 1
+    local item = { item = itemID }
+    for key, value in pairs(totals) do
+        item[key] = value
     end
-    return counts
+    return History.Summarize(item)
 end
 
-local function SnapshotBuyback()
-    buybackList = BuybackEntries()
-    buyback = Counts(buybackList)
+-- "3000 sold in 15 sales", or "in 1 sale".
+function History.SoldCount(n, sales)
+    local L = VendorProfit.L
+    return string.format(sales == 1 and L.HISTORY_SOLD_COUNT_ONE or L.HISTORY_SOLD_COUNT, n, sales)
 end
 
--- Vendor: the sell itself ----------------------------------------------------------
-
--- The buyback list holds 12. Once it's full, selling a stack just like the
--- oldest one pushes that one off and adds its twin, and the list reads the
--- same as before: the sale can't be seen there. So a sell (a right-click at
--- the merchant, which is C_Container.UseContainerItem; vendor addons sell
--- the same way) is noted too, and recorded once its stack leaves the bags.
--- A sell the list does show is matched to the note, so it's recorded once
--- whichever comes first. Drag-and-drop sells aren't noted, but the list
--- catches them as before. A note nothing confirms (the merchant wouldn't
--- take it) goes after a few seconds.
-local SELL_TIMEOUT = 5
-local pendingSells = {}  -- { itemID, n, price, time, recorded, listed }
-local sellBase = {}      -- itemID -> { count = in bags before, matched = left since }
-
-local function ExpireSells()
-    local now = GetTime()
-    for index = #pendingSells, 1, -1 do
-        if now - pendingSells[index].time > SELL_TIMEOUT then
-            table.remove(pendingSells, index)
-        end
+-- An item's sales lines for the tooltip being built (from AllTime, or a Best
+-- Sellers row): how many, then with withProfit its profit and ROIs (Best
+-- Sellers has those in its columns), what one cost and sold for on average,
+-- which way they sold, and when it last sold. The Profit History tab and
+-- Best Crafts both show them.
+function History.AddSalesLines(item, withProfit)
+    local L, Money, ROI = VendorProfit.L, VendorProfit.FormatMoney, VendorProfit.FormatROI
+    GameTooltip:AddLine(History.SoldCount(item.n, item.sales), 1, 1, 1)
+    if withProfit then
+        GameTooltip:AddDoubleLine(L.HISTORY_AVERAGE, Money(item.average))
+        GameTooltip:AddDoubleLine(L.BEST_PROFIT, Money(item.profit))
+        GameTooltip:AddDoubleLine(L.HISTORY_AVERAGE_ROI, ROI(item.averageRoi), nil, nil, nil, 1, 1, 1)
+        GameTooltip:AddDoubleLine(L.BEST_ROI, ROI(item.roi), nil, nil, nil, 1, 1, 1)
     end
-    local waiting = {}
-    for _, sell in ipairs(pendingSells) do
-        waiting[sell.itemID] = true
-    end
-    for itemID in pairs(sellBase) do
-        if not waiting[itemID] then
-            sellBase[itemID] = nil
-        end
-    end
+    GameTooltip:AddDoubleLine(L.HISTORY_AVERAGE_COST, Money(item.cost / item.n))
+    GameTooltip:AddDoubleLine(L.HISTORY_AVERAGE_SOLD, Money(item.sold / item.n))
+    GameTooltip:AddDoubleLine(L.HISTORY_TO_VENDORS, tostring(item.vendor), nil, nil, nil, 1, 1, 1)
+    GameTooltip:AddDoubleLine(L.HISTORY_AT_AUCTION, tostring(item.auction), nil, nil, nil, 1, 1, 1)
+    GameTooltip:AddLine(string.format(L.HISTORY_LAST_SOLD, date(L.HISTORY_TIME_FORMAT, item.last)), 1, 1, 1)
 end
 
--- Stacks gone from the bags: the oldest sells of them are confirmed.
-local function CheckSells()
-    ExpireSells()
-    for _, sell in ipairs(pendingSells) do
-        local base = sellBase[sell.itemID]
-        if not sell.gone and base then
-            local gone = base.count - (C_Item.GetItemCount(sell.itemID) or 0) - base.matched
-            if gone >= sell.n then
-                base.matched = base.matched + sell.n
-                sell.gone = true
-                if not sell.recorded then
-                    sell.recorded = true
-                    AddSale(sell.itemID, sell.n, "vendor", sell.price)
-                end
-            end
-        end
-    end
-end
-
-if C_Container and C_Container.UseContainerItem then
-    hooksecurefunc(C_Container, "UseContainerItem", function(bag, slot, onSelf)
-        if onSelf or not (VendorProfit.Merchant and VendorProfit.Merchant.IsOpen()) then
-            return
-        end
-        -- Still in the slot: the sell is a request the server answers.
-        local info = C_Container.GetContainerItemInfo(bag, slot)
-        local itemID = info and info.itemID
-        local sellPrice = itemID and select(11, C_Item.GetItemInfo(itemID))
-        if not sellPrice or sellPrice <= 0 then
-            return  -- the merchant won't buy it
-        end
-        ExpireSells()
-        sellBase[itemID] = sellBase[itemID] or { count = C_Item.GetItemCount(itemID) or 0, matched = 0 }
-        local n = info.stackCount or 1
-        pendingSells[#pendingSells + 1] = { itemID = itemID, n = n, price = sellPrice * n, time = GetTime() }
-    end)
-end
-
--- New entries in the buyback list are things just sold: each the sell
--- noted for it if there is one, recorded once.
-local function CheckBuyback()
-    ExpireSells()
-    local entries = BuybackEntries()
-    local seen = {}
-    for _, entry in ipairs(entries) do
-        seen[entry.key] = (seen[entry.key] or 0) + 1
-        if seen[entry.key] > (buyback[entry.key] or 0) then
-            local noted
-            for _, sell in ipairs(pendingSells) do
-                if not sell.listed and sell.itemID == entry.itemID and sell.n == entry.n then
-                    noted = sell
-                    break
-                end
-            end
-            if noted then
-                noted.listed = true
-            end
-            if not (noted and noted.recorded) then
-                if noted then
-                    noted.recorded = true
-                end
-                AddSale(entry.itemID, entry.n, "vendor", entry.price)
-            end
-        end
-    end
-    buybackList = entries
-    buyback = Counts(entries)
-end
-
--- Buying back: the entry as the list last showed it (it may be gone by
--- the time this runs).
-if BuybackItem then
-    hooksecurefunc("BuybackItem", function(index)
-        local entry = buybackList[index]
-        if entry then
-            History.BoughtBack(entry.itemID, entry.n)
-        end
-    end)
-end
-
--- Vendor purchases, wherever you buy.
-if BuyMerchantItem then
-    hooksecurefunc("BuyMerchantItem", function(index, quantity)
-        local itemID = GetMerchantItemID and GetMerchantItemID(index) or ItemIDFromLink(GetMerchantItemLink(index))
-        local price, stackCount
-        if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
-            local info = C_MerchantFrame.GetItemInfo(index)
-            if info == nil or info.hasExtendedCost then
-                return
-            end
-            price, stackCount = info.price, info.stackCount
-        else
-            local _, _, p, s, _, _, _, extended = GetMerchantItemInfo(index)
-            if extended then
-                return
-            end
-            price, stackCount = p, s
-        end
-        stackCount = math.max(stackCount or 1, 1)
-        local n = quantity or stackCount
-        if itemID and price and price > 0 then
-            History.Bought(itemID, n, price * n / stackCount, "vendor")
-        end
-    end)
-end
-
--- Mail: auction purchases and sales --------------------------------------------------
-
--- Recorded from what actually arrives, not from the request to take a mail.
--- A request can be made twice for one mail and the game pays out once:
--- TradeSkillMaster holds a take back until the buyer's name has loaded,
--- Open All asks again meanwhile, and the name loading refreshes the inbox.
--- (Recording the requests put one Lionheart Helm sale down twice.) So
--- taking a mail only notes what it should bring, and
---   * a sale is recorded when its gold arrives (PLAYER_MONEY: the mail's
---     money, the sale less the cut and the deposit back), matched by amount;
---   * a purchase, or an auction back, when its items land in your bags.
--- A request that brings nothing (the second for the same mail, or one the
--- game refused: bags full) is dropped after PENDING_TIMEOUT. Identical
--- mails (a purchase of several stacks comes as one mail per stack, the same
--- invoice on each) each bring their own, so each is recorded.
-History.PENDING_TIMEOUT = 10
-
-local inbox = {}        -- what each mail held at the last inbox update
-
--- Whether a mail's subject is the game's for an auction that came back:
--- "Auction expired: %s" or "Auction cancelled: %s", matched from the
--- game's own text (so in any language), or the English if it hasn't any.
-local RETURNED_SUBJECTS = {
-    AUCTION_EXPIRED_MAIL_SUBJECT or "Auction expired: %s",
-    AUCTION_REMOVED_MAIL_SUBJECT or "Auction cancelled: %s",
-}
-local function IsReturnedSubject(subject)
-    if type(subject) ~= "string" then
-        return false
-    end
-    for _, text in ipairs(RETURNED_SUBJECTS) do
-        local before, after = text:match("^(.-)%%s(.*)$")
-        if before and #subject > #before + #after and subject:sub(1, #before) == before
-            and subject:sub(#subject - #after + 1) == after then
-            return true
-        end
-    end
-    return false
-end
-
--- A mail's auction details: { invoiceType, itemName, bid, consignment,
--- count, attachments, key }, or nil if it isn't an auction mail. An auction
--- that came back (expired or cancelled) has no invoice: invoiceType
--- "returned". attachments[i] = { itemID, n } for each slot that still holds
--- something: auctions of one item that come back together come in one
--- mail, a stack or an item to each slot (38 Truesilver Transformers as 20
--- and 18), and each slot is taken by itself.
-local function ReadMail(index)
-    local invoiceType, itemName, _, bid, _, _, consignment, _, _, _, count = GetInboxInvoiceInfo(index)
-    local _, _, sender, subject, money, _, daysLeft = GetInboxHeaderInfo(index)
-    if invoiceType ~= "buyer" and invoiceType ~= "seller" then
-        if not IsReturnedSubject(subject) then
-            return nil
-        end
-        invoiceType = "returned"
-    end
-    local attachments = {}
-    for slot = 1, ATTACHMENTS_MAX_RECEIVE or 16 do
-        local _, itemID, _, n = GetInboxItem(index, slot)
-        if itemID then
-            attachments[slot] = { itemID = itemID, n = n or 1 }
-        end
-    end
-    return {
-        invoiceType = invoiceType, itemName = itemName, bid = bid, consignment = consignment,
-        count = count, attachments = attachments, money = money,
-        key = table.concat({ invoiceType, tostring(sender), tostring(subject), tostring(itemName),
-            tostring(bid), tostring(count), tostring(daysLeft) }, "|"),
-    }
-end
-
-local function SnapshotInbox()
-    inbox = {}
-    local shown = GetInboxNumItems()
-    for index = 1, shown or 0 do
-        inbox[index] = ReadMail(index) or false
-    end
-end
+-- What the game watchers (Core: MailWatcher.lua, VendorWatcher.lua) report --------
 
 -- Which tracked item a sale's mail names: in stock, or missing (its gold
--- waiting in the mail is one reason to be).
+-- waiting in the mail is one reason to be). Mail names the item, not its ID.
 local function ItemByName(name)
     local db = DB()
     for _, store in ipairs({ db.stock, db.missing }) do
@@ -899,220 +747,28 @@ local function ItemByName(name)
     end
 end
 
--- What takes are waiting for: sales for their gold ({ itemID, n, sold,
--- money, time }), purchases and auctions back for their items ({ kind,
--- itemID, n, total, time }), oldest first. For items: each item's bag count
--- when the first of its takes was made, and how many have been matched
--- since, so what's arrived is what's more than that.
-local pendingSales, pendingItems = {}, {}
-local itemBase = {}
-local lastMoney
-
-local function Expire(list)
-    local now = GetTime()
-    for index = #list, 1, -1 do
-        if now - list[index].time > History.PENDING_TIMEOUT then
-            table.remove(list, index)
-        end
+local Events = VendorProfit.Events
+Events.Listen("AuctionSold", function(name, n, sold)
+    local itemID = ItemByName(name)
+    if itemID then
+        History.Sold(itemID, n, sold, "auction")
     end
-end
-
-local function InBags(itemID)
-    return C_Item.GetItemCount(itemID) or 0
-end
-
--- Gold came in: the sales it pays for, matched by amount. One sale's gold
--- (the oldest waiting at that amount), or else several in a row, oldest
--- first, whose gold adds up to it. Gold from anything else matches none.
-local function MoneyArrived(gain)
-    Expire(pendingSales)
-    if gain <= 0 or #pendingSales == 0 then
-        return
-    end
-    local matched
-    for index, sale in ipairs(pendingSales) do
-        if sale.money == gain then
-            matched = { index }
-            break
-        end
-    end
-    if matched == nil then
-        local sum = 0
-        for index, sale in ipairs(pendingSales) do
-            sum = sum + sale.money
-            if sum == gain then
-                matched = {}
-                for i = 1, index do
-                    matched[i] = i
-                end
-                break
-            elseif sum > gain then
-                break
-            end
-        end
-    end
-    for i = #(matched or {}), 1, -1 do
-        local sale = table.remove(pendingSales, matched[i])
-        History.Sold(sale.itemID, sale.n, sale.sold, "auction")
-    end
-end
-
-local function CheckMoney()
-    local money = GetMoney()
-    if lastMoney then
-        MoneyArrived(money - lastMoney)
-    end
-    lastMoney = money
-end
-
--- Items landed: the purchases and auctions back they're for, oldest first,
--- each once all of its stack is in.
-local function CheckItems()
-    Expire(pendingItems)
-    local waiting = {}
-    for _, take in ipairs(pendingItems) do
-        waiting[take.itemID] = true
-    end
-    for itemID, base in pairs(itemBase) do
-        if not waiting[itemID] then
-            itemBase[itemID] = nil
-        end
-    end
-    local index = 1
-    while index <= #pendingItems do
-        local take = pendingItems[index]
-        local base = itemBase[take.itemID]
-        local arrived = InBags(take.itemID) - base.count - base.matched
-        if arrived >= take.n then
-            base.matched = base.matched + take.n
-            table.remove(pendingItems, index)
-            if take.kind == "purchase" then
-                History.Bought(take.itemID, take.n, take.total, "auction")
-            else
-                -- Back from the auction house: queued to post again (Poster.lua).
-                VendorProfit.Poster.Returned(take.itemID, take.n)
-            end
-        else
-            index = index + 1
-        end
-    end
-end
-
--- What a take takes: the attachment slot asked for, or every slot (nil,
--- AutoLootMailItem), as { { itemID, n }, ... }.
-local function Taken(mail, slot)
-    if slot then
-        return { mail.attachments[slot] }
-    end
-    local all = {}
-    for index = 1, ATTACHMENTS_MAX_RECEIVE or 16 do
-        all[#all + 1] = mail.attachments[index]
-    end
-    return all
-end
-
--- Reads a mail's invoice as it's asked to be taken, and notes what it
--- should bring: a purchase when its item is taken, a sale when its money
--- is, an auction back when its items are. Read live: taking is a request,
--- so the mail at that position is still the one being taken (as it was at
--- the last inbox update only if what's asked for is already gone from it).
--- slot: the attachment slot taken (TakeInboxItem), nil for all of them.
-local function TakeMail(index, takingItem, takingMoney, slot)
-    local mail = ReadMail(index)
-    local before = inbox[index]
-    if before and (mail == nil or (mail.key == before.key and takingItem and #Taken(mail, slot) == 0)) then
-        mail = before
-    end
-    if mail == nil then
-        return
-    end
-    local now = GetTime()
-    local function ExpectItems(kind, itemID, n, total)
-        if itemBase[itemID] == nil then
-            itemBase[itemID] = { count = InBags(itemID), matched = 0 }
-        end
-        pendingItems[#pendingItems + 1] = { kind = kind, itemID = itemID, n = n, total = total, time = now }
-        -- Checked again once it's had time to land, in case no bag update
-        -- comes for it.
-        C_Timer.After(1, CheckItems)
-    end
-    if mail.invoiceType == "buyer" and takingItem then
-        for _, item in ipairs(Taken(mail, slot)) do
-            if mail.bid then
-                -- The invoice is for the whole purchase (bid for count
-                -- items), but a purchase of more than a stack comes as one
-                -- stack per mail: this one's share is its own stack (n) at
-                -- the price each.
-                local count = math.max(mail.count or item.n, 1)
-                ExpectItems("purchase", item.itemID, item.n, mail.bid * item.n / count)
-            end
-        end
-    elseif mail.invoiceType == "returned" and takingItem then
-        for _, item in ipairs(Taken(mail, slot)) do
-            ExpectItems("returned", item.itemID, item.n)
-        end
-    elseif mail.invoiceType == "seller" and takingMoney then
-        local itemID = ItemByName(mail.itemName)
-        if itemID and mail.bid and (mail.money or 0) > 0 then
-            -- With nothing else waiting, the gold now is where to count
-            -- from (whatever changed it before).
-            Expire(pendingSales)
-            if lastMoney == nil or #pendingSales == 0 then
-                lastMoney = GetMoney()
-            end
-            pendingSales[#pendingSales + 1] = { itemID = itemID, n = mail.count or 1,
-                sold = mail.bid - (mail.consignment or 0), money = mail.money, time = now }
-        end
-    end
-end
-
-if TakeInboxItem then
-    hooksecurefunc("TakeInboxItem", function(index, slot) TakeMail(index, true, false, slot or 1) end)
-end
-if TakeInboxMoney then
-    hooksecurefunc("TakeInboxMoney", function(index) TakeMail(index, false, true) end)
-end
-if AutoLootMailItem then
-    hooksecurefunc("AutoLootMailItem", function(index) TakeMail(index, true, true) end)
-end
+end)
+Events.Listen("AuctionBought", function(itemID, n, total) History.Bought(itemID, n, total, "auction") end)
+Events.Listen("VendorSold", function(itemID, n, sold) History.Sold(itemID, n, sold, "vendor") end)
+Events.Listen("VendorBought", function(itemID, n, total) History.Bought(itemID, n, total, "vendor") end)
+Events.Listen("BoughtBack", History.BoughtBack)
+-- Crafts and turn-ins (Recipes.lua, TurnIns.lua).
+Events.Listen("Crafted", History.Crafted)
+Events.Listen("InventoryReady", function() Reconcile() end)
 
 -- Events ----------------------------------------------------------------------------
 
 local reconcileWaiting, lastBagUpdate = false, 0
 local events = CreateFrame("Frame")
-for _, event in ipairs({ "MERCHANT_SHOW", "MERCHANT_UPDATE", "BAG_UPDATE_DELAYED", "MAIL_SHOW", "MAIL_INBOX_UPDATE",
-    "PLAYER_MONEY" }) do
-    pcall(events.RegisterEvent, events, event)
-end
--- Only the player's casts: registered for every unit, it ran for each cast
--- in a group, a raid or a crowded city.
-events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
-events:SetScript("OnEvent", function(_, event, unit, _, spellID)
-    if event == "UNIT_SPELLCAST_SUCCEEDED" then
-        if unit == "player" and spellID then
-            History.Crafted(spellID)
-        end
-    elseif event == "MERCHANT_SHOW" then
-        SnapshotBuyback()
-    elseif event == "MERCHANT_UPDATE" then
-        CheckBuyback()
-    elseif event == "MAIL_SHOW" or event == "MAIL_INBOX_UPDATE" then
-        if event == "MAIL_SHOW" then
-            lastMoney = GetMoney()
-        end
-        SnapshotInbox()
-    elseif event == "PLAYER_MONEY" then
-        CheckMoney()
-    elseif event == "BAG_UPDATE_DELAYED" then
-        if #pendingItems > 0 then
-            CheckItems()
-        end
-        if VendorProfit.Merchant and VendorProfit.Merchant.IsOpen() then
-            CheckBuyback()
-        end
-        if #pendingSells > 0 then
-            CheckSells()
-        end
+events:RegisterEvent("BAG_UPDATE_DELAYED")
+events:SetScript("OnEvent", function(_, event)
+    if event == "BAG_UPDATE_DELAYED" then
         Reconcile()
         -- Check again once things have settled, SETTLE after the last bag
         -- update: one timer, put off while updates keep coming (bags update

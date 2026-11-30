@@ -23,6 +23,8 @@ local Inventory = VendorProfit.Inventory
 
 local Order = {}
 VendorProfit.Order = Order
+-- For the tests only (docs/architecture.md, rule 7): never used by the addon.
+Order._test = {}
 
 local listeners = {}
 
@@ -96,20 +98,6 @@ function Order.AddRecipe(fields, crafts)
     return entry
 end
 
--- Queues crafts of the recipe in a VendorProfit.Calculate result: along the
--- cheapest route, or with exact as it is (reagents bought, never crafted).
-function Order.Add(result, crafts, profession, exact)
-    return Order.AddRecipe({
-        itemID = result.itemID,
-        recipeID = result.recipeSchematic.recipeID,
-        profession = profession,
-        count = result.count,
-        reagents = VendorProfit.Recipes.ReagentsFromSchematic(result.recipeSchematic),
-        sellPrice = result.sellPrice,
-        exact = exact,
-    }, crafts)
-end
-
 -- Changes how many times an entry is crafted; at least once (Remove takes
 -- it off the order).
 function Order.SetCrafts(index, crafts)
@@ -144,6 +132,13 @@ function Order.Clear()
     Changed()
 end
 
+-- Forgets the order's purchases but keeps what's queued.
+function Order._test.ForgetPurchases()
+    local order = DB()
+    order.inMail, order.lastSeen, order.spent = {}, {}, 0
+    Changed()
+end
+
 -- Notes how many of an item you have just before buying it, so its arrival
 -- can be told apart from what was already there.
 function Order.BeforePurchase(itemID)
@@ -156,6 +151,11 @@ end
 -- Counts purchases in the mail as arrived when that many more of the item
 -- show up in bags or bank. Returns true if anything changed.
 local function Reconcile()
+    -- Across a loading screen the bags can read empty, and filling up again
+    -- would look like the purchases arriving.
+    if not Inventory.IsReady() then
+        return false
+    end
     local order = DB()
     local changed = false
     for itemID, pending in pairs(order.inMail) do
@@ -284,17 +284,31 @@ end
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("BAG_UPDATE_DELAYED")
--- Only the player's casts (see History.lua).
-events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 pcall(events.RegisterEvent, events, "MAIL_INBOX_UPDATE")
-events:SetScript("OnEvent", function(_, event, unit, _, spellID)
+events:SetScript("OnEvent", function(_, event)
     if event == "MAIL_INBOX_UPDATE" then
         Order.CheckInbox()
     elseif event == "BAG_UPDATE_DELAYED" then
         if Reconcile() then
             Changed()
         end
-    elseif unit == "player" and spellID then
-        Order.Crafted(spellID)
+    end
+end)
+
+VendorProfit.Events.Listen("InventoryReady", function()
+    if Reconcile() then
+        Changed()
+    end
+end)
+
+-- Crafts and turn-ins (Recipes.lua, TurnIns.lua). A turn-in that wasn't
+-- queued swaps the items handed in that were waiting to be posted for what
+-- came back.
+VendorProfit.Events.Listen("Crafted", function(recipeID)
+    if not Order.Crafted(recipeID) and recipeID < 0 then
+        local turnIn = VendorProfit.TurnIns.Get(recipeID)
+        if turnIn and turnIn.turnIn then
+            VendorProfit.Poster.Swap(turnIn.turnIn.give, turnIn.item, turnIn.turnIn.count)
+        end
     end
 end)

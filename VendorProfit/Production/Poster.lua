@@ -36,6 +36,8 @@ local L = VendorProfit.L
 
 local Poster = {}
 VendorProfit.Poster = Poster
+-- For the tests only (docs/architecture.md, rule 7): never used by the addon.
+Poster._test = {}
 
 Poster.SEARCH_TIMEOUT = 3
 Poster.SEARCH_RETRIES = 3
@@ -86,6 +88,10 @@ function Poster.Status()
     return status
 end
 
+-- While posting, nothing else asks the auction house for your auctions: a
+-- multisell creates its auctions one at a time (Auctions.lua waits).
+VendorProfit.AuctionHouse.AddHold(function() return status == "posting" end)
+
 function Poster.Current()
     return current
 end
@@ -130,6 +136,16 @@ local function Find(itemID)
     end
 end
 
+-- The queue as saved, whatever's in the bags (Poster.Items is what can post).
+function Poster._test.Queue()
+    return Queue()
+end
+
+function Poster._test.SetQueue(list)
+    Queue()
+    VendorProfitCharDB.postQueue = list
+end
+
 -- Queues count more of an item to post (at the end if it's new).
 -- When each item was last queued (GetTime()): what's queued lands in your
 -- bags a moment later (a craft, a mail), so Trim leaves it alone till then.
@@ -154,10 +170,12 @@ function Poster.Crafted(itemID, made)
     Poster.Add(itemID, made or 1)
 end
 
--- An auction that came back by mail, expired or cancelled: n of the item.
+-- An auction that came back by mail, expired or cancelled: n of the item
+-- (from the mail watcher's AuctionReturned, once they're in your bags).
 function Poster.Returned(itemID, n)
     Poster.Add(itemID, n or 1)
 end
+VendorProfit.Events.Listen("AuctionReturned", Poster.Returned)
 
 -- Durations --------------------------------------------------------------------
 
@@ -356,8 +374,8 @@ local function Search()
         return
     end
     -- The game drops searches while it's busy, and the server limits them
-    -- (shared with buying: VendorProfit.Shopper).
-    local wait = VendorProfit.Shopper.SearchWait()
+    -- (shared with buying: Core's AuctionHouse.lua).
+    local wait = VendorProfit.AuctionHouse.SearchWait()
     if not C_AuctionHouse.IsThrottledMessageSystemReady() or wait > 0 then
         C_Timer.After(math.max(wait, Poster.THROTTLE_POLL), function()
             if current == item then Search() end
@@ -637,14 +655,16 @@ local AUCTIONEER = Enum.PlayerInteractionType and Enum.PlayerInteractionType.Auc
 -- the Post Queue. Checked once things settle, SETTLE after the last bag
 -- update, and not for an item just queued (still on its way to your bags),
 -- nor the one being posted (Posted takes those off). Not in the first
--- moments after logging in, while the bags may still be loading.
+-- moments after logging in, while the bags may still be loading, nor across
+-- a loading screen, when the game can report them empty (Inventory.IsReady):
+-- a battleground emptied the whole queue.
 Poster.SETTLE = 5
 Poster.LOGIN_GRACE = 10
 local enteredWorld = math.huge
 local lastBagUpdate, trimWaiting = 0, false
 
 function Poster.Trim()
-    if GetTime() < enteredWorld + Poster.LOGIN_GRACE then
+    if GetTime() < enteredWorld + Poster.LOGIN_GRACE or not VendorProfit.Inventory.IsReady() then
         return
     end
     local queue, changed = Queue(), false
@@ -710,6 +730,10 @@ local handlers = {
     end,
     UI_ERROR_MESSAGE = OnErrorMessage,
 }
+
+-- Back from a loading screen: what was skipped while the bags couldn't be
+-- believed.
+VendorProfit.Events.Listen("InventoryReady", Poster.Trim)
 
 local events = CreateFrame("Frame")
 for event in pairs(handlers) do
