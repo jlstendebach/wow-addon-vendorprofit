@@ -1313,6 +1313,37 @@ check("empty order: no craft button", ev(CRAFT) is None)
 check("no errors from crafting", ev("#__stub.errors") == 0)
 
 
+# --- Picking which craft goes first --------------------------------------------------
+# Click a craft in To do's box to craft it next, unless another step makes
+# something it needs.
+run, ev = shop_client()
+run('__stub.auctionPrices[3576] = 90; __stub.bags[2770] = 40; __stub.bags[2771] = 40; __stub.Queue(10)')
+run('__stub.OpenProfession(186, "Mining", %s); VendorProfit.Panel.Refresh()' % MINING)
+TR = 'VendorProfit.ProductionPage._test.TodoRow("%s")'
+next_item = lambda: ev("VendorProfit.Crafter.Next().step.itemID")
+check("tin bars smelted too: copper bars come first, as planned",
+      [c.itemID for c in ev("VendorProfit.Shopper.Summary().plan.crafts").values()][:2] == [COPPER_BAR, TIN_BAR]
+      and next_item() == COPPER_BAR)
+check("a craft nothing else feeds can be picked; hovered, it says so",
+      ev((TR % "Tin Bar") + ".hit.onClick ~= nil") and ev((TR % "Tin Bar") + ".hit.tooltip") == "Click: craft this next.")
+check("one that needs another step's craft can't: hovered, it says what comes first",
+      ev((TR % "Bronze Bar") + ".hit.onClick == nil")
+      and ev((TR % "Bronze Bar") + ".hit.tooltip") == "Craft Copper Bar, Tin Bar first.")
+run('local hit = %s.hit; hit:GetScript("OnEnter")(hit)' % (TR % "Bronze Bar"))
+check("...and isn't lit under the mouse", not ev((TR % "Bronze Bar") + ".highlight:IsShown()"))
+run('local hit = %s.hit; hit:GetScript("OnLeave")(hit); hit = %s.hit; hit:GetScript("OnEnter")(hit)' % (TR % "Bronze Bar", TR % "Tin Bar"))
+check("a pickable one is lit", ev((TR % "Tin Bar") + ".highlight:IsShown()"))
+run('%s.hit.onClick()' % (TR % "Tin Bar"))
+check("picked: the Craft button crafts it next, marked as the next craft",
+      next_item() == TIN_BAR and ev("VendorProfit.Crafter.Next().crafts") > 0
+      and has_line(ev, "\u00bb", "Tin Bar") and ev((TR % "Tin Bar") + ".hit.tooltip").startswith("Crafting this next"))
+run('%s.hit.onClick()' % (TR % "Tin Bar"))
+check("picked again: back to the plan's order", next_item() == COPPER_BAR)
+run('%s.hit.onClick(); __stub.bags[3576] = 100; __stub.Fire("BAG_UPDATE_DELAYED"); VendorProfit.Panel.Refresh()' % (TR % "Tin Bar"))
+check("once it's no longer needed (done), the pick is forgotten",
+      ev("VendorProfit.Crafter.Chosen()") is None and next_item() == COPPER_BAR)
+check("no errors picking crafts", ev("#__stub.errors") == 0)
+
 # --- Crafting stations ---------------------------------------------------------------
 # Which step the Craft button offers, by materials in hand and crafting stations.
 run, ev = shop_client()

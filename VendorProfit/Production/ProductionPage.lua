@@ -775,13 +775,38 @@ local function TodoRow(index)
         row.right = todoList:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         row.right:SetJustifyH("RIGHT")
         row.right:SetWordWrap(false)
+        -- A craft's row: hovered, it says whether it can be crafted first;
+        -- clicked, it's picked (lit like the game's lists only when it can).
+        -- (Columns loads after this file: looked up when a row is made.)
+        row.highlight = VendorProfit.Columns.Highlight(todoList)
+        row.hit = CreateFrame("Frame", nil, todoList)
+        row.hit:EnableMouse(true)
+        row.hit:SetScript("OnEnter", function(self)
+            row.highlight:SetShown(self.onClick ~= nil)
+            if self.tooltip then
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(self.tooltip, 1, 1, 1, 1, true)
+                GameTooltip:Show()
+            end
+        end)
+        row.hit:SetScript("OnLeave", function()
+            row.highlight:Hide()
+            GameTooltip:Hide()
+        end)
+        row.hit:SetScript("OnMouseUp", function(self, mouseButton)
+            if self.onClick and mouseButton == "LeftButton" and self:IsMouseOver() then
+                self.onClick()
+            end
+        end)
+        row.hit:Hide()
         todoRows[index] = row
     end
     return row
 end
 
--- groups: { { title, rows = { { left, right }, ... } }, ... }: a gold title
--- for each step, then its items.
+-- groups: { { title, rows = { { left, right, onClick, tooltip }, ... } },
+-- ... }: a gold title for each step, then its items (onClick and tooltip
+-- for a row that can be clicked or explains itself).
 local function AddTodoDetails(groups)
     if todoScroll == nil then
         todoScroll = VendorProfit.ScrollBox.Create(content)
@@ -791,7 +816,7 @@ local function AddTodoDetails(groups)
     local listWidth = WIDTH - 2 * PADDING - VendorProfit.ScrollBox.EXTRA_WIDTH
     todoList:SetWidth(listWidth)
     todoUsed = 0
-    local function Line(left, right, isTitle)
+    local function Line(left, right, isTitle, onClick, tooltip)
         todoUsed = todoUsed + 1
         local row = TodoRow(todoUsed)
         local top = -(todoUsed - 1) * ROW_HEIGHT
@@ -805,16 +830,30 @@ local function AddTodoDetails(groups)
         row.right:SetText(right or "")
         row.right:SetShown(right ~= nil)
         FitLeft(row, listWidth * 0.6, listWidth, right ~= nil)
+        row.highlight:Hide()
+        row.hit.onClick, row.hit.tooltip = onClick, tooltip
+        if onClick or tooltip then
+            row.hit:ClearAllPoints()
+            row.hit:SetPoint("TOPLEFT", todoList, "TOPLEFT", 0, top + 1)
+            row.hit:SetSize(listWidth, ROW_HEIGHT)
+            row.highlight:ClearAllPoints()
+            row.highlight:SetAllPoints(row.hit)
+            row.hit:Show()
+        else
+            row.hit:Hide()
+        end
     end
     for _, group in ipairs(groups) do
         Line(group.title, nil, true)
         for _, item in ipairs(group.rows) do
-            Line(item[1], item[2])
+            Line(item[1], item[2], false, item.onClick, item.tooltip)
         end
     end
     for index = todoUsed + 1, #todoRows do
         todoRows[index].left:Hide()
         todoRows[index].right:Hide()
+        todoRows[index].hit:Hide()
+        todoRows[index].highlight:Hide()
     end
     local shown = math.min(todoUsed, ProductionPage.TODO_ROWS)
     y = y - 4
@@ -931,6 +970,7 @@ local function AddToDo(plan)
         craftButton, nextStep, openProfession = CraftButton()
         craftRow = Step("craft", CraftTitle(plan.crafts), Count(#plan.crafts, L.TODO_RECIPE, L.TODO_RECIPES), craftButton)
         local items = {}
+        local chosenStep = Crafter.Chosen(plan.crafts)
         for _, step in ipairs(plan.crafts) do
             -- Where, and how long it takes (how many crafts is on the
             -- Craft button's tooltip).
@@ -945,7 +985,25 @@ local function AddToDo(plan)
                 -- scrolling.
                 AddRow("row", label, Gray(detail))
             end
-            items[#items + 1] = { label, Gray(detail) }
+            -- Click to craft it first, unless another step makes something
+            -- it needs.
+            local row = { label, Gray(detail) }
+            local needs = Crafter.Prerequisites(step, plan.crafts)
+            if #needs > 0 then
+                local names = {}
+                for _, other in ipairs(needs) do
+                    names[#names + 1] = ItemName(other.itemID)
+                end
+                row.tooltip = string.format(L.CRAFT_FIRST_BLOCKED, table.concat(names, ", "))
+            else
+                row.tooltip = step == chosenStep and L.CRAFT_FIRST_CHOSEN or L.CRAFT_FIRST_HELP
+                row.onClick = function()
+                    Crafter.Choose(step)
+                    GameTooltip:Hide()
+                    Panel.Refresh()
+                end
+            end
+            items[#items + 1] = row
         end
         groups[#groups + 1] = { title = L.STEP_CRAFT, rows = items }
     end
@@ -1254,6 +1312,17 @@ end
 -- To do's scroll box (for tests).
 function ProductionPage._test.TodoScroll()
     return todoScroll
+end
+
+-- The first shown row in To do's box whose left text contains text: its
+-- regions (left, right, hit: its hover and click area).
+function ProductionPage._test.TodoRow(text)
+    for index = 1, todoUsed do
+        local row = todoRows[index]
+        if (row.left:GetText() or ""):find(text, 1, true) then
+            return row
+        end
+    end
 end
 
 -- The first shown row button labeled text.

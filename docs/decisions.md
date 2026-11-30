@@ -683,6 +683,13 @@ opens.
 
 ## Crafting
 
+- **Picking which craft goes first** (2026-11-30), Josh's: click a craft in
+  To do's box and Craft is about that step alone until it's done or clicked
+  again. Only a step no other step in the plan feeds (it needs none of what
+  they make) can be picked, so the order never sends you to craft something
+  whose reagents aren't made yet. Not saved: the plan changes as you craft
+  and buy, so an old pick would mostly be stale after a logout.
+
 - **Nothing in the professions window** (2026-11-29), Josh's choice: he no
   longer used what the addon added there (the Vendor Profit line and the
   Cheapest Route section under Auctionator's lines, their Queue buttons,

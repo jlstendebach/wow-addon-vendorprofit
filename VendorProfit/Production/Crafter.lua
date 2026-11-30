@@ -16,6 +16,10 @@
 -- cooking fire beside you it offers Cooking, not the Blacksmithing step that
 -- happens to come first. Nothing you can make: the first step's profession.
 --
+-- A step picked on the Shopping List comes first instead (Crafter.Choose),
+-- as long as no other step crafts something it needs: until it's done, or
+-- picked again, the Craft button is about that step alone.
+--
 -- Crafting more than one at a time only works if the button was pressed
 -- (mouse down) in an earlier frame than the click, a quirk of the game that
 -- TradeSkillMaster works around the same way. Otherwise it crafts one.
@@ -30,6 +34,7 @@ local Crafter = {}
 VendorProfit.Crafter = Crafter
 
 local prepared -- { recipeID, time } from the button's mouse down
+local chosen   -- the recipeID of the step picked to craft first, or nil
 
 local function OpenProfession()
     if not (ProfessionsFrame and ProfessionsFrame:IsShown()) then
@@ -74,6 +79,50 @@ function Crafter.CanCraft(step)
     return crafts
 end
 
+-- The steps in the plan that craft something step needs: they come first,
+-- so step can't be picked ahead of them. In the plan's order.
+function Crafter.Prerequisites(step, crafts)
+    local needs = {}
+    for _, slot in ipairs(step.reagents or {}) do
+        for _, itemID in ipairs(slot.items) do
+            needs[itemID] = true
+        end
+    end
+    local list = {}
+    for _, other in ipairs(crafts or Shopper.Summary().plan.crafts) do
+        if other ~= step and needs[other.itemID] then
+            list[#list + 1] = other
+        end
+    end
+    return list
+end
+
+-- The step picked to craft first, if it's still in the plan and can still
+-- go first; otherwise the pick is forgotten.
+function Crafter.Chosen(crafts)
+    if chosen == nil then
+        return nil
+    end
+    crafts = crafts or Shopper.Summary().plan.crafts
+    for _, step in ipairs(crafts) do
+        if step.recipeID == chosen and #Crafter.Prerequisites(step, crafts) == 0 then
+            return step
+        end
+    end
+    chosen = nil
+    return nil
+end
+
+-- Picks a step to craft first, or, picked again, goes back to the plan's
+-- order. A step with prerequisites can't be picked.
+function Crafter.Choose(step)
+    if chosen == step.recipeID then
+        chosen = nil
+    elseif #Crafter.Prerequisites(step) == 0 then
+        chosen = step.recipeID
+    end
+end
+
 -- The next craft:
 --   { step, crafts }           ready: craft step.recipeID this many times
 --   { step, open = name }      open this profession to craft it
@@ -83,9 +132,15 @@ end
 --   { step, loading = name }   its profession's window is open but still loading
 -- When nothing can be crafted, it's about the first step in the list.
 --   nil                        nothing to craft
+-- A step picked to craft first is the only one considered.
 function Crafter.Next()
     local plan = Shopper.Summary().plan
-    local first = plan.crafts[1]
+    local crafts = plan.crafts
+    local picked = Crafter.Chosen(crafts)
+    if picked then
+        crafts = { picked }
+    end
+    local first = crafts[1]
     if first == nil then
         return nil
     end
@@ -93,7 +148,7 @@ function Crafter.Next()
     if open == nil then
         -- The window is showing a profession the order needs, still loading.
         local loading = ShowingProfession()
-        for _, step in ipairs(plan.crafts) do
+        for _, step in ipairs(crafts) do
             if loading and step.profession == loading then
                 return { step = step, loading = loading }
             end
@@ -104,7 +159,7 @@ function Crafter.Next()
     -- station or needing none; elsewhere, the game can't say; elsewhere,
     -- known to be away from its station.
     local awayHere, ready, unknown, away
-    for _, step in ipairs(plan.crafts) do
+    for _, step in ipairs(crafts) do
         local available = Crafter.CanCraft(step)
         if available > 0 then
             local station, at = Recipes.Station(step.recipeID)
