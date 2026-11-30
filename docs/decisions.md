@@ -461,6 +461,16 @@ time" route mode).
   leaving alone an item just queued (still landing) and the one being
   posted, and not in the first moments after login. Banked items come off
   too; the Post step only posts from your bags.
+- **...but not across a loading screen** (2026-11-29): Josh's queue was
+  empty after a battleground. Unconfirmed in game, but the likely cause: a
+  trim waiting on the bag updates of leaving the world ran while the bags
+  read empty (the game reports 0 gold then too), and an item at 0 comes off
+  the queue for good. Now nothing believes bag counts from leaving the
+  world until 10 seconds after entering it again (Inventory.IsReady), and
+  what was skipped runs then (InventoryReady). The same gate covers Profit
+  History (stock would all go missing and come back out of order) and the
+  order's purchases in the mail (bags filling up again looked like them
+  arriving).
 - **Posting for as long as you last did** (2026-11-26), Josh's: he posts
   one item for 8 hours by hand and wants it reposted the same way. The
   mail an auction comes back in doesn't say how long it was up, so every

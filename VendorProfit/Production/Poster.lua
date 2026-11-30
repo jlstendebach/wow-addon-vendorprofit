@@ -655,14 +655,16 @@ local AUCTIONEER = Enum.PlayerInteractionType and Enum.PlayerInteractionType.Auc
 -- the Post Queue. Checked once things settle, SETTLE after the last bag
 -- update, and not for an item just queued (still on its way to your bags),
 -- nor the one being posted (Posted takes those off). Not in the first
--- moments after logging in, while the bags may still be loading.
+-- moments after logging in, while the bags may still be loading, nor across
+-- a loading screen, when the game can report them empty (Inventory.IsReady):
+-- a battleground emptied the whole queue.
 Poster.SETTLE = 5
 Poster.LOGIN_GRACE = 10
 local enteredWorld = math.huge
 local lastBagUpdate, trimWaiting = 0, false
 
 function Poster.Trim()
-    if GetTime() < enteredWorld + Poster.LOGIN_GRACE then
+    if GetTime() < enteredWorld + Poster.LOGIN_GRACE or not VendorProfit.Inventory.IsReady() then
         return
     end
     local queue, changed = Queue(), false
@@ -728,6 +730,10 @@ local handlers = {
     end,
     UI_ERROR_MESSAGE = OnErrorMessage,
 }
+
+-- Back from a loading screen: what was skipped while the bags couldn't be
+-- believed.
+VendorProfit.Events.Listen("InventoryReady", Poster.Trim)
 
 local events = CreateFrame("Frame")
 for event in pairs(handlers) do

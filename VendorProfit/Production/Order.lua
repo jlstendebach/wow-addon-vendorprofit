@@ -165,6 +165,11 @@ end
 -- Counts purchases in the mail as arrived when that many more of the item
 -- show up in bags or bank. Returns true if anything changed.
 local function Reconcile()
+    -- Across a loading screen the bags can read empty, and filling up again
+    -- would look like the purchases arriving.
+    if not Inventory.IsReady() then
+        return false
+    end
     local order = DB()
     local changed = false
     for itemID, pending in pairs(order.inMail) do
@@ -301,6 +306,12 @@ events:SetScript("OnEvent", function(_, event)
         if Reconcile() then
             Changed()
         end
+    end
+end)
+
+VendorProfit.Events.Listen("InventoryReady", function()
+    if Reconcile() then
+        Changed()
     end
 end)
 

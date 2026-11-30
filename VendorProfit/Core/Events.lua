@@ -26,6 +26,7 @@ Events.KNOWN = {
     Crafted = true,
     RecipesChanged = true,
     VendorPricesChanged = true,
+    InventoryReady = true,
 }
 
 local listeners = {}   -- name -> { fn, ... } in the order they listened

@@ -303,7 +303,9 @@ local function Restore(itemID, n)
 end
 
 local function Reconcile()
-    if GetTime() - lastMove < SETTLE then
+    -- Across a loading screen the bags can read empty: everything would go
+    -- missing, and come back at the front, out of order.
+    if GetTime() - lastMove < SETTLE or not Inventory.IsReady() then
         return
     end
     local db = DB()
@@ -758,6 +760,7 @@ Events.Listen("VendorBought", function(itemID, n, total) History.Bought(itemID, 
 Events.Listen("BoughtBack", History.BoughtBack)
 -- Crafts and turn-ins (Recipes.lua, TurnIns.lua).
 Events.Listen("Crafted", History.Crafted)
+Events.Listen("InventoryReady", function() Reconcile() end)
 
 -- Events ----------------------------------------------------------------------------
 

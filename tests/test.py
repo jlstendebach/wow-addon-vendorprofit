@@ -3953,6 +3953,21 @@ check("...and once it lands, it stays", (50043, 3) in queue())
 run('__stub.bags[50040] = 300; __stub.Fire("BAG_UPDATE_DELAYED"); __stub.Advance(6)')
 check("more in your bags than queued (bought as a reagent): the queue doesn't grow", queue()[0] == (50040, 120))
 check("no errors following the bags", ev("#__stub.errors") == 0)
+# A loading screen (into a battleground): the bags read empty for a while,
+# and a queue trimmed then lost everything for good.
+run('VendorProfit.Poster._test.SetQueue({ { itemID = 50040, count = 120 } }); VendorProfit.History.Bought(50040, 120, 12000, "vendor")')
+run('__stub.Advance(6)')
+run('__stub.Fire("PLAYER_LEAVING_WORLD"); __stub.bags[50040] = 0; __stub.Fire("BAG_UPDATE_DELAYED"); __stub.Advance(30)')
+check("loading screen, bags read empty: the Post Queue kept", queue() == [(50040, 120)]
+      and ev("VendorProfit.History._test.Missing(50040)") == 0)
+run('__stub.Fire("PLAYER_ENTERING_WORLD"); __stub.Advance(3)')
+check("...still kept just after, while the bags come back", queue() == [(50040, 120)])
+run('__stub.bags[50040] = 120; __stub.Fire("BAG_UPDATE_DELAYED"); __stub.Advance(12)')
+check("...and once they're back, still all there, nothing gone missing from Profit History", queue() == [(50040, 120)]
+      and ev("VendorProfit.History._test.Missing(50040)") == 0 and ev("VendorProfit.Inventory.IsReady()"))
+run('__stub.Fire("PLAYER_LEAVING_WORLD"); __stub.Fire("PLAYER_ENTERING_WORLD"); __stub.bags[50040] = 0; __stub.Advance(11)')
+check("gone for real across a loading screen (mailed, then zoned): off once the bags can be believed", queue() == [])
+check("no errors across loading screens", ev("#__stub.errors") == 0)
 
 # --- Turn-ins: Thorium Shells for Thorium Headed Arrows ----------------------------
 # 200 shells handed in for 200 arrows, priced on Best Crafts like a recipe under
@@ -4572,7 +4587,7 @@ check("a vendor price recorded: the cheapest kept, VendorPricesChanged sent only
 check("...and it comes first", ev("(VendorProfit.GetBuyPrices(2320))") == 9)
 known = set(re.findall(r"^    (\w+) = true,", (ADDON / "Core" / "Events.lua").read_text(), re.M))
 documented = set(re.findall(r"^\| `(\w+)` \|", (ADDON.parent / "docs" / "architecture.md").read_text(), re.M))
-check("the events the bus knows are the ones the architecture document lists", known == documented and len(known) == 9)
+check("the events the bus knows are the ones the architecture document lists", known == documented and len(known) == 10)
 code = "".join(re.sub(r"--[^\n]*", "", (ADDON / name).read_text()) for name in FILES)
 silent = sorted(e for e in known if not re.search(r'Send\("%s"' % e, code))
 unheard = sorted(e for e in known if not re.search(r'Listen\("%s"' % e, code))
