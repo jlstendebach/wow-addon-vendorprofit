@@ -683,6 +683,13 @@ opens.
 
 ## Crafting
 
+- **Picking which craft goes first** (2026-11-30), Josh's: click a craft in
+  To do's box and Craft is about that step alone until it's done or clicked
+  again. Only a step no other step in the plan feeds (it needs none of what
+  they make) can be picked, so the order never sends you to craft something
+  whose reagents aren't made yet. Not saved: the plan changes as you craft
+  and buy, so an old pick would mostly be stale after a logout.
+
 - **Nothing in the professions window** (2026-11-29), Josh's choice: he no
   longer used what the addon added there (the Vendor Profit line and the
   Cheapest Route section under Auctionator's lines, their Queue buttons,
@@ -770,6 +777,19 @@ opens.
   nothing, or as slot 1's stack again, which never arrived in full: 18
   Transformers, 2 Scopes and 17 Workbenches weren't queued to post. Now
   the slot being taken is read (every slot for AutoLootMailItem).
+- **Items that land are shared out, not matched whole** (2026-11-30): 38
+  Transformers came back by mail (the game's own Open All; Josh no longer
+  uses TradeSkillMaster) and 36 were queued. A take was matched only once
+  all of its stack was in, so any take noted for items that wouldn't come
+  (a request made twice, or one for a slot already taken) took the next
+  mail's first items as its own, and that mail's take never saw its whole
+  stack and was dropped. Which take it was is unconfirmed (the game's Open
+  All code isn't here to read); the tests reproduce it with a doubled take. Now
+  arriving items go to the waiting takes oldest first, as many as each
+  lacks, and a take is reported when it's complete or, short, when it's
+  dropped after 10s with what it got. Every item that arrives is counted
+  once; at worst, a doubled purchase take puts one stack down at the other
+  mail's price.
 - **Vendor sells are hooked as well as read from the buyback list.** The
   list holds 12, and once it's full of one stack, selling another like it
   pushes off its twin: the list reads the same, and 13+ identical stacks in

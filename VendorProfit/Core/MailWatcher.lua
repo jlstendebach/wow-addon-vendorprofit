@@ -17,10 +17,9 @@ local MailWatcher = {}
 VendorProfit.MailWatcher = MailWatcher
 
 -- Recorded from what actually arrives, not from the request to take a mail.
--- A request can be made twice for one mail and the game pays out once:
--- TradeSkillMaster holds a take back until the buyer's name has loaded,
--- Open All asks again meanwhile, and the name loading refreshes the inbox.
--- (Recording the requests put one Lionheart Helm sale down twice.) So
+-- A request can be made twice for one mail and the game pays out once
+-- (seen with TradeSkillMaster's mail and the game's Open All together:
+-- recording the requests put one Lionheart Helm sale down twice). So
 -- taking a mail only notes what it should bring, and
 --   * a sale is recorded when its gold arrives (PLAYER_MONEY: the mail's
 --     money, the sale less the cut and the deposit back), matched by amount;
@@ -29,9 +28,62 @@ VendorProfit.MailWatcher = MailWatcher
 -- game refused: bags full) is dropped after PENDING_TIMEOUT. Identical
 -- mails (a purchase of several stacks comes as one mail per stack, the same
 -- invoice on each) each bring their own, so each is recorded.
+--
+-- Items that land go to the takes waiting for them oldest first, as many as
+-- each still lacks, so every item that arrives is counted once, whatever
+-- the takes expected. A take that waits for nothing of its own (a request
+-- made twice, or one noted for a slot already emptied) would otherwise
+-- take the next mail's first items as its own, leaving that mail's take
+-- short. Each take is reported when it has all it asked for, or, short,
+-- when it's dropped, with what it got. (Matched only whole, a short take
+-- waited for items that never came: 2 of 38 Truesilver Transformers back
+-- by mail, taken with the game's own Open All, weren't queued to post.)
 MailWatcher.PENDING_TIMEOUT = 10
 
 local inbox = {}        -- what each mail held at the last inbox update
+
+-- Temporary, to find why items back from expired auctions still sometimes
+-- aren't queued to post (2 Field Repair Bots, 2026-11-30): what the mail
+-- watcher sees and does while the mailbox is open and for a while after,
+-- and what the Post Queue does with it (MailWatcher.Trace), in
+-- VendorProfitCharDB.mailTrace (the last TRACE_MAX lines), read from the
+-- saved file after a /reload. Not shown in game.
+MailWatcher.TRACE_MAX = 400
+MailWatcher.TRACE_WINDOW = 60
+local mailOpen, mailClosedAt = false, -math.huge
+
+function MailWatcher.Trace(...)
+    if not mailOpen and GetTime() - mailClosedAt > MailWatcher.TRACE_WINDOW then
+        return
+    end
+    local parts = { string.format("%.2f", GetTime()) }
+    for index = 1, select("#", ...) do
+        parts[#parts + 1] = tostring((select(index, ...)))
+    end
+    VendorProfitCharDB = VendorProfitCharDB or {}
+    local trace = VendorProfitCharDB.mailTrace
+    if type(trace) ~= "table" then
+        trace = {}
+        VendorProfitCharDB.mailTrace = trace
+    end
+    trace[#trace + 1] = table.concat(parts, " ")
+    while #trace > MailWatcher.TRACE_MAX do
+        table.remove(trace, 1)
+    end
+end
+local Trace = MailWatcher.Trace
+
+-- A mail's attachments as text, for the trace: "18232x1,18232x1".
+local function Items(attachments)
+    local parts = {}
+    for slot = 1, ATTACHMENTS_MAX_RECEIVE or 16 do
+        local a = attachments and attachments[slot]
+        if a then
+            parts[#parts + 1] = slot .. ":" .. tostring(a.itemID) .. "x" .. tostring(a.n)
+        end
+    end
+    return "[" .. table.concat(parts, ",") .. "]"
+end
 
 -- Whether a mail's subject is the game's for an auction that came back:
 -- "Auction expired: %s" or "Auction cancelled: %s", matched from the
@@ -95,7 +147,7 @@ end
 
 -- What takes are waiting for: sales for their gold ({ name, n, sold,
 -- money, time }), purchases and auctions back for their items ({ kind,
--- itemID, n, total, time }), oldest first. For items: each item's bag count
+-- itemID, n, total, time, got: how many have come }), oldest first. For items: each item's bag count
 -- when the first of its takes was made, and how many have been matched
 -- since, so what's arrived is what's more than that.
 local pendingSales, pendingItems = {}, {}
@@ -108,6 +160,20 @@ local function Expire(list)
         if now - list[index].time > MailWatcher.PENDING_TIMEOUT then
             table.remove(list, index)
         end
+    end
+end
+
+-- What a take got, as its event: a purchase's cost is its share of the
+-- invoice for the items that came.
+local function Report(take)
+    Trace("report", take.kind, take.itemID, "n=" .. take.n, "got=" .. take.got)
+    if take.got <= 0 then
+        return
+    end
+    if take.kind == "purchase" then
+        Events.Send("AuctionBought", take.itemID, take.got, take.total * take.got / take.n)
+    else
+        Events.Send("AuctionReturned", take.itemID, take.got)
     end
 end
 
@@ -160,9 +226,17 @@ local function CheckMoney()
 end
 
 -- Items landed: the purchases and auctions back they're for, oldest first,
--- each once all of its stack is in.
+-- each as many as it still lacks; a take is reported once it has all it
+-- asked for, or when it's dropped with only some.
 local function CheckItems()
-    Expire(pendingItems)
+    local now = GetTime()
+    for index = #pendingItems, 1, -1 do
+        local take = pendingItems[index]
+        if now - take.time > MailWatcher.PENDING_TIMEOUT then
+            table.remove(pendingItems, index)
+            Report(take)
+        end
+    end
     local waiting = {}
     for _, take in ipairs(pendingItems) do
         waiting[take.itemID] = true
@@ -177,14 +251,16 @@ local function CheckItems()
         local take = pendingItems[index]
         local base = itemBase[take.itemID]
         local arrived = InBags(take.itemID) - base.count - base.matched
-        if arrived >= take.n then
-            base.matched = base.matched + take.n
+        Trace("check", take.kind, take.itemID, "bags=" .. InBags(take.itemID), "base=" .. base.count,
+            "matched=" .. base.matched, "n=" .. take.n, "got=" .. take.got)
+        if arrived > 0 then
+            local use = math.min(arrived, take.n - take.got)
+            base.matched = base.matched + use
+            take.got = take.got + use
+        end
+        if take.got >= take.n then
             table.remove(pendingItems, index)
-            if take.kind == "purchase" then
-                Events.Send("AuctionBought", take.itemID, take.n, take.total)
-            else
-                Events.Send("AuctionReturned", take.itemID, take.n)
-            end
+            Report(take)
         else
             index = index + 1
         end
@@ -213,6 +289,9 @@ end
 local function TakeMail(index, takingItem, takingMoney, slot)
     local mail = ReadMail(index)
     local before = inbox[index]
+    Trace("take", index, tostring(slot), "item=" .. tostring(takingItem), "money=" .. tostring(takingMoney),
+        "live=" .. (mail and (mail.invoiceType .. Items(mail.attachments)) or "nil"),
+        "snap=" .. (before and (before.invoiceType .. Items(before.attachments)) or tostring(before)))
     if before and (mail == nil or (mail.key == before.key and takingItem and #Taken(mail, slot) == 0)) then
         mail = before
     end
@@ -224,10 +303,13 @@ local function TakeMail(index, takingItem, takingMoney, slot)
         if itemBase[itemID] == nil then
             itemBase[itemID] = { count = InBags(itemID), matched = 0 }
         end
-        pendingItems[#pendingItems + 1] = { kind = kind, itemID = itemID, n = n, total = total, time = now }
+        pendingItems[#pendingItems + 1] = { kind = kind, itemID = itemID, n = n, total = total, time = now, got = 0 }
+        Trace("expect", kind, itemID, "n=" .. n, "bags=" .. InBags(itemID), "base=" .. itemBase[itemID].count)
         -- Checked again once it's had time to land, in case no bag update
-        -- comes for it.
+        -- comes for it, and once it's due to be dropped (reported then, if
+        -- it got some).
         C_Timer.After(1, CheckItems)
+        C_Timer.After(MailWatcher.PENDING_TIMEOUT + 0.5, CheckItems)
     end
     if mail.invoiceType == "buyer" and takingItem then
         for _, item in ipairs(Taken(mail, slot)) do
@@ -269,15 +351,37 @@ if AutoLootMailItem then
 end
 
 local events = CreateFrame("Frame")
-for _, event in ipairs({ "MAIL_SHOW", "MAIL_INBOX_UPDATE", "PLAYER_MONEY", "BAG_UPDATE_DELAYED" }) do
+for _, event in ipairs({ "MAIL_SHOW", "MAIL_INBOX_UPDATE", "PLAYER_MONEY", "BAG_UPDATE_DELAYED",
+        "MAIL_CLOSED", "MAIL_SUCCESS", "MAIL_FAILED", "UI_ERROR_MESSAGE" }) do
     pcall(events.RegisterEvent, events, event)
 end
-events:SetScript("OnEvent", function(_, event)
+events:SetScript("OnEvent", function(_, event, ...)
+    if event == "MAIL_CLOSED" then
+        if mailOpen then
+            mailOpen, mailClosedAt = false, GetTime()
+            Trace("closed")
+        end
+        return
+    elseif event == "MAIL_SUCCESS" or event == "MAIL_FAILED" or event == "UI_ERROR_MESSAGE" then
+        Trace(event, ...)
+        return
+    end
     if event == "MAIL_SHOW" or event == "MAIL_INBOX_UPDATE" then
         if event == "MAIL_SHOW" then
             lastMoney = GetMoney()
+            mailOpen = true
+            Trace("open")
         end
         SnapshotInbox()
+        if event == "MAIL_INBOX_UPDATE" then
+            local parts = {}
+            for index, mail in ipairs(inbox) do
+                if mail then
+                    parts[#parts + 1] = index .. "=" .. mail.invoiceType .. Items(mail.attachments)
+                end
+            end
+            Trace("inbox", #inbox, table.concat(parts, " "))
+        end
     elseif event == "PLAYER_MONEY" then
         CheckMoney()
     elseif event == "BAG_UPDATE_DELAYED" then

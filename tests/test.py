@@ -411,8 +411,13 @@ check("layout: profit, the queues, then the To do steps in order, then what's in
 run('__stub.castTimes = { [2657] = 3000, [2659] = 3000, [2670] = 5000 }; VendorProfit.Panel.Refresh()')
 check("Craft says how long: 24 + 29 smelts at 3s and 10 cuirasses at 5s, 209s, about 3 min",
       "3. Craft (3 min) | |cff8080803 recipes|r" in headings(ev))
+check("...and each craft how long it takes: seconds under a minute, else minutes",
+      has_line(ev, "Copper Bar x24", "Mining, 1 min") and has_line(ev, "Bronze Bar x58", "Mining, 1 min")
+      and has_line(ev, "Rough Bronze Cuirass x10", "Blacksmithing, 50 sec"))
 run('__stub.castTimes = { [2670] = 1500 }; VendorProfit.Panel.Refresh()')
 check("...never less than a minute, only counting the casts it knows (10 x 1.5s)", "3. Craft (1 min) | |cff8080803 recipes|r" in headings(ev))
+check("...a craft with no cast time known: just its profession", has_line(ev, "Copper Bar x24", "|cff808080Mining|r")
+      and not has_line(ev, "Copper Bar x24", "sec") and has_line(ev, "Rough Bronze Cuirass x10", "Blacksmithing, 15 sec"))
 run('__stub.castTimes = {}; VendorProfit.Panel.Refresh()')
 check("To do: the steps with their counts and buttons stay at the top; their items scroll in a box below",
       ev("VendorProfit.ProductionPage._test.TodoScroll():IsShown()") and ev(BUY) is not None and ev(CRAFT) is not None
@@ -442,8 +447,9 @@ check("profit rows: sell prices (auction after the AH cut), expenses (spent so f
     "Items you have | |cffff2020-10s|r", "Items to buy | |cffff2020-33s 75c|r",
     "|cff808080Spent on this order so far|r | |cff808080" + ev("VendorProfit.FormatCoins(0)") + "|r",
     "Vendor profit | |cffffffff16s 25c|r", "Auction profit | |cffffffff79s 75c|r"])
-check("panel lists the crafts", has_line(ev, "Copper Bar x24", "Mining, 24 crafts")
-      and has_line(ev, "Bronze Bar x58", "Mining, 29 crafts") and has_line(ev, "Rough Bronze Cuirass x10", "Blacksmithing, 10 crafts"))
+check("panel lists the crafts, each with its profession", has_line(ev, "Copper Bar x24", "|cff808080Mining|r")
+      and has_line(ev, "Bronze Bar x58", "|cff808080Mining|r") and has_line(ev, "Rough Bronze Cuirass x10", "|cff808080Blacksmithing|r")
+      and not has_line(ev, " crafts|r"))
 check("no notes cluttering the panel", not has_line(ev, "Auctionator's last scan") and not has_line(ev, "loses money"))
 check("Open AH says prices are Auctionator's until you scan", "Auctionator's last scan" in ev(BUY + ".tooltip"))
 check("buy button waits for the auction house",
@@ -511,7 +517,7 @@ check("spent is shown but not taken off the profit", has_line(ev, "Spent on this
       and ev("VendorProfit.Shopper.Summary().profit") == ev("VendorProfit.Shopper.Summary().revenue") - ev("VendorProfit.Shopper.Summary().ownedValue"))
 check("nothing left to buy: the Buy step is gone", ev(BUY) is None and section(ev, "Buy") is None
       and headings(ev)[4:6] == ["To do", "1. Take from bank | |cff8080801 item|r"])
-check("crafts still listed", has_line(ev, "Bronze Bar x58", "29 crafts"))
+check("crafts still listed", has_line(ev, "Bronze Bar x58", "|cff808080Mining|r"))
 # Bags changing while the Shopping List isn't showing: planned again when
 # next needed, not on every bag update.
 run('''
@@ -706,7 +712,7 @@ run('__stub.OpenAH()'); click(run, "scan"); run('__stub.Advance(3)')
 buy = {l.itemID: l.quantity for l in ev("VendorProfit.Shopper.Summary().plan.buyOrder").values()}
 check("tin bars now smelted from tin ore", buy == {COPPER_ORE: 24, TIN_ORE: 29})
 check("tin ore scanned too", TIN_ORE in list(ev("__stub.ah.searches").values()))
-check("tin bar step added", has_line(ev, "Tin Bar x29", "Mining, 29 crafts"))
+check("tin bar step added", has_line(ev, "Tin Bar x29", "|cff808080Mining|r"))
 
 # --- Purchases that go to the mailbox -------------------------------------------
 run, ev = shop_client()
@@ -1306,6 +1312,37 @@ run('VendorProfit.Order.Clear()')
 check("empty order: no craft button", ev(CRAFT) is None)
 check("no errors from crafting", ev("#__stub.errors") == 0)
 
+
+# --- Picking which craft goes first --------------------------------------------------
+# Click a craft in To do's box to craft it next, unless another step makes
+# something it needs.
+run, ev = shop_client()
+run('__stub.auctionPrices[3576] = 90; __stub.bags[2770] = 40; __stub.bags[2771] = 40; __stub.Queue(10)')
+run('__stub.OpenProfession(186, "Mining", %s); VendorProfit.Panel.Refresh()' % MINING)
+TR = 'VendorProfit.ProductionPage._test.TodoRow("%s")'
+next_item = lambda: ev("VendorProfit.Crafter.Next().step.itemID")
+check("tin bars smelted too: copper bars come first, as planned",
+      [c.itemID for c in ev("VendorProfit.Shopper.Summary().plan.crafts").values()][:2] == [COPPER_BAR, TIN_BAR]
+      and next_item() == COPPER_BAR)
+check("a craft nothing else feeds can be picked; hovered, it says so",
+      ev((TR % "Tin Bar") + ".hit.onClick ~= nil") and ev((TR % "Tin Bar") + ".hit.tooltip") == "Click: craft this next.")
+check("one that needs another step's craft can't: hovered, it says what comes first",
+      ev((TR % "Bronze Bar") + ".hit.onClick == nil")
+      and ev((TR % "Bronze Bar") + ".hit.tooltip") == "Craft Copper Bar, Tin Bar first.")
+run('local hit = %s.hit; hit:GetScript("OnEnter")(hit)' % (TR % "Bronze Bar"))
+check("...and isn't lit under the mouse", not ev((TR % "Bronze Bar") + ".highlight:IsShown()"))
+run('local hit = %s.hit; hit:GetScript("OnLeave")(hit); hit = %s.hit; hit:GetScript("OnEnter")(hit)' % (TR % "Bronze Bar", TR % "Tin Bar"))
+check("a pickable one is lit", ev((TR % "Tin Bar") + ".highlight:IsShown()"))
+run('%s.hit.onClick()' % (TR % "Tin Bar"))
+check("picked: the Craft button crafts it next, marked as the next craft",
+      next_item() == TIN_BAR and ev("VendorProfit.Crafter.Next().crafts") > 0
+      and has_line(ev, "\u00bb", "Tin Bar") and ev((TR % "Tin Bar") + ".hit.tooltip").startswith("Crafting this next"))
+run('%s.hit.onClick()' % (TR % "Tin Bar"))
+check("picked again: back to the plan's order", next_item() == COPPER_BAR)
+run('%s.hit.onClick(); __stub.bags[3576] = 100; __stub.Fire("BAG_UPDATE_DELAYED"); VendorProfit.Panel.Refresh()' % (TR % "Tin Bar"))
+check("once it's no longer needed (done), the pick is forgotten",
+      ev("VendorProfit.Crafter.Chosen()") is None and next_item() == COPPER_BAR)
+check("no errors picking crafts", ev("#__stub.errors") == 0)
 
 # --- Crafting stations ---------------------------------------------------------------
 # Which step the Craft button offers, by materials in hand and crafting stations.
@@ -2320,7 +2357,7 @@ prof = section(ev, "Profit")
 check("profit rows in order",
       [l.split(" | ")[0] for l in prof[:7]] == ["Vendor price", "Auction price", "Items you have", "Items to buy",
                                                 "|cff808080Spent on this order so far|r", "Vendor profit", "Auction profit"])
-check("one craft, not '1 crafts'", has_line(ev, "Rough Bronze Cuirass x1", "Blacksmithing, 1 craft") and not has_line(ev, "1 crafts"))
+check("one craft: listed with its profession", has_line(ev, "Rough Bronze Cuirass x1", "|cff808080Blacksmithing|r"))
 check("no Clear button on the Crafting Queue", ev('VendorProfit.ProductionPage._test.RowButton("Crafting Queue")') is None)
 check("no buttons left at the bottom", ev('VendorProfit.ProductionPage._test.FindButton("Scan again")') is None)
 
@@ -3523,6 +3560,38 @@ for slot in range(1, 8):
 run('AutoLootMailItem(1); __stub.Advance(1.5)')
 check("several attachments in one returned mail, taken slot by slot or all at once: every one queued",
       sorted(queue()) == [(10548, 7), (18631, 38), (279989, 12)])
+# A take noted for items that won't come (here, one asked for twice): it
+# took the next mail's first items as its own, so that mail's take never saw
+# all of its stack and its items weren't queued (38 Truesilver Transformers
+# back with the game's Open All, 36 queued).
+run('''
+    VendorProfit.Poster._test.SetQueue({})
+    __stub.bags[18631] = 0
+    __stub.invoiceMails = {
+        { subject = "Auction expired: Truesilver Transformer", attachments = { { itemID = 18631, n = 2 } } },
+        { subject = "Auction expired: Truesilver Transformer",
+          attachments = { { itemID = 18631, n = 20 }, { itemID = 18631, n = 16 } } },
+    }
+    __stub.Fire("MAIL_INBOX_UPDATE")
+''')
+run('TakeInboxItem(1, 1); TakeInboxItem(1, 1); __stub.Advance(0.3)')
+run('TakeInboxItem(1, 1); __stub.Advance(0.2); TakeInboxItem(1, 2); __stub.Advance(12)')
+check("a take asked for twice, then more of the same item: everything that came back queued, no more",
+      ev("__stub.bags[18631]") == 38 and queue() == [(18631, 38)])
+# A temporary trace of the mailbox, to find the next missed item.
+run('''
+    VendorProfit.Poster._test.SetQueue({}); VendorProfitCharDB.mailTrace = nil
+    __stub.items["item:18232"] = { name = "Field Repair Bot 74A", cached = true, sellPrice = 1 }
+    __stub.invoiceMails = { { subject = "Auction expired: Field Repair Bot 74A", attachments = { { itemID = 18232, n = 1 } } } }
+    __stub.Fire("MAIL_SHOW"); __stub.Fire("MAIL_INBOX_UPDATE")
+''')
+run('TakeInboxItem(1, 1); __stub.Advance(1.5); __stub.Fire("MAIL_CLOSED")')
+trace = list((ev("VendorProfitCharDB.mailTrace") or {}).values())
+check("mail traced while the mailbox is open: each take, what came, what was queued",
+      queue() == [(18232, 1)] and any(" take 1 1 " in l and "18232x1" in l for l in trace)
+      and any(" report returned 18232 n=1 got=1" in l for l in trace) and any(" queued 18232 +1 now=1" in l for l in trace))
+run('__stub.Advance(61); VendorProfit.MailWatcher.Trace("later")')
+check("...and not long after it closes", not any("later" in l for l in ev("VendorProfitCharDB.mailTrace").values()))
 
 # No answer: asked again after 3 seconds, then gives up for a click.
 run('''
