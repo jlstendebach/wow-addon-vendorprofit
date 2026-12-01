@@ -184,6 +184,17 @@ Forever is a modern client (retail APIs: `C_TradeSkillUI`,
 learned the hard way, each written up in Vendor Profit's
 `docs/decisions.md`:
 
+- **Read the game's own code first.** Forever's interface code is
+  published at github.com/Gethe/wow-ui-source, branch `forever` (a build
+  per commit, `1.60.1 (71139)`). Forever's own versions of shared files sit
+  in `Camelot\` folders (a `.toc`'s `[Game]\` means `Camelot\` there); the
+  rest come from `Mainline\` and `Shared\`. A sparse, blob-less clone of
+  just the folders needed takes seconds. Before hooking or extending the
+  game's UI, read how it really works (which functions, which lists, which
+  events, which menu tags) rather than guessing from retail, and list what
+  the addon relies on, with the build, in its `docs/architecture.md`, so a
+  patch that changes it can be checked. Equipment Manager Plus was built
+  this way (its architecture doc, "The game's code we rely on").
 - **Record what arrived, not what was asked for.** A request can be sent
   twice and paid out once (mail taken twice). Note what a request should
   bring; record it when the gold (`PLAYER_MONEY`) or items
