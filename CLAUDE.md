@@ -12,6 +12,9 @@ changing a feature, so a rejected idea isn't tried again by accident.
 `docs/architecture.md` sets out the modules, what each owns and how they may
 call each other: read it before adding a file or making one part of the addon
 use another, and keep it up to date.
+`docs/addon-playbook.md` is how this addon is built and run, written for
+other addons to follow ("build it like Vendor Profit"): when the way we work
+changes, or a lesson about the game is learned, update it too.
 
 ## Rules
 
