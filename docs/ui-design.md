@@ -36,3 +36,16 @@ Every table looks and behaves like Best Crafts'.
   gold font.
 - **Rows:** 22 pixels tall, lit under the mouse with the quest log's
   highlight. Hovering shows a row's details in a tooltip.
+
+## Item rows
+
+A row naming an item (the Crafting Queue, the Post Queue, To do's box, what's
+in your bags) shows its icon and name, then how many and any marks
+(*(exact)*, *(turn-in)*, *(250 in bags)*).
+
+- **The name gives way, never the rest.** A name too long for the row is cut
+  short with "..."; the count and marks after it always show in full, right
+  after the name. They're what tell two rows of the same item apart.
+- **The name gets the room there is.** With nothing on the right but its
+  buttons, it reaches them; with text on the right (a price, a profession),
+  it stops short of it.

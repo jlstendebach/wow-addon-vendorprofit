@@ -1037,6 +1037,20 @@ check("queuing the exact recipe again adds to its own entry", ev("#VendorProfit.
       and ev("VendorProfit.Order.Entries()[1].crafts") == 8)
 check("the exact one is marked in the Queued list", has_line(ev, "Rough Bronze Cuirass x8", "(exact)")
       and has_line(ev, "Rough Bronze Cuirass x4") and not has_line(ev, "Rough Bronze Cuirass x4", "(exact)"))
+# A name too long for its row: the name is cut short, never its count or
+# marks ("EZ-Thro Field Transporter: Gadgetz..." lost its count and "(exact)").
+run('__stub.items["item:2866"].name = "Rough Bronze Cuirass of the Extraordinarily Long Name"; VendorProfit.Order.Changed()')
+LONG = 'VendorProfit.ProductionPage._test.FindRow("Extraordinarily Long Name x8")'
+check("a long name is cut short, its count and (exact) kept whole, before the - + x buttons",
+      ev(LONG + ".tail:IsShown()") and " x8" in ev(LONG + ".tail:GetText()")
+      and "(exact)" in ev(LONG + ".tail:GetText()")
+      and ev(LONG + ".left:GetWidth()") < ev("__stub.TextWidth(%s.left:GetText())" % LONG)
+      and ev(LONG + ".left:GetWidth()") + ev("__stub.TextWidth(%s.tail:GetText())" % LONG)
+          <= ev("VendorProfit.Panel.WIDTH") - 2 * 16 - ev("(function() local n = 0 for _, i in ipairs(%s.icons) do if i:IsShown() then n = n + 1 end end return n end)()" % LONG) * 22)
+run('__stub.items["item:2866"].name = "Rough Bronze Cuirass"; VendorProfit.Order.Changed()')
+check("a short name isn't padded: its count right after it",
+      ev('VendorProfit.ProductionPage._test.FindRow("Rough Bronze Cuirass x4").left:GetWidth()')
+      <= ev('__stub.TextWidth(VendorProfit.ProductionPage._test.FindRow("Rough Bronze Cuirass x4").left:GetText())') + 1)
 run('VendorProfit.ProductionPage._test.FindRow("Rough Bronze Cuirass x8").hit:GetScript("OnEnter")(VendorProfit.ProductionPage._test.FindRow("Rough Bronze Cuirass x8").hit)')
 check("...its tooltip prices the exact recipe", any(l.left == "Cost (exact recipe)" for l in ev("GameTooltip.lines").values()))
 run("GameTooltip:Hide(); VendorProfit.Order.Clear()")
