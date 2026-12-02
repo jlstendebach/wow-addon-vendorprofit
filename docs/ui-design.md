@@ -1,9 +1,12 @@
 # UI design
 
-How the addon looks and behaves for the player: the rules every screen and
-control follows, and new ones are judged by. Each says what to do and why.
-When a change would break one, say so and decide on purpose: either the
-change gives way, or the principle is updated here.
+How Vendor Profit looks and behaves for the player. The rules every addon
+follows are in `wow-addon-development/ui-principles.md` (scroll boxes,
+tables, item rows, money, buttons), and this addon's window is their
+reference. This file keeps them as they apply here, and anything that's
+only this addon's. When a change would break one, say so and decide on
+purpose: either the change gives way, or the principle is updated (there,
+if it's for every addon).
 
 ## Scroll boxes
 
