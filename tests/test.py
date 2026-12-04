@@ -899,6 +899,18 @@ run('__stub.ah.noBidReply = false; VendorProfit.Order._test.ForgetPurchases()')
 run('__stub.Fire("UI_ERROR_MESSAGE", 0, ERR_ITEM_NOT_FOUND)')
 check("an error while not buying is left alone", ev("VendorProfit.Shopper.Status()") == "ready")
 check("no errors buying single auctions", ev("#__stub.errors") == 0)
+# Secret chat (Forever, in a PvP match, an encounter or a dungeon): left
+# unread, even mid-purchase with the buy trace on; readable lines still count.
+run('__stub.ah.noBidReply = true'); click(run, "buy"); run('__stub.Advance(0.2)')
+spent = ev("VendorProfit.Order.Spent()")
+run('__ok = pcall(__stub.Fire, "CHAT_MSG_SYSTEM", __stub.Secret()) and pcall(__stub.Fire, "UI_ERROR_MESSAGE", 0, __stub.Secret())')
+check("a secret chat line or error mid-purchase: left unread, no error, still buying",
+      ev("__ok") and ev("#__stub.errors") == 0 and ev("VendorProfit.Shopper.Status()") == "buying"
+      and ev("VendorProfit.Order.Spent()") == spent)
+check("...traced as secret", any(l.endswith(" CHAT_MSG_SYSTEM <secret>") for l in ev("VendorProfitCharDB.buyTrace").values()))
+run('__stub.Fire("CHAT_MSG_SYSTEM", ERR_AUCTION_BID_PLACED)')
+check('...and a readable "Bid accepted." still counts', ev("VendorProfit.Order.Spent()") > spent)
+run('__stub.ah.noBidReply = false')
 
 # The game groups identical auctions into one row: quantity auctions of one
 # item each, buyoutAmount the price of one (not of the row).
@@ -1037,6 +1049,20 @@ check("queuing the exact recipe again adds to its own entry", ev("#VendorProfit.
       and ev("VendorProfit.Order.Entries()[1].crafts") == 8)
 check("the exact one is marked in the Queued list", has_line(ev, "Rough Bronze Cuirass x8", "(exact)")
       and has_line(ev, "Rough Bronze Cuirass x4") and not has_line(ev, "Rough Bronze Cuirass x4", "(exact)"))
+# A name too long for its row: the name is cut short, never its count or
+# marks ("EZ-Thro Field Transporter: Gadgetz..." lost its count and "(exact)").
+run('__stub.items["item:2866"].name = "Rough Bronze Cuirass of the Extraordinarily Long Name"; VendorProfit.Order.Changed()')
+LONG = 'VendorProfit.ProductionPage._test.FindRow("Extraordinarily Long Name x8")'
+check("a long name is cut short, its count and (exact) kept whole, before the - + x buttons",
+      ev(LONG + ".tail:IsShown()") and " x8" in ev(LONG + ".tail:GetText()")
+      and "(exact)" in ev(LONG + ".tail:GetText()")
+      and ev(LONG + ".left:GetWidth()") < ev("__stub.TextWidth(%s.left:GetText())" % LONG)
+      and ev(LONG + ".left:GetWidth()") + ev("__stub.TextWidth(%s.tail:GetText())" % LONG)
+          <= ev("VendorProfit.Panel.WIDTH") - 2 * 16 - ev("(function() local n = 0 for _, i in ipairs(%s.icons) do if i:IsShown() then n = n + 1 end end return n end)()" % LONG) * 22)
+run('__stub.items["item:2866"].name = "Rough Bronze Cuirass"; VendorProfit.Order.Changed()')
+check("a short name isn't padded: its count right after it",
+      ev('VendorProfit.ProductionPage._test.FindRow("Rough Bronze Cuirass x4").left:GetWidth()')
+      <= ev('__stub.TextWidth(VendorProfit.ProductionPage._test.FindRow("Rough Bronze Cuirass x4").left:GetText())') + 1)
 run('VendorProfit.ProductionPage._test.FindRow("Rough Bronze Cuirass x8").hit:GetScript("OnEnter")(VendorProfit.ProductionPage._test.FindRow("Rough Bronze Cuirass x8").hit)')
 check("...its tooltip prices the exact recipe", any(l.left == "Cost (exact recipe)" for l in ev("GameTooltip.lines").values()))
 run("GameTooltip:Hide(); VendorProfit.Order.Clear()")
@@ -3585,8 +3611,11 @@ run('''
     __stub.invoiceMails = { { subject = "Auction expired: Field Repair Bot 74A", attachments = { { itemID = 18232, n = 1 } } } }
     __stub.Fire("MAIL_SHOW"); __stub.Fire("MAIL_INBOX_UPDATE")
 ''')
-run('TakeInboxItem(1, 1); __stub.Advance(1.5); __stub.Fire("MAIL_CLOSED")')
+run('TakeInboxItem(1, 1); __stub.Advance(1.5); __ok = pcall(__stub.Fire, "UI_ERROR_MESSAGE", 0, __stub.Secret())')
+run('__stub.Fire("MAIL_CLOSED")')
 trace = list((ev("VendorProfitCharDB.mailTrace") or {}).values())
+check("a secret error while tracing the mail: traced as secret, no error",
+      ev("__ok") and any(l.endswith(" UI_ERROR_MESSAGE 0 <secret>") for l in trace))
 check("mail traced while the mailbox is open: each take, what came, what was queued",
       queue() == [(18232, 1)] and any(" take 1 1 " in l and "18232x1" in l for l in trace)
       and any(" report returned 18232 n=1 got=1" in l for l in trace) and any(" queued 18232 +1 now=1" in l for l in trace))
@@ -3645,7 +3674,11 @@ run('''
     __stub.ah.postStep = 1
 ''')
 run(POST + ':Click(); __stub.Advance(0.5)')
-run(POST + ':Click(); __stub.Advance(0.15); __stub.Fire("UI_ERROR_MESSAGE", 0, "You can\'t do that yet.")')
+errors = ev("#__stub.errors")
+run(POST + ':Click(); __stub.Advance(0.15); __ok = pcall(__stub.Fire, "UI_ERROR_MESSAGE", 0, __stub.Secret())')
+check("a secret error mid-post: left unread, still posting", ev("__ok") and ev("#__stub.errors") == errors
+      and ev("%s.Status()" % P) == "posting")
+run('__stub.Fire("UI_ERROR_MESSAGE", 0, "You can\'t do that yet.")')
 check("an error mid-post: says so", ev("%s.Status()" % P) == "ready" and has_line(ev, "Couldn't post Slow Sword"))
 run('__stub.Advance(3)')
 check("...the rest left anyway: posted, off the queue, on to the next", queue() == [] and ev("%s.Status()" % P) == "idle"
@@ -4391,6 +4424,19 @@ silent = sorted(e for e in known if not re.search(r'Send\("%s"' % e, code))
 unheard = sorted(e for e in known if not re.search(r'Listen\("%s"' % e, code))
 check("every event is sent somewhere and heard somewhere" + (" (never sent: %s; never heard: %s)" % (silent, unheard)
       if silent or unheard else ""), not silent and not unheard)
+
+# Reading an event's argument (VendorProfit.CanRead): not a secret, by the
+# game's canaccessvalue, else its issecretvalue, else anything; a client that
+# refuses the question counts as "can't read".
+run('__read = { VendorProfit.CanRead("Bid accepted."), VendorProfit.CanRead(__stub.Secret()), VendorProfit.CanRead(nil) }')
+check("an event's text can be read, a secret can't", ev("__read[1]") and not ev("__read[2]") and ev("__read[3]"))
+run2, ev2 = client(before_load="canaccessvalue = nil")
+run2('__read = { VendorProfit.CanRead("Bid accepted."), VendorProfit.CanRead(__stub.Secret()) }')
+check("...by issecretvalue on a client without canaccessvalue", ev2("__read[1]") and not ev2("__read[2]"))
+run2, ev2 = client(before_load='canaccessvalue = function() error("not for addons") end')
+check("...and can't when the game won't say", not ev2('VendorProfit.CanRead("Bid accepted.")'))
+run2, ev2 = client(before_load="canaccessvalue, issecretvalue = nil, nil")
+check("...anything on a client with no secrets", ev2("VendorProfit.CanRead(__stub.Secret())"))
 
 # Every string in L is used somewhere.
 sources = "".join((ADDON / name).read_text() for name in FILES)

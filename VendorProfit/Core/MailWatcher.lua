@@ -58,7 +58,8 @@ function MailWatcher.Trace(...)
     end
     local parts = { string.format("%.2f", GetTime()) }
     for index = 1, select("#", ...) do
-        parts[#parts + 1] = tostring((select(index, ...)))
+        local value = select(index, ...)
+        parts[#parts + 1] = VendorProfit.CanRead(value) and tostring(value) or "<secret>"
     end
     VendorProfitCharDB = VendorProfitCharDB or {}
     local trace = VendorProfitCharDB.mailTrace

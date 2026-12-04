@@ -366,6 +366,22 @@ function geterrorhandler()
     return function(msg) stub.errors[#stub.errors + 1] = tostring(msg) end
 end
 
+-- Secret values: Forever hands some event text over as one (a system chat
+-- line in a PvP match, an encounter or a dungeon), which addon code can't
+-- read, compare, index or print. stub.Secret() is a stand-in that errors on
+-- everything plain Lua lets it catch (:match, tostring, string.format, ..,
+-- #, <); comparing it with == can't be made to error here, as it does in
+-- game, so the tests check the addon asked first. canaccessvalue and
+-- issecretvalue are the game's tests for one.
+local secretMeta = {}
+local function Refuse() error("attempt to use a secret string value", 2) end
+for _, key in ipairs({ "__index", "__newindex", "__tostring", "__concat", "__len", "__lt", "__le", "__call" }) do
+    secretMeta[key] = Refuse
+end
+function stub.Secret() return setmetatable({}, secretMeta) end
+function canaccessvalue(value) return getmetatable(value) ~= secretMeta end
+function issecretvalue(value) return getmetatable(value) == secretMeta end
+
 C_AddOns = { GetAddOnMetadata = function(addon, key) return stub.metadata[addon] and stub.metadata[addon][key] end }
 -- Atlases the client has (C_Texture.GetAtlasInfo).
 stub.atlases = { ["auctionhouse-icon-favorite"] = { width = 13, height = 12 } }

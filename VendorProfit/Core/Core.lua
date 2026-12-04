@@ -498,6 +498,28 @@ function VendorProfit.QueueStep()
     return IsShiftKeyDown() and VendorProfit.SHIFT_STEP or 1
 end
 
+-- Whether an event's argument can be read. Forever hands some over as
+-- secret values: a system chat line (CHAT_MSG_SYSTEM) is one during a PvP
+-- match, a boss encounter or a Mythic+ run, and anywhere in a dungeon or
+-- raid. Addon code can't do anything with a secret, not even compare it with
+-- nil, so a handler asks this first and leaves the value alone if not.
+-- canaccessvalue is the game's own test: its chat code checks it before
+-- running an addon's chat filter, for the same reason. issecretvalue is for
+-- a client with only that. In a pcall, so a client that won't even let an
+-- addon ask counts as "can't read". A client with neither has no secrets.
+local canaccessvalue, issecretvalue = canaccessvalue, issecretvalue
+function VendorProfit.CanRead(value)
+    if canaccessvalue then
+        local ok, readable = pcall(canaccessvalue, value)
+        return ok and readable == true
+    end
+    if issecretvalue then
+        local ok, secret = pcall(issecretvalue, value)
+        return ok and secret == false
+    end
+    return true
+end
+
 -- Money text styled like Auctionator's Profit line: white, or red with a
 -- minus for a loss.
 function VendorProfit.FormatMoney(copper)

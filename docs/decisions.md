@@ -595,6 +595,23 @@ time" route mode).
 - Tried and reverted: waiting for the throttle and re-asking for a quote
   automatically, and re-searching the item after 4s. Both moved the request
   out of the click, which made things worse.
+- **Secret chat lines** (2026-12-03: 349 errors in one evening, "attempt to
+  compare local 'text' (a secret string value...)" at OnSystemMessage's
+  `text == nil`). Forever's API docs mark `CHAT_MSG_SYSTEM` as
+  `SecretInChatMessagingLockdown`: its text is a secret value during a PvP
+  match, a boss encounter or a Mythic+ run, and anywhere in a dungeon or
+  raid, and an addon can't touch a secret at all, not even compare it with
+  nil. So every handler that reads event text asks `VendorProfit.CanRead`
+  first (the game's `canaccessvalue`, which its own chat code checks before
+  running an addon's chat filter) and leaves a secret alone: the chat and
+  error handlers in Shopper and Poster, and both temporary traces (which
+  write "<secret>"). Win detection loses nothing: chat is only secret where
+  the auction house can't be open, and the auction house events
+  (notifications, purchase completed, bids, canceled) are never marked
+  secret. Of the other events the addon listens to, only the spellcast ones
+  can be secret, and only for units other than the player, which it doesn't
+  register. `UI_ERROR_MESSAGE` isn't marked secret but is checked the same
+  way, in case that changes.
 
 - **Items that don't stack** (gear: Green Leather Armor as a reagent) used
   to be listed as "buy yourself". Now they're bought too: the scan reads

@@ -56,10 +56,19 @@ local function ItemName(itemID)
     return name
 end
 
-local function ItemLabel(itemID, quantity)
+-- An item and how many, for a row: { head, tail }, the icon and name, then
+-- " x10" and whatever's added after it ("(exact)"). A name too long for
+-- the row is cut short; the tail never is (see FitLeft).
+local function ItemParts(itemID, quantity)
     local icon = select(5, C_Item.GetItemInfoInstant(itemID))
     local iconText = icon and ("|T" .. icon .. ":0|t ") or ""
-    return iconText .. ItemName(itemID) .. " x" .. quantity
+    return { iconText .. ItemName(itemID), " x" .. quantity }
+end
+
+-- The same as one string (a tooltip's title).
+local function ItemLabel(itemID, quantity)
+    local parts = ItemParts(itemID, quantity)
+    return parts[1] .. parts[2]
 end
 
 local function Gray(text)
@@ -86,6 +95,12 @@ local function GetRow(index)
         row.right = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         row.right:SetJustifyH("RIGHT")
         row.right:SetWordWrap(false)
+        -- What follows an item's name (its count, "(exact)"), right after
+        -- the name, so cutting a long name short never cuts it.
+        row.tail = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.tail:SetWordWrap(false)
+        row.tail:SetPoint("LEFT", row.left, "RIGHT", 0, 0)
+        row.tail:Hide()
         row.button = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
         row.button:SetSize(60, 16)
         -- Disabled buttons still show their tooltip, to say why.
@@ -216,6 +231,7 @@ local function AddDivider(row, title, onClick)
     row.left:SetWordWrap(false)
     row.left:SetText(title)
     row.left:Show()
+    row.tail:Hide()
     row.right:Hide()
     row.button:Hide()
     local left, right = row.lines[1], row.lines[2]
@@ -252,9 +268,29 @@ end
 -- right text: a long right side cuts the left short ("...") rather than
 -- the two drawing over each other.
 local RIGHT_GAP = 8
+-- A row with a tail (an item's count and marks): the name is as wide as it
+-- needs, up to what the tail leaves, and the tail follows it.
+local function TextWidth(text)
+    return text.GetUnboundedStringWidth and text:GetUnboundedStringWidth() or text:GetStringWidth() or 0
+end
 local function FitLeft(row, share, total, hasRight)
-    local room = hasRight and (total - (row.right:GetStringWidth() or 0) - RIGHT_GAP) or total
-    row.left:SetWidth(math.max(math.min(share, room), 1))
+    local room = hasRight and math.min(share, total - (row.right:GetStringWidth() or 0) - RIGHT_GAP) or total
+    if row.tail:IsShown() then
+        room = math.min(room - TextWidth(row.tail), TextWidth(row.left) + 1)
+    end
+    row.left:SetWidth(math.max(room, 1))
+end
+
+-- Sets a row's left text: a string, or an item's { head, tail } (ItemParts).
+local function SetLeft(row, left, font)
+    local head, tail = left, nil
+    if type(left) == "table" then
+        head, tail = left[1], left[2]
+    end
+    row.left:SetText(head)
+    row.tail:SetFontObject(font)
+    row.tail:SetText(tail or "")
+    row.tail:SetShown(tail ~= nil)
 end
 
 -- kind: "divider" (a centered title between lines), "heading", "row",
@@ -268,6 +304,7 @@ local function AddRow(kind, left, right, button, extras)
     elseif kind == "gap" then
         -- Space between groups of rows.
         row.left:Hide()
+        row.tail:Hide()
         row.right:Hide()
         row.button:Hide()
         row.lines[1]:Hide()
@@ -287,7 +324,7 @@ local function AddRow(kind, left, right, button, extras)
     row.left:SetPoint("TOPLEFT", content, "TOPLEFT", PADDING, y)
     -- Notes are gray unless they bring their own color.
     local plain = kind == "note" and not left:find("^|c")
-    row.left:SetText(plain and Gray(left) or left)
+    SetLeft(row, plain and Gray(left) or left, kind == "heading" and "GameFontNormal" or "GameFontHighlightSmall")
     local buttonWidth = button and (button.width or 60) or 0
     if extras and extras.icons then
         buttonWidth = LayoutIcons(row, extras.icons)
@@ -343,6 +380,7 @@ local function HideUnusedRows()
     for index = usedRows + 1, #rows do
         local row = rows[index]
         row.left:Hide()
+        row.tail:Hide()
         row.right:Hide()
         row.button:Hide()
         row.lines[1]:Hide()
@@ -775,6 +813,10 @@ local function TodoRow(index)
         row.right = todoList:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         row.right:SetJustifyH("RIGHT")
         row.right:SetWordWrap(false)
+        row.tail = todoList:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.tail:SetWordWrap(false)
+        row.tail:SetPoint("LEFT", row.left, "RIGHT", 0, 0)
+        row.tail:Hide()
         -- A craft's row: hovered, it says whether it can be crafted first;
         -- clicked, it's picked (lit like the game's lists only when it can).
         -- (Columns loads after this file: looked up when a row is made.)
@@ -823,7 +865,7 @@ local function AddTodoDetails(groups)
         row.left:SetFontObject(isTitle and "GameFontNormalSmall" or "GameFontHighlightSmall")
         row.left:ClearAllPoints()
         row.left:SetPoint("TOPLEFT", todoList, "TOPLEFT", 0, top)
-        row.left:SetText(left)
+        SetLeft(row, left, isTitle and "GameFontNormalSmall" or "GameFontHighlightSmall")
         row.left:Show()
         row.right:ClearAllPoints()
         row.right:SetPoint("TOPRIGHT", todoList, "TOPRIGHT", 0, top)
@@ -851,6 +893,7 @@ local function AddTodoDetails(groups)
     end
     for index = todoUsed + 1, #todoRows do
         todoRows[index].left:Hide()
+        todoRows[index].tail:Hide()
         todoRows[index].right:Hide()
         todoRows[index].hit:Hide()
         todoRows[index].highlight:Hide()
@@ -943,7 +986,7 @@ local function AddToDo(plan)
         end
         local items = {}
         for _, line in ipairs(plan.buyOrder) do
-            items[#items + 1] = { ItemLabel(line.itemID, line.quantity), BuyLineRight(line) }
+            items[#items + 1] = { ItemParts(line.itemID, line.quantity), BuyLineRight(line) }
         end
         groups[#groups + 1] = { title = L.STEP_BUY, rows = items }
     end
@@ -952,7 +995,7 @@ local function AddToDo(plan)
         Step(key, title, Count(#uses, L.TODO_ITEM, L.TODO_ITEMS), button)
         local items = {}
         for _, use in ipairs(uses) do
-            items[#items + 1] = { ItemLabel(use.itemID, use.quantity) }
+            items[#items + 1] = { ItemParts(use.itemID, use.quantity) }
         end
         groups[#groups + 1] = { title = title, rows = items }
     end
@@ -978,9 +1021,9 @@ local function AddToDo(plan)
             parts[#parts + 1] = step.profession
             parts[#parts + 1] = StepTime(step)
             local detail = table.concat(parts, ", ")
-            local label = ItemLabel(step.itemID, step.crafts * step.makes)
+            local label = ItemParts(step.itemID, step.crafts * step.makes)
             if step == nextStep then
-                label = NORMAL_FONT_COLOR:WrapTextInColorCode(L.NEXT_MARK) .. " " .. label
+                label = { NORMAL_FONT_COLOR:WrapTextInColorCode(L.NEXT_MARK) .. " " .. label[1], label[2] }
                 -- The next craft under its step too, so it's seen without
                 -- scrolling.
                 AddRow("row", label, Gray(detail))
@@ -1022,9 +1065,9 @@ local function AddToDo(plan)
         local rows = {}
         for _, handIn in ipairs(plan.handIns) do
             local turnIn = handIn.turnIn
-            AddRow("row", ItemLabel(turnIn.give, turnIn.count * handIn.crafts), Gray(turnIn.npc .. ", " .. turnIn.place))
+            AddRow("row", ItemParts(turnIn.give, turnIn.count * handIn.crafts), Gray(turnIn.npc .. ", " .. turnIn.place))
             local times = handIn.crafts == 1 and L.TODO_HAND_IN or string.format(L.TODO_HAND_INS, handIn.crafts)
-            rows[#rows + 1] = { ItemLabel(handIn.itemID, handIn.makes * handIn.crafts), Gray(turnIn.place .. ", " .. times) }
+            rows[#rows + 1] = { ItemParts(handIn.itemID, handIn.makes * handIn.crafts), Gray(turnIn.place .. ", " .. times) }
         end
         groups[#groups + 1] = { title = L.STEP_HAND_IN, rows = rows }
     end
@@ -1142,17 +1185,17 @@ local CANCEL_TEXTURE = "Interface\\RaidFrame\\ReadyCheck-NotReady"
 
 local function AddQueued(index, entry)
     local profit = EntryProfit(entry)
-    local label = ItemLabel(entry.itemID, entry.crafts * entry.count)
+    local label = ItemParts(entry.itemID, entry.crafts * entry.count)
     if not MakesMoney(profit.vendor, profit.auction) then
-        label = Red(label)
+        label = { Red(label[1]), Red(label[2]) }
     end
     if entry.exact then
-        label = label .. " " .. Gray(L.QUEUED_EXACT_MARK)
+        label[2] = label[2] .. " " .. Gray(L.QUEUED_EXACT_MARK)
     end
     -- A turn-in (TurnIns.lua): handed in, not crafted, so no recipe to show.
     local turnIn = entry.recipeID < 0
     if turnIn then
-        label = label .. " " .. Gray(L.QUEUED_TURN_IN_MARK)
+        label[2] = label[2] .. " " .. Gray(L.QUEUED_TURN_IN_MARK)
     end
     AddRow("row", label, nil, nil, {
         tooltip = QueuedTooltip(entry),
@@ -1178,9 +1221,9 @@ end
 -- bags, when more), then x (off the queue: keep them), + and - (five with
 -- Shift), between 1 and what's in your bags.
 local function AddPostQueued(item)
-    local label = ItemLabel(item.itemID, item.count)
+    local label = ItemParts(item.itemID, item.count)
     if item.bags > item.count then
-        label = label .. " " .. Gray(string.format(L.POST_QUEUE_IN_BAGS, item.bags))
+        label[2] = label[2] .. " " .. Gray(string.format(L.POST_QUEUE_IN_BAGS, item.bags))
     end
     AddRow("row", label, nil, nil, {
         icons = {
@@ -1234,7 +1277,7 @@ local function AddContent()
     local fromBags = AddToDo(plan)
     if Section("bags", L.HEAD_BAGS, #fromBags) then
         for _, use in ipairs(fromBags) do
-            AddRow("row", ItemLabel(use.itemID, use.quantity))
+            AddRow("row", ItemParts(use.itemID, use.quantity))
         end
         if #fromBags == 0 then
             AddRow("note", L.EMPTY_BAGS)
@@ -1289,7 +1332,9 @@ end
 function ProductionPage._test.Lines()
     local lines = {}
     local function Add(row)
-        local text = row.left:IsShown() and row.left:GetText() or ""
+        local text = row.left:IsShown() and ((row.left:GetText() or "") .. (row.tail:IsShown() and row.tail:GetText() or "")) or ""
+        -- A name and its count in one color read as one span.
+        text = text:gsub("(|c%x%x%x%x%x%x%x%x)(.-)|r%1", "%1%2")
         if row.right:IsShown() and (row.right:GetText() or "") ~= "" then
             text = text .. " | " .. row.right:GetText()
         end
@@ -1341,7 +1386,10 @@ end
 function ProductionPage._test.FindRow(text, right)
     for index = 1, usedRows do
         local row = rows[index]
-        if row.left:IsShown() and (row.left:GetText() or ""):find(text, 1, true)
+        local left = (row.left:GetText() or "") .. (row.tail:IsShown() and row.tail:GetText() or "")
+        -- Found by what it reads, whatever colors its parts are in.
+        local plain = left:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        if row.left:IsShown() and (left:find(text, 1, true) or plain:find(text, 1, true))
             and (right == nil or (row.right:IsShown() and (row.right:GetText() or ""):find(right, 1, true))) then
             return row
         end
