@@ -132,6 +132,9 @@ Shopper.TRACE_WINDOW = 20
 local lastBidAt = -math.huge
 
 local function TraceArg(value)
+    if not VendorProfit.CanRead(value) then
+        return "<secret>"
+    end
     if type(value) == "table" then
         return value.itemID and ("item" .. value.itemID) or "{}"
     end
@@ -1168,11 +1171,14 @@ local function OnItemResultsUpdated(itemKey, auctionID)
     OnItemResults(itemKey)
 end
 
--- "Bid accepted." in chat, or "You won an auction for <item>".
+-- "Bid accepted." in chat, or "You won an auction for <item>". A secret
+-- line (see VendorProfit.CanRead) is skipped unread: secret only where the
+-- auction house can't be open (a PvP match, an encounter, a dungeon), and a
+-- win also comes as an auction house event, which is never secret.
 local WON_PATTERN = ERR_AUCTION_WON_S
     and ("^" .. ERR_AUCTION_WON_S:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%s", ".+") .. "$")
 local function OnSystemMessage(text)
-    if text == nil then
+    if not VendorProfit.CanRead(text) or text == nil then
         return
     end
     if (ERR_AUCTION_BID_PLACED and text == ERR_AUCTION_BID_PLACED) or (WON_PATTERN and text:match(WON_PATTERN)) then
@@ -1183,9 +1189,11 @@ end
 -- Buying a single auction failed. The game says so as an error message:
 -- "item not found" means someone else bought it first, so that auction is
 -- dropped and Buy goes on to the next cheapest; anything else scans the item
--- again.
+-- again. (Error messages aren't secret on Forever, but are checked like
+-- chat in case that changes.)
 local function OnErrorMessage(_, text)
-    if purchase == nil or status ~= "buying" or not purchase.auctionID or text == nil then
+    if purchase == nil or status ~= "buying" or not purchase.auctionID or not VendorProfit.CanRead(text)
+        or text == nil then
         return
     end
     local itemID = purchase.itemID

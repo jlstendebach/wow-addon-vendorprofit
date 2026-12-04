@@ -619,8 +619,9 @@ local function CheckPosted()
     end
 end
 
+-- Checked like Shopper's (VendorProfit.CanRead) before it's shown.
 local function OnErrorMessage(_, text)
-    if status ~= "posting" or current == nil or text == nil then
+    if status ~= "posting" or current == nil or not VendorProfit.CanRead(text) or text == nil then
         return
     end
     SetMessage(string.format(L.POST_FAILED, ItemName(current.itemID), text), true)
