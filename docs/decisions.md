@@ -117,6 +117,11 @@ time" route mode).
   22, about as tall as before. The heading, sort and highlight helpers live
   in Columns.lua so the tables can't drift apart.
 
+- **The selected side tab's glow** (2026-12-05): it showed as a black
+  square over the icon. `SetCheckedTexture` takes only the texture (its
+  "ADD" argument was ignored), so the glow was drawn plain; the blend mode
+  is now set on the texture itself.
+
 ## Best Crafts
 
 - **Professions button** (left of Scan): made to be clicked again and
@@ -499,6 +504,13 @@ time" route mode).
   that stale one recorded it again in place of the mail really taken: Open
   All recorded one Whitesoul Helm sale three times. The stub now answers a
   take a moment later, as the game does.
+- **Click a listed price to post at it** (2026-12-05), Josh's: the Post
+  step's "Listed now" prices post at the clicked price straight away, from
+  the click, as Post does (the game only posts from a click). Below what it
+  cost, the first click only arms it, the same rule as Post; a new price
+  needs arming again. One click rather than "pick, then Post": the list is
+  what's on the market, so the price is already in view.
+
 - **A post's timeout counts quiet time** (2026-11-23): a multisell of
   things that don't stack posts one auction at a time, and can take longer
   than the 15 seconds a post had to finish from the click. Cut short, the
@@ -719,8 +731,10 @@ opens.
 ## Crafting
 
 - **Picking which craft goes first** (2026-11-30), Josh's: click a craft in
-  To do's box and Craft is about that step alone until it's done or clicked
-  again. Only a step no other step in the plan feeds (it needs none of what
+  To do's box and Craft is about that step alone until it's done. Clicking
+  it again used to undo the pick; since 2026-12-05 it keeps it (Josh's: a
+  stray second click must never change what's crafted). Picking another
+  moves it. Only a step no other step in the plan feeds (it needs none of what
   they make) can be picked, so the order never sends you to craft something
   whose reagents aren't made yet. Not saved: the plan changes as you craft
   and buy, so an old pick would mostly be stale after a logout.

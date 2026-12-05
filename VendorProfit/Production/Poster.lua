@@ -363,11 +363,12 @@ local function Priced(rows)
     Changed()
 end
 
--- Whether the current price is under what the item cost you, after the
--- auction house's cut.
-function Poster.BelowCost()
-    return current ~= nil and current.price ~= nil and current.cost ~= nil
-        and current.price * VendorProfit.GetAfterAHCut() < current.cost
+-- Whether the current price (or price, if given) is under what the item
+-- cost you, after the auction house's cut.
+function Poster.BelowCost(price)
+    price = price or (current and current.price)
+    return current ~= nil and price ~= nil and current.cost ~= nil
+        and price * VendorProfit.GetAfterAHCut() < current.cost
 end
 
 local function Search()
@@ -599,6 +600,20 @@ function Poster.Post()
     end
     WatchPost(item, Poster.POST_TIMEOUT)
     Changed()
+end
+
+-- A price clicked in the Post step's list of listed prices: posts at it
+-- instead, the same as Post (below cost, the first click only arms it; a
+-- new price needs arming again). Called from the click, as Post is.
+function Poster.PostAt(price)
+    local item = current
+    if status ~= "ready" or item == nil or price == nil then
+        return
+    end
+    if price ~= item.price then
+        item.price, item.picked, item.armed = price, true, nil
+    end
+    Poster.Post()
 end
 
 -- Bags changed while posting: done once all of it has left. A post that

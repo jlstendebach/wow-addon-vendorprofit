@@ -1092,6 +1092,8 @@ local function AddToDo(plan)
             end
             if item.guess then
                 note = note .. " " .. string.format(L.POST_GUESSED, Money(item.guess))
+            elseif item.picked then
+                note = note .. " " .. L.POST_PICKED
             elseif item.skipped and item.skipped > 0 then
                 note = note .. " " .. L.POST_SKIPPED_CHEAP
             end
@@ -1109,6 +1111,19 @@ local function AddToDo(plan)
                         right = right .. " " .. Gray(L.POST_LISTED_SKIPPED)
                     end
                     rows[index] = { Money(group.price), right }
+                    -- Click a price to post at it instead (Poster.PostAt).
+                    if Poster.Status() == "ready" then
+                        local tooltip = string.format(L.POST_LISTED_HELP, PostCount(item.itemID),
+                            ItemName(item.itemID), Money(group.price))
+                        if Poster.BelowCost(group.price) then
+                            tooltip = tooltip .. " " .. string.format(L.POST_LISTED_BELOW_COST, Money(item.cost))
+                        end
+                        rows[index].tooltip = tooltip
+                        rows[index].onClick = function()
+                            GameTooltip:Hide()
+                            Poster.PostAt(group.price)
+                        end
+                    end
                 end
                 -- First in the box, posting started early or not, so the
                 -- prices are in view; titled with the item, so the box
