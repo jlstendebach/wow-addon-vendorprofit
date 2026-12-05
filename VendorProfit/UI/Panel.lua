@@ -67,7 +67,12 @@ local function CreateSideTab(index, def)
     border:SetPoint("TOPLEFT", tab, "TOPLEFT", -3, 11)
     tab:SetNormalTexture(def.icon)
     tab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    tab:SetCheckedTexture("Interface\\Buttons\\CheckButtonHilight", "ADD")
+    -- SetCheckedTexture takes no blend mode (unlike SetHighlightTexture: a
+    -- second argument is ignored), so it's set on the texture, as the
+    -- game's own tabs do in XML (alphaMode="ADD"). Drawn plain, the glow's
+    -- dark square covered the selected tab's icon.
+    tab:SetCheckedTexture("Interface\\Buttons\\CheckButtonHilight")
+    tab:GetCheckedTexture():SetBlendMode("ADD")
     tab:SetScript("OnClick", function()
         activeTab = def.name
         Panel.Refresh()

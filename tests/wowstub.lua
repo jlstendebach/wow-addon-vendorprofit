@@ -214,7 +214,13 @@ function FrameMethods:SetHighlightTexture() end
 function FrameMethods:SetMotionScriptsWhileDisabled() end
 function FrameMethods:SetNormalTexture(t) self.__normal = t end
 function FrameMethods:SetPushedTexture(t) self.__pushed = t end
-function FrameMethods:SetCheckedTexture() end
+-- Like the game's, SetCheckedTexture takes only the texture (no blend
+-- mode, unlike SetHighlightTexture); GetCheckedTexture returns it.
+function FrameMethods:SetCheckedTexture(asset)
+    self.__checkedTexture = self.__checkedTexture or self:CreateTexture()
+    self.__checkedTexture:SetTexture(asset)
+end
+function FrameMethods:GetCheckedTexture() return self.__checkedTexture end
 function FrameMethods:SetChecked(c) self.__checked = not not c end
 function FrameMethods:GetChecked() return self.__checked end
 function FrameMethods:GetTextWidth() return #(self.__text or "") * 6 end
