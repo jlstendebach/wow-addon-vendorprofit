@@ -113,12 +113,12 @@ function Crafter.Chosen(crafts)
     return nil
 end
 
--- Picks a step to craft first, or, picked again, goes back to the plan's
--- order. A step with prerequisites can't be picked.
+-- Picks a step to craft first. Picked again, it stays picked (Josh's: a
+-- second click must never undo it); picking another moves the pick, and
+-- it's forgotten once the step is done. A step with prerequisites can't be
+-- picked.
 function Crafter.Choose(step)
-    if chosen == step.recipeID then
-        chosen = nil
-    elseif #Crafter.Prerequisites(step) == 0 then
+    if #Crafter.Prerequisites(step) == 0 then
         chosen = step.recipeID
     end
 end
