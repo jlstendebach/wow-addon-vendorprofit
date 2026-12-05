@@ -1390,7 +1390,10 @@ check("picked: the Craft button crafts it next, marked as the next craft",
       next_item() == TIN_BAR and ev("VendorProfit.Crafter.Next().crafts") > 0
       and has_line(ev, "\u00bb", "Tin Bar") and ev((TR % "Tin Bar") + ".hit.tooltip").startswith("Crafting this next"))
 run('%s.hit.onClick()' % (TR % "Tin Bar"))
-check("picked again: back to the plan's order", next_item() == COPPER_BAR)
+check("picked again: stays picked (a second click never undoes it)", next_item() == TIN_BAR
+      and ev((TR % "Tin Bar") + ".hit.tooltip") == "Crafting this next, as you picked.")
+run('for _, step in ipairs(VendorProfit.Shopper.Summary().plan.crafts) do if step.itemID == %d then VendorProfit.Crafter.Choose(step) end end' % COPPER_BAR)
+check("picking another moves the pick", next_item() == COPPER_BAR)
 run('%s.hit.onClick(); __stub.bags[3576] = 100; __stub.Fire("BAG_UPDATE_DELAYED"); VendorProfit.Panel.Refresh()' % (TR % "Tin Bar"))
 check("once it's no longer needed (done), the pick is forgotten",
       ev("VendorProfit.Crafter.Chosen()") is None and next_item() == COPPER_BAR)
@@ -1637,6 +1640,9 @@ run, ev = history_client()
 run('VendorProfit.Panel.Show("history")')
 check("history tab: empty to start, saying what it tracks", ev("VendorProfit.Panel.ActiveTab()") == "history"
       and ev("VendorProfit.HistoryPanel._test.Frame().empty:IsShown()") and ev("VendorProfitPanel.tabs.history.label") == "Profit History")
+run('__blends = {}; for _, tab in pairs(VendorProfitPanel.tabs) do __blends[#__blends + 1] = tab:GetCheckedTexture().__blend end')
+check("the selected tab's glow is added on, not drawn over its icon (it went black)",
+      len(ev("__blends")) >= 4 and all(b == "ADD" for b in ev("__blends").values()))
 
 # Day 1: buy a Copper Bar at auction for 1s (taken from its mail), craft, sell to a vendor for 2s.
 run('__stub.invoiceMails = { { itemID = 2840, n = 1, subject = "Auction won: Copper Bar", invoice = { type = "buyer", itemName = "Copper Bar", bid = 100, count = 1 } } }')
@@ -3522,7 +3528,7 @@ check("priced: the 3 at 40c passed over as bait; matching 1s; the queued 200, no
       and has_line(ev, "Post 200 Test Shells at", "skipping a few suspiciously cheap"))
 check("...and the cheapest prices found listed in To do's box, the bait marked", section(ev, "Listed now: Test Shells")[:3] == [
       ev("VendorProfit.FormatMoney(40)") + " | x3 |cff808080(skipped)|r",
-      ev("VendorProfit.FormatMoney(100)") + " | x600", ev("VendorProfit.FormatMoney(105)") + " | x200"])
+      "|cffffd100\u00bb|r " + ev("VendorProfit.FormatMoney(100)") + " | x600", ev("VendorProfit.FormatMoney(105)") + " | x200"])
 check("no Skip any more: the Post Queue's x keeps an item", ev('VendorProfit.ProductionPage._test.FindButton("Skip")') is None)
 run(POST + ':Click()')
 posts = lambda: [(p.kind, p.itemID, p.duration, p.quantity, p.price) for p in ev("__stub.ah.posts").values()]
@@ -3555,6 +3561,34 @@ run(POST + ':Click()')
 check("...the first click only arms it", len(posts()) == n and ev(POST + ".__text").find("Post anyway") >= 0)
 run(POST + ':Click(); __stub.Advance(0.5)')
 check("...the second posts", len(posts()) == n + 1 and posts()[-1][1] == 50004)
+
+# A price clicked in the listed prices: Post posts at it instead.
+run('''
+    __stub.items["item:50031"] = { name = "Picked Thing", cached = true, sellPrice = 1 }
+    __stub.PutInBags(0, 6, 50031, 4)
+    VendorProfit.History._test.SetStock(50031, { { n = 4, cost = 100, bought = 100, crafted = true, time = time() } })
+    __stub.ah.listings[50031] = { { unitPrice = 90, quantity = 5 }, { unitPrice = 150, quantity = 9 }, { unitPrice = 200, quantity = 9 } }
+    VendorProfit.Poster.Crafted(50031, 4)
+''')
+run(POST + ':Click(); __stub.Advance(0.5)')
+LR = lambda copper: 'VendorProfit.ProductionPage._test.TodoRow(VendorProfit.FormatMoney(%d))' % copper
+check("the price Post posts at is marked in the listed prices, and says so hovered",
+      ev("%s.Current().price" % P) == 90 and ev(LR(90) + ".left:GetText()").find("\u00bb") >= 0
+      and ev(LR(90) + ".hit.tooltip") == "Post posts at this price." and ev(LR(90) + ".hit.onClick") is None)
+check("...the others can be clicked: hovered, each says so",
+      ev(LR(150) + ".hit.tooltip") == "Click: post at %s each instead (then click Post)." % ev("VendorProfit.FormatMoney(150)")
+      and ev(LR(150) + ".left:GetText()").find("\u00bb") < 0)
+n = len(posts())
+run('%s.hit.onClick()' % LR(150))
+check("clicking one picks it: nothing posted, the note and the mark move to it",
+      len(posts()) == n and ev("%s.Current().price" % P) == 150 and ev("%s.Status()" % P) == "ready"
+      and has_line(ev, "Post 4 Picked Thing at", ev("VendorProfit.FormatMoney(150)"), "the price you picked")
+      and ev(LR(150) + ".left:GetText()").find("\u00bb") >= 0 and ev(LR(90) + ".hit.onClick") is not None)
+run(POST + ':Click()')
+check("...then Post posts at it", len(posts()) == n + 1 and posts()[-1] == ("commodity", 50031, 1, 4, 150))
+check("...and the prices can't be clicked while it posts", ev(LR(200) + ".hit.onClick") is None)
+run('__stub.Advance(0.5)')
+check("...posted", "Posted 4 Picked Thing" in " ".join(lines(ev)))
 
 # Nothing listed: up from the last known price; never seen: off the queue.
 run('''
@@ -3765,7 +3799,7 @@ run(POST + ':Click(); __stub.Advance(0.5)')
 h = headings(ev)
 check("posting before buying and crafting: the prices first in the box, titled with the item",
       "Listed now: Early Thing" in h and "Buy" in h and h.index("Listed now: Early Thing") < h.index("Buy")
-      and section(ev, "Listed now: Early Thing") == [ev("VendorProfit.FormatMoney(500)") + " | x10"])
+      and section(ev, "Listed now: Early Thing") == ["|cffffd100\u00bb|r " + ev("VendorProfit.FormatMoney(500)") + " | x10"])
 check("no errors posting early", ev("#__stub.errors") == 0)
 
 # --- An empty Shopping List: every section, saying what it's for ---------------------

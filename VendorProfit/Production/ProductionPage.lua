@@ -1092,6 +1092,8 @@ local function AddToDo(plan)
             end
             if item.guess then
                 note = note .. " " .. string.format(L.POST_GUESSED, Money(item.guess))
+            elseif item.picked then
+                note = note .. " " .. L.POST_PICKED
             elseif item.skipped and item.skipped > 0 then
                 note = note .. " " .. L.POST_SKIPPED_CHEAP
             end
@@ -1108,7 +1110,29 @@ local function AddToDo(plan)
                     if index <= (item.skipped or 0) then
                         right = right .. " " .. Gray(L.POST_LISTED_SKIPPED)
                     end
-                    rows[index] = { Money(group.price), right }
+                    -- The price Post posts at is marked, as the next craft is.
+                    local price = Money(group.price)
+                    if group.price == item.price then
+                        price = NORMAL_FONT_COLOR:WrapTextInColorCode(L.NEXT_MARK) .. " " .. price
+                    end
+                    rows[index] = { price, right }
+                    -- Click another price to post at it instead
+                    -- (Poster.Pick); Post still posts.
+                    if Poster.Status() == "ready" then
+                        if group.price == item.price then
+                            rows[index].tooltip = L.POST_LISTED_CHOSEN
+                        else
+                            local tooltip = string.format(L.POST_LISTED_HELP, Money(group.price))
+                            if Poster.BelowCost(group.price) then
+                                tooltip = tooltip .. " " .. string.format(L.POST_LISTED_BELOW_COST, Money(item.cost))
+                            end
+                            rows[index].tooltip = tooltip
+                            rows[index].onClick = function()
+                                GameTooltip:Hide()
+                                Poster.Pick(group.price)
+                            end
+                        end
+                    end
                 end
                 -- First in the box, posting started early or not, so the
                 -- prices are in view; titled with the item, so the box
