@@ -504,12 +504,12 @@ time" route mode).
   that stale one recorded it again in place of the mail really taken: Open
   All recorded one Whitesoul Helm sale three times. The stub now answers a
   take a moment later, as the game does.
-- **Click a listed price to post at it** (2026-12-05), Josh's: the Post
-  step's "Listed now" prices post at the clicked price straight away, from
-  the click, as Post does (the game only posts from a click). Below what it
-  cost, the first click only arms it, the same rule as Post; a new price
-  needs arming again. One click rather than "pick, then Post": the list is
-  what's on the market, so the price is already in view.
+- **Pick a listed price to post at** (2026-12-05), Josh's: click a price
+  in the Post step's "Listed now" list and Post posts at it instead of the
+  one chosen for you; the price in use is marked » there. Clicking only
+  picks: posting stays the Post click. (First built as posting straight
+  from the row's click; Josh wanted to choose, then post.) Below what it
+  cost, a picked price needs arming again, as Post's rule says.
 
 - **A post's timeout counts quiet time** (2026-11-23): a multisell of
   things that don't stack posts one auction at a time, and can take longer

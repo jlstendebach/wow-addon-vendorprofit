@@ -602,18 +602,16 @@ function Poster.Post()
     Changed()
 end
 
--- A price clicked in the Post step's list of listed prices: posts at it
--- instead, the same as Post (below cost, the first click only arms it; a
--- new price needs arming again). Called from the click, as Post is.
-function Poster.PostAt(price)
+-- A price clicked in the Post step's list of listed prices: Post posts at
+-- it instead of the one chosen for you. Only picks: posting is still the
+-- Post click (and below cost, a new price needs arming again).
+function Poster.Pick(price)
     local item = current
-    if status ~= "ready" or item == nil or price == nil then
+    if status ~= "ready" or item == nil or price == nil or price == item.price then
         return
     end
-    if price ~= item.price then
-        item.price, item.picked, item.armed = price, true, nil
-    end
-    Poster.Post()
+    item.price, item.picked, item.armed = price, true, nil
+    Changed()
 end
 
 -- Bags changed while posting: done once all of it has left. A post that

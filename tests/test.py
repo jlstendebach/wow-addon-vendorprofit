@@ -3528,7 +3528,7 @@ check("priced: the 3 at 40c passed over as bait; matching 1s; the queued 200, no
       and has_line(ev, "Post 200 Test Shells at", "skipping a few suspiciously cheap"))
 check("...and the cheapest prices found listed in To do's box, the bait marked", section(ev, "Listed now: Test Shells")[:3] == [
       ev("VendorProfit.FormatMoney(40)") + " | x3 |cff808080(skipped)|r",
-      ev("VendorProfit.FormatMoney(100)") + " | x600", ev("VendorProfit.FormatMoney(105)") + " | x200"])
+      "|cffffd100\u00bb|r " + ev("VendorProfit.FormatMoney(100)") + " | x600", ev("VendorProfit.FormatMoney(105)") + " | x200"])
 check("no Skip any more: the Post Queue's x keeps an item", ev('VendorProfit.ProductionPage._test.FindButton("Skip")') is None)
 run(POST + ':Click()')
 posts = lambda: [(p.kind, p.itemID, p.duration, p.quantity, p.price) for p in ev("__stub.ah.posts").values()]
@@ -3562,7 +3562,7 @@ check("...the first click only arms it", len(posts()) == n and ev(POST + ".__tex
 run(POST + ':Click(); __stub.Advance(0.5)')
 check("...the second posts", len(posts()) == n + 1 and posts()[-1][1] == 50004)
 
-# A price clicked in the listed prices: posted at it instead.
+# A price clicked in the listed prices: Post posts at it instead.
 run('''
     __stub.items["item:50031"] = { name = "Picked Thing", cached = true, sellPrice = 1 }
     __stub.PutInBags(0, 6, 50031, 4)
@@ -3572,17 +3572,20 @@ run('''
 ''')
 run(POST + ':Click(); __stub.Advance(0.5)')
 LR = lambda copper: 'VendorProfit.ProductionPage._test.TodoRow(VendorProfit.FormatMoney(%d))' % copper
-check("listed prices can be clicked: hovered, each says what it posts",
-      ev("%s.Current().price" % P) == 90 and ev(LR(150) + ".hit.tooltip") == "Click: post 4 Picked Thing at %s each."
-      % ev("VendorProfit.FormatMoney(150)"))
-check("...one below what they cost you says so", "below what they cost you" in ev(LR(90) + ".hit.tooltip"))
+check("the price Post posts at is marked in the listed prices, and says so hovered",
+      ev("%s.Current().price" % P) == 90 and ev(LR(90) + ".left:GetText()").find("\u00bb") >= 0
+      and ev(LR(90) + ".hit.tooltip") == "Post posts at this price." and ev(LR(90) + ".hit.onClick") is None)
+check("...the others can be clicked: hovered, each says so",
+      ev(LR(150) + ".hit.tooltip") == "Click: post at %s each instead (then click Post)." % ev("VendorProfit.FormatMoney(150)")
+      and ev(LR(150) + ".left:GetText()").find("\u00bb") < 0)
 n = len(posts())
-run('%s.hit.onClick()' % LR(90))
-check("clicking one below cost only arms it, as Post does", len(posts()) == n and ev(POST + ".__text").find("Post anyway") >= 0)
 run('%s.hit.onClick()' % LR(150))
-check("clicking another posts at that price at once", len(posts()) == n + 1
-      and posts()[-1] == ("commodity", 50031, 1, 4, 150) and ev("%s.Status()" % P) == "posting")
-check("...the note says it's the price you picked", has_line(ev, "Post 4 Picked Thing at", "the price you picked"))
+check("clicking one picks it: nothing posted, the note and the mark move to it",
+      len(posts()) == n and ev("%s.Current().price" % P) == 150 and ev("%s.Status()" % P) == "ready"
+      and has_line(ev, "Post 4 Picked Thing at", ev("VendorProfit.FormatMoney(150)"), "the price you picked")
+      and ev(LR(150) + ".left:GetText()").find("\u00bb") >= 0 and ev(LR(90) + ".hit.onClick") is not None)
+run(POST + ':Click()')
+check("...then Post posts at it", len(posts()) == n + 1 and posts()[-1] == ("commodity", 50031, 1, 4, 150))
 check("...and the prices can't be clicked while it posts", ev(LR(200) + ".hit.onClick") is None)
 run('__stub.Advance(0.5)')
 check("...posted", "Posted 4 Picked Thing" in " ".join(lines(ev)))
@@ -3796,7 +3799,7 @@ run(POST + ':Click(); __stub.Advance(0.5)')
 h = headings(ev)
 check("posting before buying and crafting: the prices first in the box, titled with the item",
       "Listed now: Early Thing" in h and "Buy" in h and h.index("Listed now: Early Thing") < h.index("Buy")
-      and section(ev, "Listed now: Early Thing") == [ev("VendorProfit.FormatMoney(500)") + " | x10"])
+      and section(ev, "Listed now: Early Thing") == ["|cffffd100\u00bb|r " + ev("VendorProfit.FormatMoney(500)") + " | x10"])
 check("no errors posting early", ev("#__stub.errors") == 0)
 
 # --- An empty Shopping List: every section, saying what it's for ---------------------
