@@ -436,6 +436,7 @@ function UnitCastingInfo(unit) if unit == "player" then return stub.casting end 
 function ButtonFrameTemplate_HidePortrait() end
 function ButtonFrameTemplate_HideButtonBar() end
 ERR_ITEM_NOT_FOUND, ERR_NOT_ENOUGH_MONEY = "Item not found.", "You don't have enough money."
+ERR_AUCTION_DATABASE_ERROR = "Internal auction error"
 ERR_AUCTION_BID_PLACED, ERR_AUCTION_WON_S = "Bid accepted.", "You won an auction for %s"
 Enum = { AuctionHouseNotification = { AuctionWon = 4 }, CraftingReagentType = { Basic = 0, Optional = 1 }, TradeskillRelativeDifficulty = { Optimal = 0, Medium = 1, Easy = 2, Trivial = 3 }, PlayerInteractionType = { Auctioneer = 21, Merchant = 5 } }
 

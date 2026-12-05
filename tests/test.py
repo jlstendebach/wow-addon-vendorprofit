@@ -880,11 +880,14 @@ check("won: recorded, and Buy moves to the next", ev("VendorProfit.Shopper.Statu
 check("one fewer to buy", ev("VendorProfit.Shopper.Summary().plan.buy[3576].quantity") == n - 1)
 searches = ev("#__stub.ah.searches")
 run('__stub.ah.goneNext = true'); click(run, "buy"); run('__stub.Advance(0.5)')
-check("bought by someone else first: says so, and Buy goes on to the next cheapest without a new scan",
+check("'not found': not taken as the answer at once (a win may still come), Buy held",
+      ev("VendorProfit.Shopper.Status()") == "buying" and not ev(BUY + ":IsEnabled()"))
+run('__stub.Advance(3)')
+check("...then bought by someone else first: says so, and Buy goes on to the next cheapest without a new scan",
       "bought by someone else first" in ev("(VendorProfit.Shopper.Message())")
       and ev("VendorProfit.Shopper.Status()") == "ready" and ev("#__stub.ah.searches") == searches
       and ev(BUY + ".tooltip") == "Buy 1 Tin Bar for |cffffffff80c|r" and ev("VendorProfit.Order.Spent()") == 70)
-run('__stub.ah.bidError = ERR_NOT_ENOUGH_MONEY'); click(run, "buy"); run('__stub.Advance(2)')
+run('__stub.ah.bidError = ERR_NOT_ENOUGH_MONEY'); click(run, "buy"); run('__stub.Advance(5)')
 check("any other error: nothing recorded, and it scans the item again",
       ev("VendorProfit.Order.Spent()") == 70 and ev("#__stub.ah.searches") == searches + 1
       and ev("VendorProfit.Shopper.Status()") == "ready")
@@ -931,7 +934,7 @@ check("won: one bought for 70c, two left in the row, still 70c next", ev("__stub
       and ev("__stub.bags[3576]") == 1 and ev("VendorProfit.Shopper._test.Listing(3576).rows[1].quantity") == 2
       and ev(BUY + ".tooltip") == "Buy 1 Tin Bar for |cffffffff70c|r")
 searches = ev("#__stub.ah.searches")
-run('__stub.ah.goneNext = true'); click(run, "buy"); run('__stub.Advance(2)')
+run('__stub.ah.goneNext = true'); click(run, "buy"); run('__stub.Advance(5)')
 check("'not found' with more in the row: searched again rather than dropping the rest",
       ev("#__stub.ah.searches") == searches + 1 and ev("VendorProfit.Shopper.Status()") == "ready")
 check("no errors buying grouped auctions", ev("#__stub.errors") == 0)
@@ -1016,14 +1019,37 @@ click(run, "buy"); run('__stub.Advance(0.1)')
 check("nothing at that price in the results any more: no bid, searched again", ev("#__stub.ah.bids") == bids + 1
       and ev("#__stub.ah.searches") == searches + 1 and "changed since the scan" in ev("(VendorProfit.Shopper.Message())"))
 run('__stub.Advance(3)')
-# The game drops the buyout (busy): said at once, Buy offered again.
-run('__stub.ah.noBidReply = true')
+# A dropped message just after the bid isn't the bid's answer (Guardian
+# Gloves, 2026-12-04: dropped 0.3s after the bid, won 1.3s later). Buy
+# stays held until the real answer, and the win is recorded.
+before_s = spent()
+run('__stub.ah.wonBy = "completed"; __stub.ah.wonLate = 1.5')
+click(run, "buy"); run('__stub.Advance(0.3); __stub.Fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED")')
+check("a dropped message mid-buyout: still buying, Buy held, nothing said", ev("VendorProfit.Shopper.Status()") == "buying"
+      and not ev(BUY + ":IsEnabled()") and (ev("(VendorProfit.Shopper.Message())") or "") == "")
 click(run, "buy")
-run('__stub.Fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED")')
-check("a buyout the game drops: said at once, Buy ready again", ev("VendorProfit.Shopper.Status()") == "ready"
-      and "busy and didn't buy" in ev("(VendorProfit.Shopper.Message())"))
-run('__stub.ah.noBidReply = false; __stub.Advance(20)')
+check("...clicking again does nothing", ev("#__stub.ah.bids") == bids + 2)
+run('__stub.Advance(1.5)')
+price = ev("__stub.ah.bids[#__stub.ah.bids][2]")
+check("...the win that follows is recorded, once, and Buy moves on", spent() == before_s + price
+      and ev("VendorProfit.Shopper.Status()") == "ready"
+      and ev("(VendorProfit.Shopper.Message())") == "Bought 1 Tin Bar for |cffffffff%dc|r." % price)
+run('__stub.ah.wonLate = nil; __stub.Advance(20)')
 check("...no 'No reply' later", "No reply" not in (ev("(VendorProfit.Shopper.Message())") or ""))
+# An error message that isn't the bid's answer, then the win: bought, not
+# "failed" (and not offered again).
+before_s = spent()
+run('__stub.ah.wonLate = 1.5')
+click(run, "buy"); run('__stub.Advance(0.2); __stub.Fire("UI_ERROR_MESSAGE", 0, ERR_AUCTION_DATABASE_ERROR)')
+run('__stub.Advance(1.5)')
+price = ev("__stub.ah.bids[#__stub.ah.bids][2]")
+check("an error then the win: recorded, not called failed", spent() == before_s + price
+      and ev("VendorProfit.Shopper.Status()") == "ready" and "failed" not in ev("(VendorProfit.Shopper.Message())"))
+run('__stub.Advance(5)')
+check("...and still not, once the settle time has passed", "failed" not in ev("(VendorProfit.Shopper.Message())")
+      and spent() == before_s + price)
+run('__stub.ah.wonLate = nil; __stub.ah.wonBy = nil')
+bids = ev("#__stub.ah.bids") - 2  # the next check counts on two bids since
 run('__stub.ah.ready = false')
 click(run, "buy")
 check("clicked as the auction house got busy: nothing sent, the button shows it held", ev("#__stub.ah.bids") == bids + 2

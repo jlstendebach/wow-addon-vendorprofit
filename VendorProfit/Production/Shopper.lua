@@ -65,6 +65,12 @@ Shopper.QUOTE_TIMEOUT = 10
 -- quote: say so at once rather than wait out the timeout.
 Shopper.QUOTE_DROP_WINDOW = 1
 Shopper.PURCHASE_TIMEOUT = 15
+-- An error message during a buyout is only taken as its answer this long
+-- after the bid, if no win came first. The game's errors don't say what
+-- they're about, and Forever answers a buyout 0.4 to 1.8 seconds after the
+-- bid (buy trace, 2026-12-04): calling it failed sooner could miss a win
+-- and offer the same purchase again.
+Shopper.BID_SETTLE = 3
 Shopper.THROTTLE_POLL = 0.2
 -- Searches wait for room under the server's search limit
 -- (AuctionHouse.SearchWait) rather than wait out a timeout.
@@ -786,15 +792,12 @@ end
 -- The game dropped a request: the search waiting on one is sent again (a
 -- few times at most), rather than waiting out its timeout. (A dropped quote
 -- can't be asked for again without a click; it times out and says so.)
+--
+-- Never for a buyout: the dropped message isn't necessarily ours. Guardian
+-- Gloves (2026-12-04): dropped 0.3s after the bid, and the bid went through
+-- 1.3s later, after the addon had already said it hadn't and offered
+-- another pair. A buyout waits for its answer (or the timeout).
 local function OnMessageDropped()
-    -- Our buyout, just sent: it won't go through, so Buy is offered again.
-    local bidding = purchase
-    if bidding and status == "buying" and bidding.auctionID and bidding.askedAt
-        and GetTime() - bidding.askedAt <= Shopper.QUOTE_DROP_WINDOW then
-        SetMessage(string.format(L.BID_BUSY, ItemName(bidding.itemID)), true)
-        EndPurchase("ready")
-        return
-    end
     -- Our quote request, just sent: it won't come, so Buy is offered again.
     local quoting = purchase
     if quoting and status == "quoting" and quoting.askedAt
@@ -1189,17 +1192,13 @@ end
 -- Buying a single auction failed. The game says so as an error message:
 -- "item not found" means someone else bought it first, so that auction is
 -- dropped and Buy goes on to the next cheapest; anything else scans the item
--- again. (Error messages aren't secret on Forever, but are checked like
--- chat in case that changes.)
-local function OnErrorMessage(_, text)
-    if purchase == nil or status ~= "buying" or not purchase.auctionID or not VendorProfit.CanRead(text)
-        or text == nil then
-        return
-    end
-    local itemID = purchase.itemID
+-- again. Not at once: see BID_SETTLE. (Error messages aren't secret on
+-- Forever, but are checked like chat in case that changes.)
+local function BidFailed(current, text)
+    local itemID = current.itemID
     if text == ERR_ITEM_NOT_FOUND then
         local listing = listings[itemID]
-        local row = listing and FindAuction(listing, purchase.auctionID)
+        local row = listing and FindAuction(listing, current.auctionID)
         if row and row.quantity > 1 then
             -- A row with more up: its ID may have gone with the one sold, so
             -- search again for fresh ones rather than dropping the rest.
@@ -1209,18 +1208,36 @@ local function OnErrorMessage(_, text)
             return
         end
         if listing then
-            RemoveAuction(listing, purchase.auctionID)
+            RemoveAuction(listing, current.auctionID)
         end
         SetMessage(string.format(L.AUCTION_GONE, ItemName(itemID)), true)
         EndPurchase("ready")
         return
     end
-    for _, name in ipairs({ "ERR_AUCTION_DATABASE_ERROR", "ERR_AUCTION_HIGHER_BID", "ERR_AUCTION_BID_OWN",
-        "ERR_NOT_ENOUGH_MONEY", "ERR_ITEM_MAX_COUNT" }) do
+    SetMessage(string.format(L.PURCHASE_FAILED, ItemName(itemID)), true)
+    purchase = nil
+    Rescan(itemID)
+end
+
+local BID_ERRORS = { "ERR_ITEM_NOT_FOUND", "ERR_AUCTION_DATABASE_ERROR", "ERR_AUCTION_HIGHER_BID",
+    "ERR_AUCTION_BID_OWN", "ERR_NOT_ENOUGH_MONEY", "ERR_ITEM_MAX_COUNT" }
+
+local function OnErrorMessage(_, text)
+    local current = purchase
+    if current == nil or status ~= "buying" or not current.auctionID or current.error
+        or not VendorProfit.CanRead(text) or text == nil then
+        return
+    end
+    for _, name in ipairs(BID_ERRORS) do
         if _G[name] ~= nil and text == _G[name] then
-            SetMessage(string.format(L.PURCHASE_FAILED, ItemName(itemID)), true)
-            purchase = nil
-            Rescan(itemID)
+            -- The first answer-like error is kept; a win before the settle
+            -- time still counts (OnAuctionWon ends the purchase).
+            current.error = text
+            C_Timer.After(math.max(0, current.askedAt + Shopper.BID_SETTLE - GetTime()), function()
+                if purchase == current and status == "buying" then
+                    BidFailed(current, current.error)
+                end
+            end)
             return
         end
     end

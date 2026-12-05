@@ -697,6 +697,24 @@ opens.
   temporary trace (VendorProfitCharDB.buyTrace: each PlaceBid and every
   auction house event in the 20 seconds after it, plus every search) to
   read what Forever actually does. Take the trace out once it's known.
+- **Answered by the trace** (2026-12-04): all 11 buyouts traced were
+  answered with AUCTION_HOUSE_PURCHASE_COMPLETED and the formatted "won"
+  notice for that auction ID (and BIDS_UPDATED just before), 0.4 to 1.8
+  seconds after the bid. The "first click does nothing" is the search
+  again (the latest-search rule above), as designed. The trace stays until
+  the fix below is seen working in game.
+- **A buyout is never called failed early** (2026-12-04): Josh clicked Buy
+  twice on Guardian Gloves; the second said "The auction house was busy and
+  didn't buy" but bought them, and the plan then wanted another pair. The
+  trace: a dropped-message event 0.3s after the bid (taken as the bid
+  being dropped, so the purchase ended and Buy came back), then the win
+  1.3s later, which no longer had a purchase to record. The throttle's
+  dropped event doesn't say which request it was. Now a dropped event
+  never ends a buyout, and an error message only counts as the answer if
+  no win comes within BID_SETTLE (3s) of the bid; until then Buy stays
+  held. Wrongly saying "failed" is what lets a second click over-buy, so
+  every doubt waits for the real answer (or the 15s timeout, which says to
+  check the mailbox and still records a late win).
 
 ## Crafting
 
