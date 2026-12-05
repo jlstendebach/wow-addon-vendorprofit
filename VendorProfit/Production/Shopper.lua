@@ -127,15 +127,16 @@ end
 
 -- Buy trace (temporary) ---------------------------------------------------------
 
--- Buying gear on Forever sometimes does nothing on the first click (no gold
--- taken, no error) and works on the next. To see what the game actually
--- says, each PlaceBid (anyone's) and every auction house event and search
--- in the TRACE_WINDOW seconds after it are written to
+-- What the game actually says around a purchase: each PlaceBid, quote
+-- request and commodity purchase (anyone's), and every auction house event
+-- and search in the TRACE_WINDOW seconds after it, are written to
 -- VendorProfitCharDB.buyTrace (the last TRACE_MAX lines), to read from the
--- saved file. Not shown in game. To come out once the cause is known.
+-- saved file. Not shown in game. It found the gear buyout problem
+-- (2026-12-04); now also commodities, for Runecloth's repeated "failed"
+-- (2026-12-05). To come out once that's known.
 Shopper.TRACE_MAX = 400
 Shopper.TRACE_WINDOW = 20
-local lastBidAt = -math.huge
+local lastBuyAt = -math.huge
 
 local function TraceArg(value)
     if not VendorProfit.CanRead(value) then
@@ -165,15 +166,19 @@ local function Trace(what, ...)
 end
 
 local function Tracing()
-    return GetTime() - lastBidAt <= Shopper.TRACE_WINDOW
+    return GetTime() - lastBuyAt <= Shopper.TRACE_WINDOW
 end
 
-if C_AuctionHouse.PlaceBid then
-    hooksecurefunc(C_AuctionHouse, "PlaceBid", function(auctionID, amount)
-        lastBidAt = GetTime()
-        Trace("PlaceBid", auctionID, amount, "ready=" .. tostring(C_AuctionHouse.IsThrottledMessageSystemReady()),
-            "status=" .. status)
-    end)
+for _, name in ipairs({ "PlaceBid", "StartCommoditiesPurchase", "ConfirmCommoditiesPurchase" }) do
+    if C_AuctionHouse[name] then
+        hooksecurefunc(C_AuctionHouse, name, function(...)
+            lastBuyAt = GetTime()
+            local args = { ... }
+            args[#args + 1] = "ready=" .. tostring(C_AuctionHouse.IsThrottledMessageSystemReady())
+            args[#args + 1] = "status=" .. status
+            Trace(name, unpack(args))
+        end)
+    end
 end
 
 function Shopper.Status()
@@ -1015,7 +1020,13 @@ local function OnPurchaseFailed()
         return
     end
     local itemID = purchase.itemID
-    SetMessage(string.format(L.PURCHASE_FAILED, ItemName(itemID)), true)
+    -- With the game's reason when it gave one (an error message just
+    -- before), so it's clear whether the game or the addon said no.
+    if purchase.error then
+        SetMessage(string.format(L.PURCHASE_FAILED_SAID, ItemName(itemID), purchase.error), true)
+    else
+        SetMessage(string.format(L.PURCHASE_FAILED, ItemName(itemID)), true)
+    end
     purchase = nil
     Rescan(itemID)
 end
@@ -1224,8 +1235,13 @@ local BID_ERRORS = { "ERR_ITEM_NOT_FOUND", "ERR_AUCTION_DATABASE_ERROR", "ERR_AU
 
 local function OnErrorMessage(_, text)
     local current = purchase
-    if current == nil or status ~= "buying" or not current.auctionID or current.error
-        or not VendorProfit.CanRead(text) or text == nil then
+    if current == nil or status ~= "buying" or current.error or not VendorProfit.CanRead(text) or text == nil then
+        return
+    end
+    -- A commodity purchase has its own failed event (OnPurchaseFailed); the
+    -- game's reason, if it gives one, is kept to say there.
+    if not current.auctionID then
+        current.error = text
         return
     end
     for _, name in ipairs(BID_ERRORS) do

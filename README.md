@@ -353,7 +353,7 @@ Saved data, per character (`VendorProfitCharDB`):
 - `bestSellersSort = { key, ascending }`: how Profit History's Best Sellers is sorted.
 - `auctions = { counts, sold, time }`: how many of each item you had up for auction at your last visit to the auction house, how many sold with the gold not sent yet, and when.
 - `mailTrace`: temporary, for finding why items back from expired auctions sometimes aren't queued to post: what happened at the mailbox (each take, what arrived, what was queued), the last 400 lines. Not shown in game.
-- `buyTrace`: temporary, for finding why buying gear sometimes does nothing on the first click: what happened around each buyout (the game's calls and auction house events), the last 400 lines. Not shown in game.
+- `buyTrace`: temporary, for finding why buying goes wrong: what happened around each buyout and commodity purchase (the game's calls and auction house events), the last 400 lines. Not shown in game.
 - `history = { stock, missing, sales, items, daily, purchases }`: what the items you have cost you, recorded items not seen anywhere (kept 31 days), your last 10,000 sales, every sale added up per item, older sales added up per item per day, and your last 5,000 purchases.
 - `historyRange`: Profit History's range.
 - `goldRange`: the Gold tab's range.

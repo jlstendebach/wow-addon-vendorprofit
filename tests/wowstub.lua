@@ -885,7 +885,14 @@ C_AuctionHouse = {
         ah.confirms[#ah.confirms + 1] = { id, quantity }
         if ah.noPurchaseReply then return end
         Later(function()
-            if ah.failNext then ah.failNext = false; stub.Fire("COMMODITY_PURCHASE_FAILED") return end
+            -- ah.failNext: fails; a string is the game's reason, said first
+            -- as an error message.
+            if ah.failNext then
+                if type(ah.failNext) == "string" then stub.Fire("UI_ERROR_MESSAGE", 0, ah.failNext) end
+                ah.failNext = false
+                stub.Fire("COMMODITY_PURCHASE_FAILED")
+                return
+            end
             local total = WalkListings(id, quantity)
             -- remove bought listings
             local left = quantity

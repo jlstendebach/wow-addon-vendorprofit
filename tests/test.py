@@ -767,6 +767,15 @@ check("failed purchase: nothing recorded", ev("VendorProfit.Order.InMail(2770)")
 check("failed purchase: says so and rescans", any("failed" in l for l in lines(ev)) and ev("VendorProfit.Shopper.Status()") == "scanning")
 run('__stub.Advance(2)')
 check("...then ready again", ev("VendorProfit.Shopper.Status()") == "ready" and ev("#__stub.ah.searches") == searches + 1)
+run('__stub.ah.failNext = ERR_AUCTION_DATABASE_ERROR')
+click(run, "buy"); run('__stub.Advance(0.5)'); click(run, "buy"); run('__stub.Advance(0.15)')
+check("failed with the game's reason: says it, so it's clear the game said no",
+      "Buying Copper Ore failed (the game said: Internal auction error)." in ev("(VendorProfit.Shopper.Message())"))
+check("...the quote and the purchase traced, with what the game said",
+      any(" StartCommoditiesPurchase 2770 " in l for l in ev("VendorProfitCharDB.buyTrace").values())
+      and any(" ConfirmCommoditiesPurchase 2770 " in l for l in ev("VendorProfitCharDB.buyTrace").values())
+      and any(l.endswith(" UI_ERROR_MESSAGE 0 Internal auction error") for l in ev("VendorProfitCharDB.buyTrace").values()))
+run('__stub.Advance(2)')
 
 run('__stub.ah.noPurchaseReply = true')
 click(run, "buy"); run('__stub.Advance(0.5)'); click(run, "buy"); run('__stub.Advance(16)')

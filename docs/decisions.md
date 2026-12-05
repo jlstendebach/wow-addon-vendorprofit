@@ -1032,6 +1032,11 @@ opens.
   sell itself (the bag slot used at the merchant, confirmed by the bags
   changing), as TradeSkillMaster does; needs checking in game.
 
+- **Runecloth: "Buying failed" every time** (2026-12-05): a commodity
+  purchase the game answered with COMMODITY_PURCHASE_FAILED, again after
+  each rescan. Cause unknown: the trace only followed buyouts. It now
+  follows quotes and commodity purchases too, and the message adds the
+  game's own reason when it gives one. Next: read the trace.
 - **Save time route mode**: planned, not built (`docs/route-modes.md`).
 - **Blocked-action report**: narrow it once buying has been reliable for a
   while.
