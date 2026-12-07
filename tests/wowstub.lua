@@ -1303,11 +1303,14 @@ function stub.SellItem(itemID, n)
         stub.Fire("BAG_UPDATE_DELAYED")
     end
 end
-function stub.OpenMerchant(items)
+-- npcID: the vendor (UnitGUID("npc")), 1 if not given.
+function stub.OpenMerchant(items, npcID)
     stub.merchant = items
+    stub.npcGUID = "Creature-0-1-0-1-" .. (npcID or 1) .. "-0000000001"
     MerchantFrame:Show()
     stub.Fire("MERCHANT_SHOW")
 end
+function UnitGUID(unit) if unit == "npc" then return stub.npcGUID end end
 function stub.CloseMerchant()
     MerchantFrame:Hide()
     stub.Fire("MERCHANT_CLOSED")

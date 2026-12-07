@@ -2,11 +2,20 @@
 -- vendors charge, and the usual prices for items it hasn't.
 --
 -- Recorded prices (VendorProfitCharDB.vendorPrices, owned here): for one of
--- each item a vendor sells for gold without limit, the cheapest this
--- character has seen (a vendor can charge less than the usual price:
--- reputation discounts, which are the character's own). The merchant code
--- records what an open merchant sells (Merchant.lua); prices come first
--- everywhere (VendorProfit.GetBuyPrices). A change sends VendorPricesChanged.
+-- each item a vendor sells for gold without limit, what each vendor last
+-- charged this character, [itemID] = { [vendor] = copper }; an item's price
+-- is the cheapest of them. Vendors charge less than the usual price for
+-- reputation (each its own faction's) and for Forever's legacy Bartering
+-- talent, which are the character's own. The merchant code records what an
+-- open merchant sells (Merchant.lua); prices come first everywhere
+-- (VendorProfit.GetBuyPrices). A change sends VendorPricesChanged.
+--
+-- A vendor charging other than it did before means the character's
+-- discount changed (Bartering unlearned, a new reputation level), so every
+-- other vendor's prices are from the old discount: they're forgotten, and
+-- relearned when those vendors are next seen. (Josh, 2026-12-07: Bartering
+-- gone after a respec, and the cheapest-ever price, from when he had it,
+-- stayed forever.)
 --
 -- Usual vendor prices: what vendors charge for one of each item they sell
 -- without limit, in copper. This addon's own list: it's used only when
@@ -28,28 +37,83 @@ local VendorProfit = ns.VendorProfit
 local VendorPrices = {}
 VendorProfit.VendorPrices = VendorPrices
 
+-- Version 1 kept one price per item, the cheapest ever, with no vendor:
+-- maybe from a discount since lost, and not checkable, so it's dropped
+-- (relearned at the next vendor; Auctionator's latest seen price until
+-- then).
+local VERSION = 2
+-- Prices are per one (a batch's price divided out): equal within this.
+local SAME = 0.001
+
 local function Recorded()
     VendorProfitCharDB = VendorProfitCharDB or {}
-    VendorProfitCharDB.vendorPrices = VendorProfitCharDB.vendorPrices or {}
-    return VendorProfitCharDB.vendorPrices
+    local db = VendorProfitCharDB
+    if db.vendorPricesVersion ~= VERSION or type(db.vendorPrices) ~= "table" then
+        db.vendorPrices, db.vendorPricesVersion = {}, VERSION
+    end
+    return db.vendorPrices
 end
 
--- What this character has seen a vendor charge for one, or nil.
+-- The cheapest any vendor last charged this character for one, or nil.
 function VendorPrices.Recorded(itemID)
-    local prices = VendorProfitCharDB and VendorProfitCharDB.vendorPrices
-    return prices and prices[itemID]
+    -- Not before the saved variables are loaded (nothing made early).
+    if VendorProfitCharDB == nil then
+        return nil
+    end
+    local byVendor = Recorded()[itemID]
+    local cheapest
+    for _, each in pairs(byVendor or {}) do
+        if cheapest == nil or each < cheapest then
+            cheapest = each
+        end
+    end
+    return cheapest
 end
 
--- Records prices seen at a vendor ({ [itemID] = copper for one }), keeping
--- the cheapest seen for each. Returns whether any changed, and if so sends
--- VendorPricesChanged.
-function VendorPrices.Record(prices)
+-- Records prices seen at a vendor ({ [itemID] = copper for one }; vendor,
+-- the vendor's NPC ID). Returns whether any item's price changed, and if
+-- so sends VendorPricesChanged.
+function VendorPrices.Record(prices, vendor)
+    vendor = vendor or "?"
     local recorded = Recorded()
-    local changed = false
+    local discountChanged = false
     for itemID, each in pairs(prices) do
-        if recorded[itemID] == nil or each < recorded[itemID] then
-            recorded[itemID] = each
+        local before = recorded[itemID] and recorded[itemID][vendor]
+        if before and math.abs(before - each) > SAME then
+            discountChanged = true
+            break
+        end
+    end
+    -- Prices before, to tell whether any changed.
+    local before = {}
+    for itemID in pairs(discountChanged and recorded or prices) do
+        before[itemID] = VendorPrices.Recorded(itemID) or false
+    end
+    for itemID in pairs(prices) do
+        before[itemID] = before[itemID] or VendorPrices.Recorded(itemID) or false
+    end
+    if discountChanged then
+        for itemID, byVendor in pairs(recorded) do
+            for other in pairs(byVendor) do
+                if other ~= vendor then
+                    byVendor[other] = nil
+                end
+            end
+            if next(byVendor) == nil then
+                recorded[itemID] = nil
+            end
+        end
+    end
+    for itemID, each in pairs(prices) do
+        recorded[itemID] = recorded[itemID] or {}
+        recorded[itemID][vendor] = each
+    end
+    local changed = false
+    for itemID, was in pairs(before) do
+        local now = VendorPrices.Recorded(itemID) or false
+        if now ~= was then
             changed = true
+            break
         end
     end
     if changed then

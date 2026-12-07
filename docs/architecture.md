@@ -190,9 +190,10 @@ as it lands, and take its calls off the test's allow-list.
    waiting to be posted. Recipes sends `RecipesChanged`; Best Crafts
    redraws. Cleared 4.
 6. **Done (2026-11-29).** Vendor prices owned by Core's VendorPrices:
-   `VendorPrices.Record(prices)` keeps the cheapest seen and sends
-   `VendorPricesChanged` when one changed; `VendorPrices.Recorded(item)`
-   reads them (GetBuyPrices). Merchant only reads an open merchant's prices
+   `VendorPrices.Record(prices, vendor)` keeps each vendor's latest
+   (forgetting the others' when the character's discount changed) and
+   sends `VendorPricesChanged` when one changed; `VendorPrices.Recorded(item)`
+   reads the cheapest (GetBuyPrices). Merchant only reads an open merchant's prices
    and hands them over. Best Crafts listens for `VendorPricesChanged`, and
    for the merchant opening, changing or closing itself (Auctionator learns
    vendor prices then), instead of listening to Merchant. Ended the only

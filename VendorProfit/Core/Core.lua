@@ -351,7 +351,7 @@ VendorProfit.L = {
 function VendorProfit.GetBuyPrices(itemID)
     local api = Auctionator.API.v1
     -- What this character has seen a vendor charge (VendorPrices.lua: the
-    -- cheapest, reputation discounts and all); otherwise Auctionator's vendor
+    -- cheapest vendor's latest price, discounts and all); otherwise Auctionator's vendor
     -- price once it has seen a vendor sell the item; until then, the usual
     -- price (VendorPrices.lua too).
     local vendor = VendorProfit.VendorPrices.Recorded(itemID) or api.GetVendorPriceByItemID(ADDON_NAME, itemID)
