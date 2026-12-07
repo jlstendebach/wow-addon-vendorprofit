@@ -17,7 +17,7 @@ Banker.MOVE_TIMEOUT = 5      -- give up on a move that never finishes
 
 local bankOpen = false
 local moving              -- { queue = { move, ... }, current = move, reserved = { ["bag:slot"] = true }, someMissing }
-local message, messageIsError
+local message, messageIsError, messageAt
 
 local listeners = {}
 function Banker.OnChange(fn)
@@ -37,8 +37,14 @@ function Banker.IsMoving()
     return moving ~= nil
 end
 
+-- As Shopper.Message: the message, whether it's an error, and when.
 function Banker.Message()
-    return message, messageIsError
+    return message, messageIsError, messageAt
+end
+
+local function SetMessage(text, isError)
+    message, messageIsError = text, isError
+    messageAt = GetTime()
 end
 
 -- Containers ---------------------------------------------------------------------
@@ -126,7 +132,7 @@ end
 
 local function Finish(text, isError)
     moving = nil
-    message, messageIsError = text, isError
+    SetMessage(text, isError)
     Changed()
 end
 
@@ -204,11 +210,11 @@ function Banker.Withdraw(items)
     end
     local moves, missing = Banker.PlanMoves(items)
     if #moves == 0 then
-        message, messageIsError = L.BANK_NOTHING_FOUND, true
+        SetMessage(L.BANK_NOTHING_FOUND, true)
         Changed()
         return
     end
-    message = nil
+    SetMessage(nil)
     moving = { queue = moves, reserved = {}, someMissing = next(missing) ~= nil }
     Changed()
     Step()
@@ -221,7 +227,7 @@ end
 events:SetScript("OnEvent", function(_, event)
     bankOpen = event == "BANKFRAME_OPENED"
     if not bankOpen then
-        message = nil
+        SetMessage(nil)
     end
     Changed()
 end)

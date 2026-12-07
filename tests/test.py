@@ -3598,6 +3598,13 @@ check("...then Post posts at it", len(posts()) == n + 1 and posts()[-1] == ("com
 check("...and the prices can't be clicked while it posts", ev(LR(200) + ".hit.onClick") is None)
 run('__stub.Advance(0.5)')
 check("...posted", "Posted 4 Picked Thing" in " ".join(lines(ev)))
+# One status line: only the newest message, whichever part said it.
+run('__stub.Advance(1); __stub.Fire("BANKFRAME_OPENED"); VendorProfit.Banker.Withdraw({ { itemID = 99999, quantity = 1 } }); VendorProfit.Panel.Refresh()')
+said = " ".join(lines(ev))
+check("a newer message (the bank's) replaces the last post's: one status line",
+      ev("VendorProfit.L.BANK_NOTHING_FOUND") in said and "Posted 4 Picked Thing" not in said)
+run('__stub.Advance(1); __stub.Fire("BANKFRAME_CLOSED"); VendorProfit.Panel.Refresh()')
+check("...and when that's cleared, the older one doesn't come back", "Posted 4 Picked Thing" not in " ".join(lines(ev)))
 
 # Nothing listed: up from the last known price; never seen: off the queue.
 run('''

@@ -93,7 +93,7 @@ local SORTS = { { sortOrder = 0, reverseSort = false } } -- by price, cheapest f
 --   "buying"    waiting for the purchase to go through
 local status = "closed"
 local buyAfterScan = false   -- Buy clicked before scanning: say to click it again once scanned
-local message, messageIsError
+local message, messageIsError, messageAt
 -- itemID -> { commodity = bool, rows = { { unitPrice, quantity }, ... } },
 -- cheapest first; rows of items that don't stack are quantity auctions of
 -- one item each and also have auctionID and buyout (the price of one).
@@ -123,6 +123,7 @@ end
 
 local function SetMessage(text, isError)
     message, messageIsError = text, isError or false
+    messageAt = GetTime()
 end
 
 -- Buy trace (temporary) ---------------------------------------------------------
@@ -185,8 +186,11 @@ function Shopper.Status()
     return status
 end
 
+-- The message, whether it's an error, and when it was said or cleared (the
+-- page shows only the newest of its features' messages: a newer clear
+-- clears the line too, so an old message doesn't come back).
 function Shopper.Message()
-    return message, messageIsError
+    return message, messageIsError, messageAt
 end
 
 function Shopper.IsOpen()

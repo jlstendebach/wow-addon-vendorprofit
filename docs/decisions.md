@@ -591,6 +591,12 @@ time" route mode).
 - **Buy before a scan scans first**: a grayed-out Buy pointing at Scan was
   friction. Buy with items queued since the last scan scans just those.
 
+- **One status line** (2026-12-07), Josh's: buying, the bank and posting
+  each kept their last message, all shown at the bottom, so "Posted 2
+  Arcanite Rod" stayed under every purchase after it. Now only the newest
+  shows; a part clearing its message (a new Buy, Post or Scan) counts as
+  newest too, so an older message doesn't come back.
+
 ### Buying: what the game allows
 
 - **A price quote (StartCommoditiesPurchase) only works from a click.** Asked

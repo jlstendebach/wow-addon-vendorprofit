@@ -1311,13 +1311,22 @@ end
 
 -- Finishing ---------------------------------------------------------------------
 
--- Messages at the end, the panel's height, and the open-profession cover.
+-- The latest message at the end, the panel's height, and the
+-- open-profession cover. Buying, the bank and posting each keep their last
+-- message; only the newest is shown (Josh's: "Posted 2 Arcanite Rod" stayed
+-- under every purchase after it), as the page's one status line. A part
+-- clearing its message (starting something new) counts as newest too, so
+-- an older one doesn't come back.
 local function FinishLayout()
+    local latest, latestIsError, latestAt
     for _, source in ipairs({ Shopper, Banker, Poster }) do
-        local text, isError = source.Message()
-        if text then
-            AddRow("note", isError and Red(text) or text)
+        local text, isError, at = source.Message()
+        if at and (latestAt == nil or at >= latestAt) then
+            latest, latestIsError, latestAt = text, isError, at
         end
+    end
+    if latest then
+        AddRow("note", latestIsError and Red(latest) or latest)
     end
 
     -- With the Craft button in place and the mouse on it, cover it to open
