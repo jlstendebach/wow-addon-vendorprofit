@@ -4,9 +4,9 @@
 -- the auction house that this merchant sells for no more.
 --
 -- Opening a merchant records what it charges for each item it sells for
--- gold without limit, with Core's VendorPrices (the cheapest seen, kept per
--- character), so the plan, routes and Best Crafts use what this character
--- actually pays.
+-- gold without limit, with Core's VendorPrices (the latest from each vendor,
+-- the cheapest of them used, kept per character), so the plan, routes and
+-- Best Crafts use what this character actually pays.
 --
 -- Vendor purchases land in your bags a moment later, and the plan picks them
 -- up from there; only the gold spent is recorded on the order. Until they
@@ -74,9 +74,19 @@ local function Catalog()
     return catalog
 end
 
+-- The open merchant's NPC ID (from its GUID: Creature-0-server-instance-
+-- zone-npcID-spawn), or nil.
+local function VendorID()
+    local guid = UnitGUID and UnitGUID("npc")
+    if guid == nil or not VendorProfit.CanRead(guid) then
+        return nil
+    end
+    return tonumber(guid:match("^[^-]+%-[^-]+%-[^-]+%-[^-]+%-[^-]+%-(%d+)"))
+end
+
 -- Records the open merchant's prices: for one of each item it sells for
 -- gold without limit (limited stock can't be counted on). Returns whether
--- any changed (VendorPrices keeps the cheapest seen).
+-- any changed (see VendorPrices).
 function Merchant.Record()
     local prices = {}
     for itemID, item in pairs(Catalog()) do
@@ -84,7 +94,7 @@ function Merchant.Record()
             prices[itemID] = item.price / item.stackCount
         end
     end
-    return VendorProfit.VendorPrices.Record(prices)
+    return VendorProfit.VendorPrices.Record(prices, VendorID())
 end
 
 local function Bags(itemID)

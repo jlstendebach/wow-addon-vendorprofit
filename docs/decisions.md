@@ -591,6 +591,12 @@ time" route mode).
 - **Buy before a scan scans first**: a grayed-out Buy pointing at Scan was
   friction. Buy with items queued since the last scan scans just those.
 
+- **One status line** (2026-12-07), Josh's: buying, the bank and posting
+  each kept their last message, all shown at the bottom, so "Posted 2
+  Arcanite Rod" stayed under every purchase after it. Now only the newest
+  shows; a part clearing its message (a new Buy, Post or Scan) counts as
+  newest too, so an older message doesn't come back.
+
 ### Buying: what the game allows
 
 - **A price quote (StartCommoditiesPurchase) only works from a click.** Asked
@@ -1010,6 +1016,16 @@ opens.
   (everywhere), then Auctionator's, then the list. Tried first: using the
   open vendor's prices only while its window was open; dropped, since the
   price should be known before you get there and after you leave.
+- **...each vendor's latest, not the cheapest ever** (2026-12-07): Josh
+  had Forever's legacy Bartering talent (10% off at vendors) with his city
+  reputation discount, then respecced it away, and the cheapest-ever price
+  stayed. Now each vendor's latest price is kept (by NPC ID) and the
+  cheapest vendor's is used, since reputation discounts differ by vendor.
+  A vendor charging other than it did before means the character's
+  discount changed, so the other vendors' prices are forgotten and
+  relearned when seen. The old one-price-per-item records are dropped once
+  (no vendor, maybe an old discount); Auctionator's latest seen price
+  stands in until the next vendor.
 
 ## Releases and workflow
 
@@ -1032,6 +1048,11 @@ opens.
   sell itself (the bag slot used at the merchant, confirmed by the bags
   changing), as TradeSkillMaster does; needs checking in game.
 
+- **Runecloth: "Buying failed" every time** (2026-12-05): a commodity
+  purchase the game answered with COMMODITY_PURCHASE_FAILED, again after
+  each rescan. Cause unknown: the trace only followed buyouts. It now
+  follows quotes and commodity purchases too, and the message adds the
+  game's own reason when it gives one. Next: read the trace.
 - **Save time route mode**: planned, not built (`docs/route-modes.md`).
 - **Blocked-action report**: narrow it once buying has been reliable for a
   while.

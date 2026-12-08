@@ -767,6 +767,15 @@ check("failed purchase: nothing recorded", ev("VendorProfit.Order.InMail(2770)")
 check("failed purchase: says so and rescans", any("failed" in l for l in lines(ev)) and ev("VendorProfit.Shopper.Status()") == "scanning")
 run('__stub.Advance(2)')
 check("...then ready again", ev("VendorProfit.Shopper.Status()") == "ready" and ev("#__stub.ah.searches") == searches + 1)
+run('__stub.ah.failNext = ERR_AUCTION_DATABASE_ERROR')
+click(run, "buy"); run('__stub.Advance(0.5)'); click(run, "buy"); run('__stub.Advance(0.15)')
+check("failed with the game's reason: says it, so it's clear the game said no",
+      "Buying Copper Ore failed (the game said: Internal auction error)." in ev("(VendorProfit.Shopper.Message())"))
+check("...the quote and the purchase traced, with what the game said",
+      any(" StartCommoditiesPurchase 2770 " in l for l in ev("VendorProfitCharDB.buyTrace").values())
+      and any(" ConfirmCommoditiesPurchase 2770 " in l for l in ev("VendorProfitCharDB.buyTrace").values())
+      and any(l.endswith(" UI_ERROR_MESSAGE 0 Internal auction error") for l in ev("VendorProfitCharDB.buyTrace").values()))
+run('__stub.Advance(2)')
 
 run('__stub.ah.noPurchaseReply = true')
 click(run, "buy"); run('__stub.Advance(0.5)'); click(run, "buy"); run('__stub.Advance(16)')
@@ -2203,15 +2212,35 @@ check("items vendors don't sell: no vendor price", ev("(VendorProfit.GetBuyPrice
 # A vendor's own prices, recorded when its window opens.
 run('__stub.OpenMerchant({ { itemID = 2320, price = 9 }, { itemID = 4400, price = 1800 }, '
     '{ itemID = 3466, price = 1800, numAvailable = 5 }, { itemID = 2880, price = 400, stackCount = 5 } })')
+REC = 'VendorProfit.VendorPrices.Recorded(%d)'
 check("opening a vendor records what it charges (a reputation discount: Heavy Stock 18s, not the usual 20s)",
-      ev("VendorProfitCharDB.vendorPrices[4400]") == 1800 and ev("(VendorProfit.GetBuyPrices(4400))") == 1800)
+      ev(REC % 4400) == 1800 and ev("VendorProfitCharDB.vendorPrices[4400][1]") == 1800
+      and ev("(VendorProfit.GetBuyPrices(4400))") == 1800)
 check("...ahead of Auctionator's recorded price and the usual one", ev("(VendorProfit.GetBuyPrices(2320))") == 9)
-check("...per item, for items sold in batches", ev("VendorProfitCharDB.vendorPrices[2880]") == 80)
-check("...not limited stock, which can't be counted on", ev("VendorProfitCharDB.vendorPrices[3466]") is None)
-run('__stub.CloseMerchant(); __stub.OpenMerchant({ { itemID = 4400, price = 2000 } })')
-check("a dearer vendor later (no discount there) keeps the cheapest seen", ev("VendorProfitCharDB.vendorPrices[4400]") == 1800)
+check("...per item, for items sold in batches", ev(REC % 2880) == 80)
+check("...not limited stock, which can't be counted on", ev(REC % 3466) is None)
+run('__stub.CloseMerchant(); __stub.OpenMerchant({ { itemID = 4400, price = 2000 } }, 2)')
+check("another vendor dearer (no discount there): the cheaper one's price kept", ev(REC % 4400) == 1800
+      and ev("VendorProfitCharDB.vendorPrices[4400][2]") == 2000)
 run('__stub.CloseMerchant()')
 check("...and it's kept after the window closes", ev("(VendorProfit.GetBuyPrices(4400))") == 1800)
+# The character's discount changes (Forever's Bartering talent unlearned):
+# the first vendor charges more than it did. Every other vendor's prices
+# were from the old discount: forgotten, relearned when seen.
+run('__stub.CloseMerchant(); __stub.OpenMerchant({ { itemID = 4400, price = 1900 }, { itemID = 2880, price = 400, stackCount = 5 } }, 1)')
+check("a vendor charging more than it did: its new price is the price (not the old cheapest)",
+      ev(REC % 4400) == 1900 and ev("(VendorProfit.GetBuyPrices(4400))") == 1900)
+check("...the other vendor's prices, from the old discount, forgotten", ev("VendorProfitCharDB.vendorPrices[4400][2]") is None)
+check("...and this vendor's items it didn't change keep theirs", ev(REC % 2880) == 80 and ev(REC % 2320) == 9)
+run('__stub.CloseMerchant(); __stub.OpenMerchant({ { itemID = 4400, price = 1700 } }, 1)')
+check("...cheaper again (a discount gained): that too", ev(REC % 4400) == 1700)
+run('__stub.CloseMerchant()')
+# Saves from before kept one price per item with no vendor, maybe from a
+# discount since lost: dropped, relearned at the next vendor.
+run('VendorProfitCharDB.vendorPricesVersion = nil; VendorProfitCharDB.vendorPrices = { [4400] = 1600 }')
+check("an old save's prices (one per item, no vendor) are dropped", ev(REC % 4400) is None
+      and ev("VendorProfitCharDB.vendorPricesVersion") == 2)
+run('__stub.OpenMerchant({ { itemID = 4400, price = 1900 }, { itemID = 2320, price = 9 }, { itemID = 2880, price = 400, stackCount = 5 } }, 1); __stub.CloseMerchant()')
 # /vprofit prices: the open vendor's prices in the list's format, to paste in.
 run('__stub.items["item:2321"] = { name = "Fine Thread", cached = true }')
 run('__stub.items["item:2320"] = { name = "Coarse Thread", cached = true }')
@@ -2316,7 +2345,7 @@ check("...and the list says so: tin bars from a vendor at its price, the plan's 
       has_line(ev, "Tin Bar x29", "vendor") and not has_line(ev, "Tin Bar x29", "auction")
       and ev("VendorProfit.Shopper.Summary().plan.buy[3576].source") == "vendor")
 run('__stub.CloseMerchant()')
-check("...the price is remembered once the window closes: still from a vendor", ev("VendorProfitCharDB.vendorPrices[3576]") == 60
+check("...the price is remembered once the window closes: still from a vendor", ev("VendorProfit.VendorPrices.Recorded(3576)") == 60
       and ev("VendorProfit.Shopper.Summary().plan.buy[3576].source") == "vendor")
 check("no errors at the vendor", ev("#__stub.errors") == 0)
 
@@ -3589,6 +3618,13 @@ check("...then Post posts at it", len(posts()) == n + 1 and posts()[-1] == ("com
 check("...and the prices can't be clicked while it posts", ev(LR(200) + ".hit.onClick") is None)
 run('__stub.Advance(0.5)')
 check("...posted", "Posted 4 Picked Thing" in " ".join(lines(ev)))
+# One status line: only the newest message, whichever part said it.
+run('__stub.Advance(1); __stub.Fire("BANKFRAME_OPENED"); VendorProfit.Banker.Withdraw({ { itemID = 99999, quantity = 1 } }); VendorProfit.Panel.Refresh()')
+said = " ".join(lines(ev))
+check("a newer message (the bank's) replaces the last post's: one status line",
+      ev("VendorProfit.L.BANK_NOTHING_FOUND") in said and "Posted 4 Picked Thing" not in said)
+run('__stub.Advance(1); __stub.Fire("BANKFRAME_CLOSED"); VendorProfit.Panel.Refresh()')
+check("...and when that's cleared, the older one doesn't come back", "Posted 4 Picked Thing" not in " ".join(lines(ev)))
 
 # Nothing listed: up from the last known price; never seen: off the queue.
 run('''
@@ -4469,12 +4505,12 @@ check("a listener that stops listening hears nothing more", ev("__n") == 1)
 run('''
     __pricesChanged = 0
     VendorProfit.Events.Listen("VendorPricesChanged", function() __pricesChanged = __pricesChanged + 1 end)
-    __first = VendorProfit.VendorPrices.Record({ [2320] = 9 })
-    __again = VendorProfit.VendorPrices.Record({ [2320] = 12 })
+    __first = VendorProfit.VendorPrices.Record({ [2320] = 9 }, 101)
+    __again = VendorProfit.VendorPrices.Record({ [2320] = 12 }, 102)
 ''')
-check("a vendor price recorded: the cheapest kept, VendorPricesChanged sent only when one changed",
+check("a vendor price recorded: the cheapest vendor's used, VendorPricesChanged sent only when one changed",
       ev("__first") and not ev("__again") and ev("__pricesChanged") == 1 and ev("VendorProfit.VendorPrices.Recorded(2320)") == 9
-      and ev("VendorProfitCharDB.vendorPrices[2320]") == 9)
+      and ev("VendorProfitCharDB.vendorPrices[2320][102]") == 12)
 check("...and it comes first", ev("(VendorProfit.GetBuyPrices(2320))") == 9)
 known = set(re.findall(r"^    (\w+) = true,", (ADDON / "Core" / "Events.lua").read_text(), re.M))
 documented = set(re.findall(r"^\| `(\w+)` \|", (ADDON.parent / "docs" / "architecture.md").read_text(), re.M))

@@ -338,6 +338,7 @@ VendorProfit.L = {
     PRICE_UNAVAILABLE = "%s isn't available at that price any more. Scanning it again.",
     BOUGHT = "Bought %d %s for %s.",
     PURCHASE_FAILED = "Buying %s failed. Scanning it again.",
+    PURCHASE_FAILED_SAID = "Buying %s failed (the game said: %s). Scanning it again.",
     AUCTION_SEARCH_AGAIN = "Finding %s's auctions again: the auction house only sells from the latest search.",
     AUCTION_GONE = "%s was bought by someone else first. Buy goes on to the next cheapest.",
     AUCTION_CHANGED = "%s's auctions changed since the scan. Finding them again.",
@@ -350,7 +351,7 @@ VendorProfit.L = {
 function VendorProfit.GetBuyPrices(itemID)
     local api = Auctionator.API.v1
     -- What this character has seen a vendor charge (VendorPrices.lua: the
-    -- cheapest, reputation discounts and all); otherwise Auctionator's vendor
+    -- cheapest vendor's latest price, discounts and all); otherwise Auctionator's vendor
     -- price once it has seen a vendor sell the item; until then, the usual
     -- price (VendorPrices.lua too).
     local vendor = VendorProfit.VendorPrices.Recorded(itemID) or api.GetVendorPriceByItemID(ADDON_NAME, itemID)

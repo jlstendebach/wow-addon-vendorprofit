@@ -67,7 +67,7 @@ local status = "closed"
 -- nothing's listed), cost (per item), armed (below cost, clicked once),
 -- before, quantity, left, progress (posting) }.
 local current
-local message, messageIsError
+local message, messageIsError, messageAt
 
 local listeners = {}
 function Poster.OnChange(fn)
@@ -82,6 +82,7 @@ end
 
 local function SetMessage(text, isError)
     message, messageIsError = text, isError and true or nil
+    messageAt = GetTime()
 end
 
 function Poster.Status()
@@ -96,8 +97,9 @@ function Poster.Current()
     return current
 end
 
+-- As Shopper.Message: the message, whether it's an error, and when.
 function Poster.Message()
-    return message, messageIsError
+    return message, messageIsError, messageAt
 end
 
 local function ItemName(itemID)
