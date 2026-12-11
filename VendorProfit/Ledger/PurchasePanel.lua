@@ -3,7 +3,7 @@
 -- you paid for each one, for a gut check against today's price. Auction house purchases show up
 -- when you take them out of the mailbox; vendor purchases straight away.
 --
--- The search box, on the title line, filters by item name as you type, as
+-- The search box above the list filters by item name as you type, as
 -- on Profit History. The list can hold thousands of purchases, so it only
 -- builds the rows that fit on screen and refills them as it scrolls.
 
@@ -26,9 +26,10 @@ local PADDING = 16
 local ROW_HEIGHT = Columns.ROW_HEIGHT
 -- The text's place in a row, from the row's top: as on Best Crafts.
 local TEXT_OFFSET = -4
--- The column headings sit 16 above the list, as far below the title (12
--- tall, at -32) as Profit History's total is below its title.
-local LIST_TOP = -66
+-- Laid out as Best Crafts: the title at -32 (12 tall), the search row at
+-- -52 (20 tall), then the column headings 6 below it and 16 above the list.
+local CONTROLS_TOP = -52
+local LIST_TOP = -94
 local VISIBLE_ROWS = 15
 -- The list is in a scroll box (ScrollBox.lua): its padding and bar beside
 -- the list, its padding above and below.
@@ -343,14 +344,18 @@ local function Create(page)
     frame.heading:SetPoint("TOPLEFT", frame, "TOPLEFT", PADDING, -32)
     frame.heading:SetText(L.TAB_PURCHASES)
 
-    -- Search: filters by item name as you type, as on Profit History. On
-    -- the title line, so the list keeps its place.
+    -- Search: filters by item name as you type, as on Profit History, in a
+    -- row of its own under the title as the other tabs' controls are (on
+    -- the title line it looked squeezed against the window's top). With no
+    -- buttons beside it, it runs the row's width. The template's border
+    -- sits a few pixels outside the box, hence the 6.
     local ok, search = pcall(CreateFrame, "EditBox", nil, frame, "SearchBoxTemplate")
     if not ok then
         search = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
     end
-    search:SetSize(180, 20)
-    search:SetPoint("RIGHT", frame, "TOPRIGHT", -PADDING, -38)
+    search:SetHeight(20)
+    search:SetPoint("LEFT", frame, "TOPLEFT", PADDING + 6, CONTROLS_TOP - 10)
+    search:SetPoint("RIGHT", frame, "TOPRIGHT", -PADDING, CONTROLS_TOP - 10)
     search:SetAutoFocus(false)
     -- Hooked, not set, so the template's own placeholder and clear button
     -- keep working.

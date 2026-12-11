@@ -886,9 +886,10 @@ opens.
   already added up by day aren't in it).
 
 - **Purchase History search** (2026-12-10), Josh's: filters by item name
-  as you type, like Profit History's. On the title line rather than a
-  controls row of its own, so the list keeps its place and height. The
-  columns stay laid out for every purchase, so nothing moves as you type.
+  as you type, like Profit History's, in a row under the title laid out as
+  Best Crafts' controls (first tried on the title line: it looked squeezed
+  and out of step with the other tabs). The columns stay laid out for every
+  purchase, so nothing moves as you type.
 
 ## Gold
 
