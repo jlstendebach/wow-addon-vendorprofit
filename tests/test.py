@@ -2033,8 +2033,20 @@ run('local r = VendorProfit.PurchasePanel._test.Row(1); r.hit.__left = 10; r.dat
 run('VendorProfit.PurchasePanel._test.Row(1).hit:GetScript("OnEnter")()')
 check("hover: what you paid each, and the cheapest now", ("You paid each", "|cffffffff1s 50c|r") in [(l.left, l.right) for l in ev("GameTooltip.lines").values()])
 check("...above the row, from the top right of the column under the cursor", tooltip_at("VendorProfit.PurchasePanel._test.Row(1).hit", "VendorProfit.PurchasePanel._test.Row(1).item"))
+# Search: by item name as you type.
+run('VendorProfit.History.Bought(3576, 2, 140, "vendor"); VendorProfit.Panel.Refresh()')
+run(PF + '.search:Type("tin")')
+found = list(ev("VendorProfit.PurchasePanel._test.Lines()").values())
+check("search: only purchases of items whose name has it", len(found) == 1 and "Tin Bar x2" in found[0])
+run(PF + '.search:Type("zzz")')
+check("...none match: says so, the headings stay", not ev("VendorProfit.PurchasePanel._test.Lines()[1]")
+      and ev(PF + ".empty:IsShown()") and ev(PF + ".empty:GetText()") == "No purchases match your search."
+      and ev(PF + ".headings[1]:IsShown()"))
+run(PF + '.search:Type("")')
+check("...cleared: all of them again", len(list(ev("VendorProfit.PurchasePanel._test.Lines()").values())) == 4)
 run('VendorProfit.History._test.ClearPurchases(); VendorProfit.Panel.Refresh()')
-check("none yet: says where they come from", ev("VendorProfit.PurchasePanel._test.Frame().empty:IsShown()"))
+check("none yet: says where they come from", ev("VendorProfit.PurchasePanel._test.Frame().empty:IsShown()")
+      and ev(PF + ".empty:GetText()") == ev("VendorProfit.L.PURCHASES_EMPTY"))
 run('SlashCmdList.VENDORPROFIT("purchases")')
 check("/vprofit purchases toggles it", not ev("VendorProfit.Panel.IsShown()"))
 check("keeps up to 5,000 purchases, and 10,000 sales", ev("VendorProfit.History.MAX_PURCHASES") == 5000

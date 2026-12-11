@@ -237,7 +237,7 @@ Sales use up the item's costs oldest first. Vendor sales are read from the vendo
 
 ## Purchase History
 
-The **Purchase History** tab (or `/vprofit purchases`) lists your last 5,000 purchases, newest first, for a gut check: the date (mm/dd), the item and how many, whether it came from the auction house or a vendor, what you paid **each** and in **total**, and what one costs **now** (the cheaper of the vendor and auction prices). Click a heading to sort by it (again to reverse), saved per character. Hover a purchase for the exact time.
+The **Purchase History** tab (or `/vprofit purchases`) lists your last 5,000 purchases, newest first, for a gut check: the date (mm/dd), the item and how many, whether it came from the auction house or a vendor, what you paid **each** and in **total**, and what one costs **now** (the cheaper of the vendor and auction prices). Click a heading to sort by it (again to reverse), saved per character. Hover a purchase for the exact time. The search box above the list filters by item name as you type.
 
 Vendor purchases show up straight away, from any vendor. Auction house purchases show up when you take them out of the mailbox, read from their mail, however you bought them. These are the same purchases whose costs feed the Profit History.
 
