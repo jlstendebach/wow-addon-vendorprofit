@@ -3,8 +3,9 @@
 -- you paid for each one, for a gut check against today's price. Auction house purchases show up
 -- when you take them out of the mailbox; vendor purchases straight away.
 --
--- The list can hold thousands of purchases, so it only builds the rows that
--- fit on screen and refills them as it scrolls.
+-- The search box, on the title line, filters by item name as you type, as
+-- on Profit History. The list can hold thousands of purchases, so it only
+-- builds the rows that fit on screen and refills them as it scrolls.
 
 local _, ns = ...
 local VendorProfit = ns.VendorProfit
@@ -46,6 +47,7 @@ local pageDef
 
 local frame
 local rows = {}
+local filter = ""        -- the search box's text, lowercased
 
 -- The sort: newest first, unless changed (saved per character). Item and
 -- From sort A to Z first; dates and money the newest or most first.
@@ -64,11 +66,33 @@ function PurchasePanel._test.Sort()
     return Sort()
 end
 
--- Item names arrived: what the list shows may change (sorting by item).
+-- Item names arrived: what the list shows may change (sorting by item, the
+-- search's matches).
 local namesVersion = 0
 local function NamesLoaded()
     namesVersion = namesVersion + 1
     PurchasePanel.Refresh()
+end
+
+-- Item names in lower case for the search, looked up once per item, not
+-- once per purchase.
+local lowerNames = {}
+local function Matches(itemID)
+    if filter == "" then
+        return true
+    end
+    local lower = lowerNames[itemID]
+    if lower == nil then
+        local name = C_Item.GetItemInfo(itemID)
+        if name == nil then
+            VendorProfit.RedrawWhenLoaded(itemID, NamesLoaded)
+            name = "item " .. itemID
+        else
+            lowerNames[itemID] = name:lower()
+        end
+        lower = lowerNames[itemID] or name:lower()
+    end
+    return lower:find(filter, 1, true) ~= nil
 end
 
 local function Gray(text)
@@ -118,19 +142,22 @@ local VALUES = {
     market = function(p) return MarketNow(p.item) or -math.huge end,
 }
 
--- The purchases the list shows, in the chosen order. Worked out again only
--- when the purchases, sort or a loaded name change (and, sorted by today's
--- price, each minute, as prices move).
+-- The purchases the list shows: matching the search, in the chosen order.
+-- Worked out again only when the purchases, search, sort or a loaded name
+-- change (and, sorted by today's price, each minute, as prices move).
 local data, dataKey = {}, nil
 local function Data()
     local sort = Sort()
     local key = table.concat({ History.Version(), History.PurchaseCount(), sort.key, tostring(sort.ascending),
-        namesVersion, sort.key == "market" and math.floor(time() / 60) or 0 }, "/")
+        namesVersion, sort.key == "market" and math.floor(time() / 60) or 0, filter }, "/")
     if key ~= dataKey then
         dataKey = key
         data = {}
         for index = 1, History.PurchaseCount() do
-            data[index] = History.Purchase(index)
+            local purchase = History.Purchase(index)
+            if Matches(purchase.item) then
+                data[#data + 1] = purchase
+            end
         end
         -- Newest first already; any other order sorted (ties newest first).
         if not (sort.key == "date" and not sort.ascending) then
@@ -316,6 +343,30 @@ local function Create(page)
     frame.heading:SetPoint("TOPLEFT", frame, "TOPLEFT", PADDING, -32)
     frame.heading:SetText(L.TAB_PURCHASES)
 
+    -- Search: filters by item name as you type, as on Profit History. On
+    -- the title line, so the list keeps its place.
+    local ok, search = pcall(CreateFrame, "EditBox", nil, frame, "SearchBoxTemplate")
+    if not ok then
+        search = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+    end
+    search:SetSize(180, 20)
+    search:SetPoint("RIGHT", frame, "TOPRIGHT", -PADDING, -38)
+    search:SetAutoFocus(false)
+    -- Hooked, not set, so the template's own placeholder and clear button
+    -- keep working.
+    search:HookScript("OnTextChanged", function(self)
+        local text = (self:GetText() or ""):lower()
+        if text ~= filter then
+            filter = text
+            -- Back to the top for another search.
+            frame.scroll:SetVerticalScroll(0)
+            PurchasePanel.Refresh()
+        end
+    end)
+    search:HookScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    search:HookScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    frame.search = search
+
     -- In KEYS' order, placed with the columns (LayOut): click one to sort
     -- by it, as on Best Crafts.
     local function Heading(key, text, justify)
@@ -346,7 +397,8 @@ end
 
 local function Refresh()
     LayOut()
-    local count = History.PurchaseCount()
+    local any = History.PurchaseCount() > 0
+    local count = #Data()
     local maxScroll = math.max(count - VISIBLE_ROWS, 0) * ROW_HEIGHT
     if (frame.scroll:GetVerticalScroll() or 0) > maxScroll then
         frame.scroll:SetVerticalScroll(maxScroll)
@@ -357,9 +409,11 @@ local function Refresh()
     -- empty (saying so, inside it).
     local boxHeight = VendorProfit.ScrollBox.Place(frame.scroll, frame, PADDING, LIST_TOP, LIST_WIDTH,
         VISIBLE_ROWS * ROW_HEIGHT, count * ROW_HEIGHT, true)
+    -- None at all says where they come from; none matching, that.
+    frame.empty:SetText(any and L.PURCHASES_NO_MATCH or L.PURCHASES_EMPTY)
     frame.empty:SetShown(count == 0)
     for _, heading in ipairs(frame.headings) do
-        heading:SetShown(count > 0)
+        heading:SetShown(any)
     end
     -- The sorted heading in white, with an arrow for its direction.
     Columns.ShowSort(frame.headings, Sort())

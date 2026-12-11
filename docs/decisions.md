@@ -885,6 +885,11 @@ opens.
   roiUnits; saves from before were filled in from the sales list (sales
   already added up by day aren't in it).
 
+- **Purchase History search** (2026-12-10), Josh's: filters by item name
+  as you type, like Profit History's. On the title line rather than a
+  controls row of its own, so the list keeps its place and height. The
+  columns stay laid out for every purchase, so nothing moves as you type.
+
 ## Gold
 
 - **No realm at login** (2026-11-20): one login on Forever reported an

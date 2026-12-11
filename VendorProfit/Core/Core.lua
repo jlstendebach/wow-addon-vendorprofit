@@ -117,6 +117,7 @@ VendorProfit.L = {
     TAB_HISTORY = "Profit History",
     TAB_PURCHASES = "Purchase History",
     PURCHASES_EMPTY = "No purchases yet. What you buy from vendors shows up here straight away; auction house purchases when you take them out of the mailbox.",
+    PURCHASES_NO_MATCH = "No purchases match your search.",
     PURCHASES_FROM = "From",
     PURCHASES_EACH = "Each",
     PURCHASES_TOTAL = "Total",
