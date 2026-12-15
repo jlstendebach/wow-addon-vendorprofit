@@ -1024,6 +1024,11 @@ C_Container = {
         if s == nil or s.count <= 0 then return nil end
         return { itemID = s.itemID, stackCount = s.count, isLocked = s.locked or false }
     end,
+    GetContainerItemLink = function(bag, slot)
+        local s = Slot(bag, slot)
+        if s == nil or s.count <= 0 then return nil end
+        return "item:" .. s.itemID
+    end,
     SplitContainerItem = function(bag, slot, count)
         local s = Slot(bag, slot)
         stub.splits[#stub.splits + 1] = { bag, slot, count }

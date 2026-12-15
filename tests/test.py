@@ -3627,6 +3627,8 @@ check("clicking one picks it: nothing posted, the note and the mark move to it",
       and ev(LR(150) + ".left:GetText()").find("\u00bb") >= 0 and ev(LR(90) + ".hit.onClick") is not None)
 run(POST + ':Click()')
 check("...then Post posts at it", len(posts()) == n + 1 and posts()[-1] == ("commodity", 50031, 1, 4, 150))
+check("...traced, with the bag slot's item, for reading from the saved file",
+      any(" PostCommodity bag0:6 item:50031 bound=" in l and " 4 150 " in l for l in ev("VendorProfitCharDB.buyTrace").values()))
 check("...and the prices can't be clicked while it posts", ev(LR(200) + ".hit.onClick") is None)
 run('__stub.Advance(0.5)')
 check("...posted", "Posted 4 Picked Thing" in " ".join(lines(ev)))

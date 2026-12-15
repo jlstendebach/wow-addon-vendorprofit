@@ -1059,6 +1059,13 @@ opens.
   each rescan. Cause unknown: the trace only followed buyouts. It now
   follows quotes and commodity purchases too, and the message adds the
   game's own reason when it gives one. Next: read the trace.
+- **Lionheart Helm: "Internal auction error" posting it** (2026-12-15,
+  two days running), though 27 sold before. The error is the game's
+  (ERR_AUCTION_DATABASE_ERROR). Not copper in the price (Forever takes
+  copper; Auctionator doesn't round there) nor a confirmation step (the
+  game's own Sell tab only confirms around maintenance). The buy trace now
+  follows posts too, with the bag slot's item and whether it's bound.
+  Next: read the trace, and whether the game's own Sell tab can post it.
 - **Save time route mode**: planned, not built (`docs/route-modes.md`).
 - **Blocked-action report**: narrow it once buying has been reliable for a
   while.
