@@ -511,6 +511,14 @@ time" route mode).
   from the row's click; Josh wanted to choose, then post.) Below what it
   cost, a picked price needs arming again, as Post's rule says.
 
+- **Bound copies are never posted or counted** (2026-12-15): Lionheart
+  Helm failed to post two days running with only "Internal auction error",
+  though Auctionator posted it at once. The trace showed why: Josh's own
+  enchanted, soulbound helm was in his bags too, and Post took the first
+  copy it found, that one. Now the Post Queue counts only copies that can
+  be posted (bound ones left out, so one can't stay queued forever), and
+  Post picks a copy that isn't bound and passes the game's own test
+  (C_AuctionHouse.IsSellItemValid, as its Sell tab uses).
 - **A post's timeout counts quiet time** (2026-11-23): a multisell of
   things that don't stack posts one auction at a time, and can take longer
   than the 15 seconds a post had to finish from the click. Cut short, the

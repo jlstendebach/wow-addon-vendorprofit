@@ -944,8 +944,9 @@ function stub.PutInBank(bag, slot, itemID, count)
     stub.bank[itemID] = (stub.bank[itemID] or 0) + count
 end
 -- Puts count of an item into a bag slot (and counts it as in the bags).
-function stub.PutInBags(bag, slot, itemID, count)
-    SetSlot(bag, slot, { itemID = itemID, count = count })
+-- bound: soulbound (can't be auctioned).
+function stub.PutInBags(bag, slot, itemID, count, bound)
+    SetSlot(bag, slot, { itemID = itemID, count = count, bound = bound })
     stub.bags[itemID] = (stub.bags[itemID] or 0) + count
 end
 -- Posting: stub.ah.posts = { { kind, bag, slot, itemID, duration, quantity,
@@ -968,6 +969,11 @@ local function Post(kind, location, duration, quantity, price)
         itemID = s and s.itemID, duration = duration, quantity = quantity, price = price }
     if stub.ah.noPostReply then return end
     C_Timer.After(0.1, function()
+        -- A soulbound item can't be auctioned: Forever says only this.
+        if s and s.bound then
+            stub.Fire("UI_ERROR_MESSAGE", 0, ERR_AUCTION_DATABASE_ERROR)
+            return
+        end
         if stub.ah.postError then
             local text = stub.ah.postError
             stub.ah.postError = nil
@@ -975,15 +981,24 @@ local function Post(kind, location, duration, quantity, price)
             return
         end
         local id = s.itemID
+        -- From the slot posted first, then any other copy that isn't bound,
+        -- as the game does.
         local function Leave(n)
             local left = n
+            local function Take(bag, slots, slot, v)
+                if v.itemID == id and left > 0 and bag <= 5 and not v.bound then
+                    local take = math.min(v.count, left)
+                    v.count, left = v.count - take, left - take
+                    if v.count <= 0 then slots[slot] = nil end
+                end
+            end
+            local posted = stub.containers[location.bag]
+            if posted and posted[location.slot] then
+                Take(location.bag, posted, location.slot, posted[location.slot])
+            end
             for bag, slots in pairs(stub.containers) do
                 for slot, v in pairs(slots) do
-                    if v.itemID == id and left > 0 and bag <= 5 then
-                        local take = math.min(v.count, left)
-                        v.count, left = v.count - take, left - take
-                        if v.count <= 0 then slots[slot] = nil end
-                    end
+                    Take(bag, slots, slot, v)
                 end
             end
             stub.bags[id] = (stub.bags[id] or 0) - n
@@ -1022,7 +1037,12 @@ C_Container = {
     GetContainerItemInfo = function(bag, slot)
         local s = Slot(bag, slot)
         if s == nil or s.count <= 0 then return nil end
-        return { itemID = s.itemID, stackCount = s.count, isLocked = s.locked or false }
+        return { itemID = s.itemID, stackCount = s.count, isLocked = s.locked or false, isBound = s.bound or false }
+    end,
+    GetContainerItemLink = function(bag, slot)
+        local s = Slot(bag, slot)
+        if s == nil or s.count <= 0 then return nil end
+        return "item:" .. s.itemID
     end,
     SplitContainerItem = function(bag, slot, count)
         local s = Slot(bag, slot)

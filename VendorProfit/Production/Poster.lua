@@ -106,8 +106,40 @@ local function ItemName(itemID)
     return C_Item.GetItemInfo(itemID) or ("item " .. itemID)
 end
 
+-- Whether the item in a bag slot is soulbound (or otherwise bound), so it
+-- can't be auctioned.
+local function IsBound(info, bag, slot)
+    if info.isBound ~= nil then
+        return info.isBound
+    end
+    local ok, bound = pcall(C_Item.IsBound, ItemLocation:CreateFromBagAndSlot(bag, slot))
+    return ok and bound == true
+end
+
+-- Calls fn(bag, slot, info) for each stack of the item in your bags.
+local function EachInBags(itemID, fn)
+    for bag = 0, 5 do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.itemID == itemID and fn(bag, slot, info) then
+                return
+            end
+        end
+    end
+end
+
+-- How many of the item in your bags can be posted: bound copies left out.
+-- (Lionheart Helm, 2026-12-15: Josh's own enchanted, soulbound helm was in
+-- his bags with the one to sell. Counted, it kept a helm queued that could
+-- never be posted, and Post picked it: "Internal auction error".)
 local function InBags(itemID)
-    return C_Item.GetItemCount(itemID) or 0
+    local count = C_Item.GetItemCount(itemID) or 0
+    EachInBags(itemID, function(bag, slot, info)
+        if IsBound(info, bag, slot) then
+            count = count - (info.stackCount or 1)
+        end
+    end)
+    return math.max(count, 0)
 end
 
 -- The queue, in posting order. (An earlier version kept a set of items to
@@ -498,16 +530,22 @@ end
 
 -- Posting ------------------------------------------------------------------------
 
--- Where one of the item is in your bags (an ItemLocation), or nil.
+-- Where one of the item that can be posted is in your bags (an
+-- ItemLocation), or nil: not bound, and passing the game's own test (its
+-- Sell tab won't take an item that fails it).
 local function BagLocation(itemID)
-    for bag = 0, 5 do
-        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
-            local info = C_Container.GetContainerItemInfo(bag, slot)
-            if info and info.itemID == itemID and not info.isLocked then
-                return ItemLocation:CreateFromBagAndSlot(bag, slot)
+    local found
+    EachInBags(itemID, function(bag, slot, info)
+        if not info.isLocked and not IsBound(info, bag, slot) then
+            local location = ItemLocation:CreateFromBagAndSlot(bag, slot)
+            local ok, valid = pcall(C_AuctionHouse.IsSellItemValid, location, false)
+            if not ok or valid ~= false then
+                found = location
+                return true
             end
         end
-    end
+    end)
+    return found
 end
 
 -- Whether the game will take a post now (it drops requests just after one).

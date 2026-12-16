@@ -134,7 +134,8 @@ end
 -- VendorProfitCharDB.buyTrace (the last TRACE_MAX lines), to read from the
 -- saved file. Not shown in game. It found the gear buyout problem
 -- (2026-12-04); now also commodities, for Runecloth's repeated "failed"
--- (2026-12-05). To come out once that's known.
+-- (2026-12-05), and posts (PostItem, PostCommodity) for Lionheart Helm's
+-- "Internal auction error" (2026-12-15). To come out once those are known.
 Shopper.TRACE_MAX = 400
 Shopper.TRACE_WINDOW = 20
 local lastBuyAt = -math.huge
@@ -144,6 +145,19 @@ local function TraceArg(value)
         return "<secret>"
     end
     if type(value) == "table" then
+        -- A bag slot (a post's ItemLocation): which item it is there, and
+        -- whether it's bound (Lionheart Helm, 2026-12-15).
+        local okSlot, bag, slot = pcall(function()
+            if value.GetBagAndSlot then
+                return value:GetBagAndSlot()
+            end
+            return value.bag, value.slot
+        end)
+        if okSlot and bag and slot then
+            local link = C_Container.GetContainerItemLink and C_Container.GetContainerItemLink(bag, slot)
+            local okBound, bound = pcall(C_Item.IsBound, value)
+            return string.format("bag%s:%s %s bound=%s", bag, slot, tostring(link), okBound and tostring(bound) or "?")
+        end
         return value.itemID and ("item" .. value.itemID) or "{}"
     end
     return tostring(value)
@@ -170,7 +184,8 @@ local function Tracing()
     return GetTime() - lastBuyAt <= Shopper.TRACE_WINDOW
 end
 
-for _, name in ipairs({ "PlaceBid", "StartCommoditiesPurchase", "ConfirmCommoditiesPurchase" }) do
+for _, name in ipairs({ "PlaceBid", "StartCommoditiesPurchase", "ConfirmCommoditiesPurchase", "PostItem",
+    "PostCommodity" }) do
     if C_AuctionHouse[name] then
         hooksecurefunc(C_AuctionHouse, name, function(...)
             lastBuyAt = GetTime()
