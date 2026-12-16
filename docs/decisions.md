@@ -511,6 +511,14 @@ time" route mode).
   from the row's click; Josh wanted to choose, then post.) Below what it
   cost, a picked price needs arming again, as Post's rule says.
 
+- **Bound copies are never posted or counted** (2026-12-15): Lionheart
+  Helm failed to post two days running with only "Internal auction error",
+  though Auctionator posted it at once. The trace showed why: Josh's own
+  enchanted, soulbound helm was in his bags too, and Post took the first
+  copy it found, that one. Now the Post Queue counts only copies that can
+  be posted (bound ones left out, so one can't stay queued forever), and
+  Post picks a copy that isn't bound and passes the game's own test
+  (C_AuctionHouse.IsSellItemValid, as its Sell tab uses).
 - **A post's timeout counts quiet time** (2026-11-23): a multisell of
   things that don't stack posts one auction at a time, and can take longer
   than the 15 seconds a post had to finish from the click. Cut short, the
@@ -1059,13 +1067,6 @@ opens.
   each rescan. Cause unknown: the trace only followed buyouts. It now
   follows quotes and commodity purchases too, and the message adds the
   game's own reason when it gives one. Next: read the trace.
-- **Lionheart Helm: "Internal auction error" posting it** (2026-12-15,
-  two days running), though 27 sold before. The error is the game's
-  (ERR_AUCTION_DATABASE_ERROR). Not copper in the price (Forever takes
-  copper; Auctionator doesn't round there) nor a confirmation step (the
-  game's own Sell tab only confirms around maintenance). The buy trace now
-  follows posts too, with the bag slot's item and whether it's bound.
-  Next: read the trace, and whether the game's own Sell tab can post it.
 - **Save time route mode**: planned, not built (`docs/route-modes.md`).
 - **Blocked-action report**: narrow it once buying has been reliable for a
   while.

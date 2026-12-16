@@ -3640,6 +3640,27 @@ check("a newer message (the bank's) replaces the last post's: one status line",
 run('__stub.Advance(1); __stub.Fire("BANKFRAME_CLOSED"); VendorProfit.Panel.Refresh()')
 check("...and when that's cleared, the older one doesn't come back", "Posted 4 Picked Thing" not in " ".join(lines(ev)))
 
+# A soulbound copy in the bags with the one to sell (Lionheart Helm,
+# 2026-12-15: Josh's own enchanted helm; posting it, the game said only
+# "Internal auction error"): never picked, never counted.
+run('''
+    __stub.items["item:50061"] = { name = "Lion Helm", cached = true, sellPrice = 1 }
+    __stub.PutInBags(0, 15, 50061, 1, true); __stub.PutInBags(3, 2, 50061, 1)
+    __stub.ah.nonCommodity[50061] = true
+    __stub.ah.auctions[50061] = { { auctionID = 9101, buyout = 50000, quantity = 1 } }
+    VendorProfit.Poster.Crafted(50061, 1)
+''')
+check("a soulbound copy isn't counted: queued at the one that can be posted", (50061, 1) in queue())
+run('VendorProfit.Poster.SetCount(50061, 5)')
+check("...nor allowed for", (50061, 1) in queue())
+run(POST + ':Click(); __stub.Advance(0.5)')
+run(POST + ':Click()')
+check("...and Post posts the one that isn't bound, not the first found",
+      ev("__stub.ah.posts[#__stub.ah.posts].bag") == 3 and ev("__stub.ah.posts[#__stub.ah.posts].slot") == 2)
+run('__stub.Advance(0.5)')
+check("...posted; the soulbound one left isn't queued", "Posted 1 Lion Helm" in " ".join(lines(ev))
+      and all(e[0] != 50061 for e in queue()) and not any(i.itemID == 50061 for i in ev("VendorProfit.Poster.Items()").values()))
+
 # Nothing listed: up from the last known price; never seen: off the queue.
 run('''
     __stub.items["item:50005"] = { name = "Rare Thing", cached = true, sellPrice = 1 }
